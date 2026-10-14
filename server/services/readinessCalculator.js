@@ -45,43 +45,104 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
   }
 
   // 3. Weighted Overall Readiness Calculation
-  let overallReadiness = 0;
+  const WEIGHT_KEY_TO_SKILL = {
+    javascript: 'JavaScript',
+    react: 'React',
+    nodejs: 'Node.js',
+    express: 'Express.js',
+    mongodb: 'MongoDB',
+    restapis: 'REST APIs',
+    python: 'Python',
+    sql: 'SQL',
+    html: 'HTML',
+    css: 'CSS',
+    git: 'Git',
+  };
+
+  const AREA_LABELS = {
+    dsa: 'DSA Practice',
+    projects: 'Projects & Portfolio',
+    applications: 'Job Applications',
+    javascript: 'JavaScript',
+    react: 'React',
+    nodejs: 'Node.js',
+    express: 'Express.js',
+    mongodb: 'MongoDB',
+    restapis: 'REST APIs',
+    python: 'Python',
+    sql: 'SQL',
+    html: 'HTML',
+    css: 'CSS',
+    git: 'Git',
+  };
+
+  const AREA_EXPLANATIONS = {
+    dsa: 'DSA: scored on solved problems weighted by difficulty (Easy 3pts, Medium 6pts, Hard 10pts up to 100)',
+    projects: 'Projects: completed projects (35pts), in-progress (20pts), and live/repo links (10pts up to 100)',
+    applications: 'Applications: total applications (10pts), online assessments (15pts), and interviews (25pts up to 100)',
+    javascript: 'JavaScript: practical evidence in projects, certifications, and self-assessed proficiency',
+    react: 'React: component and state development evidence across project repositories and ratings',
+    nodejs: 'Node.js: backend API implementation in projects, certifications, and self-rating',
+    express: 'Express.js: server routing, middleware evidence in projects, and self-rating',
+    mongodb: 'MongoDB: database schema design and queries in projects, verified certs, and self-rating',
+    restapis: 'REST APIs: API design, HTTP methods, and client-server integration evidence in projects',
+    python: 'Python: scripting, algorithmic problem-solving, and project evidence',
+    sql: 'SQL: relational querying, schema definitions, and database evidence in projects',
+    html: 'HTML: semantic markup and frontend structure evidenced in projects',
+    css: 'CSS: responsive styling, layout structure, and UI implementation in projects',
+    git: 'Git: version control usage evidenced in projects and repositories',
+  };
+
+  const getAreaScore = (weightKey) => {
+    if (weightKey === 'dsa') return dsaScore;
+    if (weightKey === 'projects') return projectScore;
+    if (weightKey === 'applications') return applicationScore;
+    const skillName = WEIGHT_KEY_TO_SKILL[weightKey];
+    if (skillName && calculatedSkills[skillName]) {
+      return calculatedSkills[skillName].calculatedLevel || 0;
+    }
+    return 0;
+  };
+
+  const weights = roleConfig.weights || {};
+  const areaBreakdown = [];
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  Object.entries(weights).forEach(([weightKey, weight]) => {
+    const score = getAreaScore(weightKey);
+    const contribution = Number((score * weight).toFixed(2));
+    weightedSum += contribution;
+    totalWeight += weight;
+
+    areaBreakdown.push({
+      key: weightKey,
+      area: AREA_LABELS[weightKey] || weightKey,
+      score,
+      weight,
+      weightPercentage: `${Math.round(weight * 100)}%`,
+      contribution,
+      explanation: AREA_EXPLANATIONS[weightKey] || `${AREA_LABELS[weightKey] || weightKey}: evidence from projects, practice, and certifications`,
+    });
+  });
+
+  const overallReadiness = !hasSufficientData
+    ? 0
+    : Math.min(100, Math.round(weightedSum / (totalWeight || 1)));
+
+  // Legacy breakdown dictionary for existing widgets (ensuring DSA uses true dsaScore)
   const breakdown = {
     DSA: dsaScore,
     Projects: projectScore,
     Applications: applicationScore,
   };
 
-  // Add individual skills to breakdown
   Object.keys(roleConfig.skills).forEach((skillKey) => {
-    const calcObj = calculatedSkills[skillKey];
-    breakdown[skillKey] = calcObj ? calcObj.calculatedLevel : 0;
+    if (skillKey !== 'DSA') {
+      const calcObj = calculatedSkills[skillKey];
+      breakdown[skillKey] = calcObj ? calcObj.calculatedLevel : 0;
+    }
   });
-
-  if (!hasSufficientData) {
-    overallReadiness = 0;
-  } else {
-    // Weighted sum based on targetRole config
-    let weightedSum = 0;
-    let totalWeight = 0;
-
-    const weights = roleConfig.weights;
-    if (weights.dsa) { weightedSum += dsaScore * weights.dsa; totalWeight += weights.dsa; }
-    if (weights.projects) { weightedSum += projectScore * weights.projects; totalWeight += weights.projects; }
-    if (weights.applications) { weightedSum += applicationScore * weights.applications; totalWeight += weights.applications; }
-
-    Object.keys(roleConfig.skills).forEach((skillKey) => {
-      const keyLower = skillKey.toLowerCase().replace(/[^a-z]/g, '');
-      const weightKey = Object.keys(weights).find((w) => w.toLowerCase() === keyLower);
-      if (weightKey && weights[weightKey]) {
-        const score = breakdown[skillKey] || 0;
-        weightedSum += score * weights[weightKey];
-        totalWeight += weights[weightKey];
-      }
-    });
-
-    overallReadiness = Math.min(100, Math.round(weightedSum / (totalWeight || 1)));
-  }
 
   // 4. Skill Gap Analysis
   const skillGaps = [];
@@ -119,6 +180,13 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
     targetRole,
     breakdown,
     calculatedSkills,
+    calculationDetails: {
+      targetRole,
+      totalWeight: Number(totalWeight.toFixed(2)),
+      weightedSum: Number(weightedSum.toFixed(2)),
+      finalTotal: overallReadiness,
+      areas: areaBreakdown,
+    },
     skillGaps,
     summary: {
       strongSkills,
