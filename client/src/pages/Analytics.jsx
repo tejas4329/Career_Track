@@ -1,0 +1,315 @@
+import React, { useState, useEffect } from 'react';
+import API from '../api/axios';
+import LoadingSpinner from '../components/LoadingSpinner';
+import PageHeader from '../components/common/PageHeader';
+import StatCard from '../components/common/StatCard';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  CartesianGrid,
+  Legend,
+} from 'recharts';
+import {
+  BarChart3,
+  AlertTriangle,
+  Briefcase,
+  Code2,
+  FolderGit2,
+  TrendingUp,
+  Percent,
+  CheckCircle2,
+  Clock,
+} from 'lucide-react';
+
+const Analytics = () => {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [analytics, setAnalytics] = useState(null);
+
+  const fetchAnalytics = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const res = await API.get('/analytics');
+      if (res.data.success) {
+        setAnalytics(res.data.data);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to fetch analytics data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAnalytics();
+  }, []);
+
+  if (loading) {
+    return <LoadingSpinner fullScreen={false} label="Loading comprehensive analytics..." />;
+  }
+
+  if (error || !analytics) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-16 text-center">
+        <div className="p-8 bg-white border border-rose-200 rounded-2xl max-w-md mx-auto shadow-xs space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Error Loading Analytics</h3>
+            <p className="text-sm text-slate-600 mt-1">{error || 'Unable to retrieve metrics'}</p>
+          </div>
+          <button
+            onClick={fetchAnalytics}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl text-sm transition-colors cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const { applicationMetrics, dsaAnalytics, projectAnalytics, staleNotices } = analytics;
+
+  // Application Pipeline Chart Data
+  const appPipelineData = [
+    { name: 'Saved', count: applicationMetrics?.saved || 0 },
+    { name: 'Applied', count: applicationMetrics?.applied || 0 },
+    { name: 'OA', count: applicationMetrics?.onlineAssessment || 0 },
+    { name: 'Interview', count: applicationMetrics?.interview || 0 },
+    { name: 'Selected', count: applicationMetrics?.selected || 0 },
+    { name: 'Rejected', count: applicationMetrics?.rejected || 0 },
+  ];
+
+  // DSA Difficulty Data
+  const dsaDifficultyData = [
+    { name: 'Easy', value: dsaAnalytics?.difficulty?.easy || 0, color: '#10B981' },
+    { name: 'Medium', value: dsaAnalytics?.difficulty?.medium || 0, color: '#F59E0B' },
+    { name: 'Hard', value: dsaAnalytics?.difficulty?.hard || 0, color: '#EF4444' },
+  ].filter((d) => d.value > 0);
+
+  // DSA Topic Data
+  const dsaTopicData = dsaAnalytics?.topicDistribution
+    ? Object.entries(dsaAnalytics.topicDistribution)
+        .map(([topic, count]) => ({ topic, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 7)
+    : [];
+
+  // Project Technology Data
+  const projectTechData = projectAnalytics?.techDistribution
+    ? Object.entries(projectAnalytics.techDistribution)
+        .map(([tech, count]) => ({ tech, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 7)
+    : [];
+
+  const tooltipStyle = {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
+    color: '#0F172A',
+    borderRadius: '12px',
+    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.08)',
+    fontSize: '12px',
+    padding: '8px 12px',
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Header */}
+      <PageHeader
+        title="Performance Analytics"
+        subtitle="Understand your placement progress and identify opportunities."
+      />
+
+      {/* Stale Activity Warnings */}
+      {staleNotices && staleNotices.length > 0 && (
+        <div className="space-y-3">
+          {staleNotices.map((notice, idx) => (
+            <div
+              key={idx}
+              className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-800 text-sm flex items-start gap-3"
+            >
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">{notice.area}: </span>
+                <span>{notice.message}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Top Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          icon={Briefcase}
+          title="Total Applications"
+          value={applicationMetrics?.total || 0}
+          subvalue={`${applicationMetrics?.applied || 0} currently in pipeline`}
+          iconColor="text-indigo-600"
+          iconBg="bg-indigo-50 border-indigo-100"
+        />
+
+        <StatCard
+          icon={Clock}
+          title="Interview Rate"
+          value={`${applicationMetrics?.interviewRate || 0}%`}
+          subvalue={`${applicationMetrics?.interview || 0} reached interview stage`}
+          iconColor="text-amber-600"
+          iconBg="bg-amber-50 border-amber-100"
+        />
+
+        <StatCard
+          icon={CheckCircle2}
+          title="Selection Rate"
+          value={`${applicationMetrics?.selectionRate || 0}%`}
+          subvalue={`${applicationMetrics?.selected || 0} offers or selections`}
+          iconColor="text-emerald-600"
+          iconBg="bg-emerald-50 border-emerald-100"
+        />
+
+        <StatCard
+          icon={Percent}
+          title="Overall Conversion"
+          value={`${applicationMetrics?.overallConversionRate || 0}%`}
+          subvalue="Applied to selected conversion"
+          iconColor="text-purple-600"
+          iconBg="bg-purple-50 border-purple-100"
+        />
+      </div>
+
+      {/* Charts Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Application Funnel Chart */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="font-bold text-base text-slate-900">Application Pipeline Funnel</h3>
+            <span className="text-xs text-slate-400 font-medium">Status Breakdown</span>
+          </div>
+
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={appPipelineData} margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} tickLine={false} />
+                <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar dataKey="count" fill="#4F46E5" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* DSA Difficulty Distribution */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="font-bold text-base text-slate-900">DSA Difficulty Distribution</h3>
+            <span className="text-xs text-slate-400 font-medium">Solved Problems</span>
+          </div>
+
+          <div className="h-64 w-full flex items-center justify-center">
+            {dsaDifficultyData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend
+                    verticalAlign="bottom"
+                    height={36}
+                    formatter={(val) => <span className="text-xs text-slate-600 font-medium">{val}</span>}
+                  />
+                  <Pie
+                    data={dsaDifficultyData}
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={55}
+                    outerRadius={80}
+                    paddingAngle={4}
+                    dataKey="value"
+                  >
+                    {dsaDifficultyData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="text-xs text-slate-400 italic">No solved DSA problems recorded.</p>
+            )}
+          </div>
+        </div>
+
+        {/* Top DSA Topics */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="font-bold text-base text-slate-900">Top DSA Topics Practiced</h3>
+            <span className="text-xs text-slate-400 font-medium">By Problem Count</span>
+          </div>
+
+          <div className="h-64 w-full">
+            {dsaTopicData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={dsaTopicData}
+                  layout="vertical"
+                  margin={{ top: 5, right: 20, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#F1F5F9" />
+                  <XAxis type="number" stroke="#94A3B8" fontSize={11} tickLine={false} allowDecimals={false} />
+                  <YAxis dataKey="topic" type="category" stroke="#64748B" fontSize={11} tickLine={false} width={80} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="count" fill="#10B981" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">
+                No DSA topic activity recorded.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Project Technologies */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="font-bold text-base text-slate-900">Project Technologies</h3>
+            <span className="text-xs text-slate-400 font-medium">Applied In Repositories</span>
+          </div>
+
+          <div className="h-64 w-full">
+            {projectTechData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={projectTechData}
+                  layout="vertical"
+                  margin={{ top: 5, right: 20, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#F1F5F9" />
+                  <XAxis type="number" stroke="#94A3B8" fontSize={11} tickLine={false} allowDecimals={false} />
+                  <YAxis dataKey="tech" type="category" stroke="#64748B" fontSize={11} tickLine={false} width={80} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="count" fill="#8B5CF6" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">
+                No project technologies logged yet.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Analytics;

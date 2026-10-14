@@ -1,0 +1,693 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import API from '../api/axios';
+import LoadingSpinner from '../components/LoadingSpinner';
+import StatusBadge from '../components/common/StatusBadge';
+import {
+  Compass,
+  Target,
+  Sparkles,
+  CheckCircle2,
+  AlertTriangle,
+  Code2,
+  FolderGit2,
+  Briefcase,
+  ArrowRight,
+  TrendingUp,
+  AlertCircle,
+  Clock,
+  Activity as ActivityIcon,
+  Flame,
+  Award,
+  ChevronRight,
+  Calendar,
+  Trophy,
+  User,
+  Star,
+  CalendarClock,
+} from 'lucide-react';
+
+const Dashboard = () => {
+  const [dashboardData, setDashboardData] = useState(null);
+  const [heatmapData, setHeatmapData] = useState(null);
+  const [activities, setActivities] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const [dashRes, heatmapRes] = await Promise.allSettled([
+        API.get('/dashboard'),
+        API.get('/dashboard/heatmap'),
+      ]);
+
+      if (dashRes.status === 'fulfilled' && dashRes.value.data.success) {
+        setDashboardData(dashRes.value.data.data);
+      } else if (dashRes.status === 'rejected') {
+        throw dashRes.reason;
+      }
+
+      if (heatmapRes.status === 'fulfilled' && heatmapRes.value.data.success) {
+        setHeatmapData(heatmapRes.value.data.data);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to load placement dashboard');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchActivities = async () => {
+    try {
+      setActivityLoading(true);
+      const res = await API.get('/activity?limit=6');
+      if (res.data.success) {
+        setActivities(res.data.data || []);
+      }
+    } catch {
+      // non-critical — silently leave activities empty
+    } finally {
+      setActivityLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+    fetchActivities();
+  }, []);
+
+  if (loading) {
+    return <LoadingSpinner fullScreen={false} label="Computing placement readiness & analytics..." />;
+  }
+
+  if (error || !dashboardData) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-16 text-center">
+        <div className="bg-white border border-rose-200 text-rose-700 p-8 rounded-2xl max-w-md mx-auto shadow-xs space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Dashboard Unavailable</h3>
+            <p className="text-sm text-slate-600 mt-1">{error || 'Unable to load dashboard data.'}</p>
+          </div>
+          <button
+            onClick={fetchDashboardData}
+            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+          >
+            Retry Loading
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const {
+    user,
+    readiness,
+    suggestions,
+    upcomingInterviews,
+    dsaSummary,
+    projectSummary,
+    applicationSummary,
+    weeklyGoals,
+  } = dashboardData;
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const formatTimeAgo = (dateStr) => {
+    const now = new Date();
+    const date = new Date(dateStr);
+    const diffSec = Math.floor((now - date) / 1000);
+    if (diffSec < 60) return 'Just now';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    const diffDays = Math.floor(diffSec / 86400);
+    if (diffDays === 1) return 'Yesterday';
+    return `${diffDays}d ago`;
+  };
+
+  const ACTIVITY_ICON = {
+    problem:     { icon: Code2,        bg: 'bg-indigo-50 border-indigo-100',  color: 'text-indigo-600' },
+    project:     { icon: FolderGit2,   bg: 'bg-emerald-50 border-emerald-100', color: 'text-emerald-600' },
+    application: { icon: Briefcase,    bg: 'bg-purple-50 border-purple-100',  color: 'text-purple-600' },
+    goal:        { icon: Trophy,       bg: 'bg-amber-50 border-amber-100',    color: 'text-amber-600' },
+    skill:       { icon: Star,         bg: 'bg-sky-50 border-sky-100',        color: 'text-sky-600' },
+    profile:     { icon: User,         bg: 'bg-rose-50 border-rose-100',      color: 'text-rose-500' },
+    round:       { icon: CalendarClock,bg: 'bg-teal-50 border-teal-100',      color: 'text-teal-600' },
+  };
+
+  const getActivityIcon = (type) => {
+    const cfg = ACTIVITY_ICON[type] || { icon: ActivityIcon, bg: 'bg-slate-50 border-slate-100', color: 'text-slate-500' };
+    const Icon = cfg.icon;
+    return (
+      <div className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${cfg.bg}`}>
+        <Icon className={`w-3.5 h-3.5 ${cfg.color}`} />
+      </div>
+    );
+  };
+
+  // Readiness breakdown array
+  const breakdownEntries = readiness?.breakdown ? Object.entries(readiness.breakdown) : [];
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* 1. Header & Hero Readiness Card */}
+      <div className="space-y-6">
+        {/* Top Greeting */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>Target Role: <strong className="text-slate-800">{user?.targetRole || 'Software Developer'}</strong></span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              {getGreeting()}, {user?.name || 'Student'} 👋
+            </h1>
+            <p className="text-sm text-slate-600 mt-0.5">
+              Here's your placement progress and what you should focus on next.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <Link
+              to="/dsa"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-xs"
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              <span>+ Practice DSA</span>
+            </Link>
+            <Link
+              to="/applications"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors shadow-xs"
+            >
+              <Briefcase className="w-3.5 h-3.5 text-slate-500" />
+              <span>Add Application</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Hero Card: Placement Readiness */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs relative overflow-hidden">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="space-y-4 max-w-xl">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>Placement Readiness Engine</span>
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                  Placement Readiness Assessment
+                </h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Evaluated across solved DSA problems, verified full-stack projects, real job applications, and core skill evidence tailored for your target role.
+                </p>
+              </div>
+
+              {readiness?.hasSufficientData ? (
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {readiness.overallReadiness >= 75
+                      ? 'Excellent Preparedness 🎉'
+                      : readiness.overallReadiness >= 50
+                      ? 'Good Progress — On Track'
+                      : 'Building Foundation'}
+                  </span>
+                  <span className="text-xs text-slate-500 font-medium">
+                    Weighted for {user?.targetRole || 'Target Role'}
+                  </span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Add your first DSA problem or project to compute an accurate score.</span>
+                </div>
+              )}
+            </div>
+
+            {/* Score Ring / Visualization */}
+            <div className="flex items-center gap-6 p-6 bg-slate-50/70 rounded-2xl border border-slate-200/80 shrink-0 self-start lg:self-center">
+              <div className="text-center space-y-1">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
+                  Overall Score
+                </span>
+                <div className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
+                  {readiness?.overallReadiness || 0}
+                  <span className="text-lg font-medium text-slate-400">/100</span>
+                </div>
+                <div className="w-36 bg-slate-200 rounded-full h-2 overflow-hidden mt-2">
+                  <div
+                    className={`h-full rounded-full transition-all duration-700 ${
+                      (readiness?.overallReadiness || 0) >= 70
+                        ? 'bg-emerald-500'
+                        : (readiness?.overallReadiness || 0) >= 45
+                        ? 'bg-indigo-600'
+                        : 'bg-amber-500'
+                    }`}
+                    style={{ width: `${Math.min(100, readiness?.overallReadiness || 0)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      {/* 2. 4 Compact Summary Metrics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* DSA Summary */}
+        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                DSA Practice
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+                <Code2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-slate-900 tracking-tight">
+              {dsaSummary?.solved || 0}{' '}
+              <span className="text-xs font-normal text-slate-500">/ {dsaSummary?.total || 0} solved</span>
+            </div>
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span className="text-emerald-600 font-medium">{dsaSummary?.easy || 0} Easy</span>
+            <span className="text-amber-600 font-medium">{dsaSummary?.medium || 0} Med</span>
+            <span className="text-rose-600 font-medium">{dsaSummary?.hard || 0} Hard</span>
+          </div>
+        </div>
+
+        {/* Projects Summary */}
+        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Projects
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+                <FolderGit2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-slate-900 tracking-tight">
+              {projectSummary?.total || 0}{' '}
+              <span className="text-xs font-normal text-slate-500">total repositories</span>
+            </div>
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span className="text-emerald-600 font-medium">{projectSummary?.completed || 0} Completed</span>
+            <span className="text-indigo-600 font-medium">{projectSummary?.inProgress || 0} In Progress</span>
+          </div>
+        </div>
+
+        {/* Applications Summary */}
+        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Applications
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center">
+                <Briefcase className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-slate-900 tracking-tight">
+              {applicationSummary?.total || 0}{' '}
+              <span className="text-xs font-normal text-slate-500">applied</span>
+            </div>
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span className="text-purple-600 font-medium">{applicationSummary?.onlineAssessment || 0} OA</span>
+            <span className="text-amber-600 font-medium">{applicationSummary?.interview || 0} Interviews</span>
+            <span className="text-emerald-600 font-medium">{applicationSummary?.selected || 0} Selected</span>
+          </div>
+        </div>
+
+        {/* Weekly Goals Summary */}
+        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Weekly Goals
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center">
+                <Target className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-bold text-slate-900 tracking-tight">
+              {weeklyGoals?.length || 0}{' '}
+              <span className="text-xs font-normal text-slate-500">active targets</span>
+            </div>
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span className="text-slate-600 truncate max-w-[150px]">
+              {weeklyGoals && weeklyGoals.length > 0 ? weeklyGoals[0]?.title : 'No goals active'}
+            </span>
+            <Link to="/goals" className="text-indigo-600 font-semibold hover:underline shrink-0">
+              Manage →
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Readiness Breakdown & Skill Gap Analysis */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Readiness Breakdown (Horizontal Progress Bars) */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-5">
+          <div>
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-indigo-600" />
+                <h3 className="text-base font-bold text-slate-900">Readiness Breakdown</h3>
+              </div>
+              <span className="text-xs font-medium text-slate-400">Dimensions</span>
+            </div>
+
+            <div className="space-y-4 pt-4">
+              {breakdownEntries.length > 0 ? (
+                breakdownEntries.map(([name, score]) => (
+                  <div key={name} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-700">{name}</span>
+                      <span className="font-bold text-slate-900">{score}%</span>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          score >= 70 ? 'bg-emerald-500' : score >= 45 ? 'bg-indigo-600' : 'bg-amber-500'
+                        }`}
+                        style={{ width: `${Math.min(100, score)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-slate-400 italic py-4">No breakdown dimensions available.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+            <span>Dimensions scored based on active evidence & weight</span>
+            <Link to="/skills" className="text-indigo-600 font-semibold hover:underline">
+              View Evidence →
+            </Link>
+          </div>
+        </div>
+
+        {/* Skill Gap Analysis */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-5">
+          <div>
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Target className="w-4 h-4 text-indigo-600" />
+                <h3 className="text-base font-bold text-slate-900">Skill Gap Analysis</h3>
+              </div>
+              <Link to="/skills" className="text-xs font-semibold text-indigo-600 hover:underline">
+                All Skills →
+              </Link>
+            </div>
+
+            <div className="space-y-3 pt-3 overflow-y-auto max-h-72 pr-1">
+              {readiness?.skillGaps && readiness.skillGaps.length > 0 ? (
+                readiness.skillGaps.map((item) => (
+                  <div
+                    key={item.skillName}
+                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-800 text-sm">{item.skillName}</span>
+                      <StatusBadge status={item.priority} />
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span>Current: <strong className="text-slate-800">{item.currentLevel}%</strong></span>
+                      <span>Target: <strong className="text-slate-800">{item.requiredLevel}%</strong></span>
+                      <span>Gap: <strong className={item.gap > 0 ? 'text-rose-600' : 'text-emerald-600'}>{item.gap}%</strong></span>
+                    </div>
+
+                    <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          item.priority === 'Strong' ? 'bg-emerald-500' : item.priority === 'High Priority' ? 'bg-rose-500' : 'bg-amber-500'
+                        }`}
+                        style={{ width: `${Math.min(100, item.currentLevel)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-slate-400 italic py-4">No skill requirements configured.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 text-xs text-slate-500">
+            Priority assigned based on role requirements and skill gap depth
+          </div>
+        </div>
+      </div>
+
+      {/* 4. DSA Activity Heatmap */}
+      {(() => {
+        // Compute current streak from heatmap data (consecutive days with count > 0, ending today)
+        const days = heatmapData?.heatmapData ?? [];
+        let streak = 0;
+        for (let i = days.length - 1; i >= 0; i--) {
+          if (days[i].count > 0) streak++;
+          else break;
+        }
+
+        return (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-base font-bold text-slate-900">DSA Activity Heatmap</h3>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-slate-500">
+                <span>
+                  Active Days:{' '}
+                  <strong className="text-emerald-600 font-semibold">
+                    {heatmapData?.activeDays || 0}
+                  </strong>
+                </span>
+                <span>
+                  Current Streak:{' '}
+                  <strong className={streak > 0 ? 'text-orange-500 font-semibold' : 'text-slate-500 font-semibold'}>
+                    {streak > 0 ? `🔥 ${streak}d` : '0d'}
+                  </strong>
+                </span>
+                <span>
+                  Total (90d):{' '}
+                  <strong className="text-slate-900 font-semibold">
+                    {heatmapData?.totalSolved || 0}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {days.length > 0 ? (
+              <div className="space-y-4">
+                <div className="overflow-x-auto pb-2">
+                  <div className="grid grid-flow-col grid-rows-7 gap-1.5 min-w-[700px] py-1">
+                    {days.map((day) => {
+                      const c = day.count;
+                      let bgClass = 'bg-slate-100 border border-slate-200/60';
+                      if (c === 1) bgClass = 'bg-emerald-200 border border-emerald-300';
+                      else if (c === 2) bgClass = 'bg-emerald-400 border border-emerald-500';
+                      else if (c >= 3) bgClass = 'bg-emerald-600 border border-emerald-700';
+
+                      // Format date for tooltip: "Mon, Oct 13 · 2 problems solved"
+                      const dateLabel = new Date(day.date).toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                      });
+                      const tooltip =
+                        c === 0
+                          ? `${dateLabel} · No problems solved`
+                          : `${dateLabel} · ${c} problem${c === 1 ? '' : 's'} solved`;
+
+                      return (
+                        <div
+                          key={day.date}
+                          className={`w-3.5 h-3.5 rounded-xs ${bgClass} transition-transform hover:scale-125 cursor-pointer`}
+                          title={tooltip}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                  <span>Last 90 days · hover a cell for the date &amp; count</span>
+                  <div className="flex items-center gap-2">
+                    <span>Less</span>
+                    <div className="w-3 h-3 bg-slate-100 border border-slate-200 rounded-xs" title="0 problems" />
+                    <div className="w-3 h-3 bg-emerald-200 border border-emerald-300 rounded-xs" title="1 problem" />
+                    <div className="w-3 h-3 bg-emerald-400 rounded-xs" title="2 problems" />
+                    <div className="w-3 h-3 bg-emerald-600 rounded-xs" title="3+ problems" />
+                    <span>More</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="py-8 text-center text-slate-400 text-xs">
+                <p>No DSA problem activity recorded in the last 90 days.</p>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* 5. Recommended Next Steps (Actionable Cards) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+          <Sparkles className="w-4 h-4 text-indigo-600" />
+          <h3 className="text-base font-bold text-slate-900">Recommended Next Steps</h3>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {suggestions && suggestions.length > 0 ? (
+            suggestions.map((sug) => (
+              <div
+                key={sug.id}
+                className="rounded-xl border border-slate-200/80 p-4 bg-slate-50/50 hover:bg-white hover:shadow-xs transition-all flex flex-col justify-between space-y-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider bg-white px-2 py-0.5 rounded border border-slate-200">
+                      {sug.type}
+                    </span>
+                    <StatusBadge status={sug.priority === 'High' ? 'High Priority' : sug.priority} />
+                  </div>
+
+                  <p className="text-sm font-medium text-slate-800 leading-snug">
+                    {sug.message}
+                  </p>
+                </div>
+
+                {sug.actionUrl && (
+                  <Link
+                    to={sug.actionUrl}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors pt-1 cursor-pointer"
+                  >
+                    <span>{sug.actionLabel || 'Take Action'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
+            ))
+          ) : (
+            <p className="text-xs text-slate-400 italic py-2">No recommendations available at this time.</p>
+          )}
+        </div>
+      </div>
+
+      {/* 6. Recent Activity Log & Upcoming Interviews */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Activity Log */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <ActivityIcon className="w-4 h-4 text-indigo-600" />
+              <h3 className="text-base font-bold text-slate-900">Recent Activity Feed</h3>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live
+            </span>
+          </div>
+
+          <div className="space-y-2 overflow-y-auto max-h-64 pr-1">
+            {activityLoading ? (
+              // Loading skeleton
+              Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center gap-3 animate-pulse">
+                  <div className="w-7 h-7 rounded-lg bg-slate-200 shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <div className="h-2.5 bg-slate-200 rounded-full w-3/4" />
+                    <div className="h-2 bg-slate-100 rounded-full w-1/3" />
+                  </div>
+                  <div className="h-2 bg-slate-100 rounded-full w-10 shrink-0" />
+                </div>
+              ))
+            ) : activities && activities.length > 0 ? (
+              activities.map((act) => (
+                <div
+                  key={act._id}
+                  className="p-3 rounded-xl border border-slate-100 bg-slate-50/40 hover:bg-white hover:shadow-xs transition-all flex items-start gap-3 text-xs"
+                >
+                  {getActivityIcon(act.type)}
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <p className="font-semibold text-slate-800 leading-snug truncate">{act.message}</p>
+                    <span className="text-[11px] text-slate-400 capitalize">{act.type} · {act.action}</span>
+                  </div>
+                  <span className="text-[11px] text-slate-400 shrink-0 font-medium whitespace-nowrap">
+                    {formatTimeAgo(act.createdAt)}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className="py-8 text-center space-y-2">
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-400 flex items-center justify-center mx-auto">
+                  <ActivityIcon className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-medium text-slate-600">No recent activity yet</p>
+                <p className="text-xs text-slate-400">Add a problem or project to see activity here.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Upcoming Interviews */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600" />
+              <h3 className="text-base font-bold text-slate-900">Upcoming Interview Rounds</h3>
+            </div>
+            <Link to="/applications" className="text-xs font-semibold text-indigo-600 hover:underline">
+              Applications →
+            </Link>
+          </div>
+
+          <div className="space-y-2.5 overflow-y-auto max-h-64 pr-1">
+            {upcomingInterviews && upcomingInterviews.length > 0 ? (
+              upcomingInterviews.map((item) => (
+                <div
+                  key={item.roundId}
+                  className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 space-y-1.5 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900 text-sm">{item.company}</span>
+                    <StatusBadge status="Upcoming" />
+                  </div>
+                  <div className="flex items-center justify-between text-slate-500 text-xs">
+                    <span>Round: <strong className="text-slate-700">{item.roundName}</strong></span>
+                    <span>Date: {new Date(item.date).toLocaleDateString()}</span>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-slate-400 italic py-4">No upcoming interviews scheduled.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Dashboard;

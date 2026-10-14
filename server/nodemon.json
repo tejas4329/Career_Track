@@ -1,0 +1,6 @@
+{
+  "delay": 1000,
+  "ignore": ["seed.js", "*.test.js", "*.spec.js"],
+  "watch": ["*.js", "config/**/*.js", "controllers/**/*.js", "middleware/**/*.js", "models/**/*.js", "routes/**/*.js", "utils/**/*.js"],
+  "ext": "js,json"
+}

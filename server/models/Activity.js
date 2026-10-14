@@ -1,0 +1,38 @@
+import mongoose from 'mongoose';
+
+const activitySchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    type: {
+      type: String,
+      required: true,
+      enum: ['problem', 'project', 'application', 'goal', 'skill', 'profile', 'round'],
+    },
+    action: {
+      type: String,
+      required: true,
+      enum: ['created', 'updated', 'completed', 'deleted'],
+    },
+    message: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { timestamps: false }
+);
+
+// 90-day MongoDB TTL index (90 * 24 * 60 * 60 = 7776000 seconds)
+activitySchema.index({ createdAt: 1 }, { expireAfterSeconds: 7776000 });
+
+const Activity = mongoose.model('Activity', activitySchema);
+export default Activity;

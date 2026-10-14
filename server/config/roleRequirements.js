@@ -1,0 +1,120 @@
+export const ROLE_REQUIREMENTS = {
+  'MERN Developer': {
+    weights: {
+      dsa: 0.25,
+      javascript: 0.15,
+      react: 0.15,
+      nodejs: 0.15,
+      mongodb: 0.10,
+      projects: 0.15,
+      applications: 0.05,
+    },
+    skills: {
+      JavaScript: 80,
+      React: 75,
+      'Node.js': 75,
+      MongoDB: 70,
+      DSA: 70,
+      Git: 70,
+    },
+  },
+  'Frontend Developer': {
+    weights: {
+      dsa: 0.20,
+      javascript: 0.25,
+      react: 0.25,
+      html: 0.10,
+      css: 0.10,
+      projects: 0.10,
+    },
+    skills: {
+      JavaScript: 85,
+      React: 80,
+      HTML: 80,
+      CSS: 80,
+      Git: 75,
+      DSA: 65,
+    },
+  },
+  'Backend Developer': {
+    weights: {
+      dsa: 0.25,
+      nodejs: 0.25,
+      express: 0.15,
+      mongodb: 0.15,
+      restapis: 0.10,
+      projects: 0.10,
+    },
+    skills: {
+      'Node.js': 80,
+      'Express.js': 80,
+      MongoDB: 75,
+      'REST APIs': 80,
+      JavaScript: 75,
+      DSA: 75,
+    },
+  },
+  'Full Stack Developer': {
+    weights: {
+      dsa: 0.20,
+      javascript: 0.20,
+      react: 0.15,
+      nodejs: 0.15,
+      mongodb: 0.10,
+      projects: 0.15,
+      applications: 0.05,
+    },
+    skills: {
+      JavaScript: 80,
+      React: 75,
+      'Node.js': 75,
+      MongoDB: 70,
+      Git: 75,
+      DSA: 70,
+    },
+  },
+  'Data Analyst': {
+    weights: {
+      python: 0.30,
+      sql: 0.30,
+      dsa: 0.20,
+      projects: 0.15,
+      applications: 0.05,
+    },
+    skills: {
+      Python: 80,
+      SQL: 80,
+      DSA: 60,
+      Git: 65,
+    },
+  },
+  'Software Developer': {
+    weights: {
+      dsa: 0.35,
+      javascript: 0.20,
+      projects: 0.25,
+      applications: 0.20,
+    },
+    skills: {
+      DSA: 80,
+      JavaScript: 75,
+      Git: 70,
+    },
+  },
+};
+
+export const SUPPORTED_SKILLS = [
+  'JavaScript',
+  'React',
+  'Node.js',
+  'Express.js',
+  'MongoDB',
+  'Python',
+  'SQL',
+  'HTML',
+  'CSS',
+  'Git',
+  'GitHub',
+  'DSA',
+  'REST APIs',
+];

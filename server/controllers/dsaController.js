@@ -1,0 +1,215 @@
+import mongoose from 'mongoose';
+import DSAProblem from '../models/DSAProblem.js';
+import { logActivity } from '../utils/createActivity.js';
+
+// @desc    Get all DSA problems for the authenticated user
+// @route   GET /api/dsa
+// @access  Private
+export const getDSAProblems = async (req, res, next) => {
+  try {
+    const { search, topic, difficulty, status, sort } = req.query;
+
+    let query = { userId: req.user._id };
+
+    if (topic) {
+      query.topic = topic;
+    }
+
+    if (difficulty) {
+      query.difficulty = difficulty;
+    }
+
+    if (status) {
+      query.status = status;
+    }
+
+    if (search) {
+      query.$or = [
+        { problemName: { $regex: search, $options: 'i' } },
+        { notes: { $regex: search, $options: 'i' } },
+        { platform: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    let sortOption = { createdAt: -1 };
+    if (sort === 'oldest') {
+      sortOption = { createdAt: 1 };
+    } else if (sort === 'solvedDate') {
+      sortOption = { solvedDate: -1 };
+    } else if (sort === 'name') {
+      sortOption = { problemName: 1 };
+    }
+
+    const problems = await DSAProblem.find(query).sort(sortOption);
+
+    return res.json({
+      success: true,
+      count: problems.length,
+      data: problems,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Create a new DSA problem
+// @route   POST /api/dsa
+// @access  Private
+export const createDSAProblem = async (req, res, next) => {
+  try {
+    const { problemName, platform, problemUrl, topic, difficulty, status, solvedDate, notes } = req.body;
+
+    if (!problemName || !topic || !difficulty) {
+      return res.status(400).json({
+        success: false,
+        message: 'Problem name, topic, and difficulty are required fields',
+      });
+    }
+
+    const problem = await DSAProblem.create({
+      userId: req.user._id,
+      problemName,
+      platform: platform || 'LeetCode',
+      problemUrl: problemUrl || '',
+      topic,
+      difficulty,
+      status: status || 'Solved',
+      solvedDate: solvedDate || Date.now(),
+      notes: notes || '',
+    });
+
+    // Log Activity
+    const actMsg = problem.status === 'Solved'
+      ? `Solved ${problemName} (${difficulty})`
+      : `Added problem: ${problemName} (${topic})`;
+    await logActivity(req.user._id, 'problem', 'created', actMsg);
+
+    return res.status(201).json({
+      success: true,
+      message: 'DSA problem added successfully',
+      data: problem,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get single DSA problem by ID
+// @route   GET /api/dsa/:id
+// @access  Private
+export const getDSAProblemById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid DSA problem ID format',
+      });
+    }
+
+    const problem = await DSAProblem.findOne({ _id: id, userId: req.user._id });
+
+    if (!problem) {
+      return res.status(404).json({
+        success: false,
+        message: 'DSA problem not found',
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: problem,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update a DSA problem
+// @route   PUT /api/dsa/:id
+// @access  Private
+export const updateDSAProblem = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid DSA problem ID format',
+      });
+    }
+
+    const problem = await DSAProblem.findOne({ _id: id, userId: req.user._id });
+
+    if (!problem) {
+      return res.status(404).json({
+        success: false,
+        message: 'DSA problem not found or unauthorized',
+      });
+    }
+
+    const { problemName, platform, problemUrl, topic, difficulty, status, solvedDate, notes } = req.body;
+    const oldStatus = problem.status;
+
+    if (problemName) problem.problemName = problemName;
+    if (platform) problem.platform = platform;
+    if (problemUrl !== undefined) problem.problemUrl = problemUrl;
+    if (topic) problem.topic = topic;
+    if (difficulty) problem.difficulty = difficulty;
+    if (status) problem.status = status;
+    if (solvedDate) problem.solvedDate = solvedDate;
+    if (notes !== undefined) problem.notes = notes;
+
+    const updatedProblem = await problem.save();
+
+    if (oldStatus !== 'Solved' && updatedProblem.status === 'Solved') {
+      await logActivity(
+        req.user._id,
+        'problem',
+        'completed',
+        `Solved ${updatedProblem.problemName} (${updatedProblem.difficulty})`
+      );
+    }
+
+    return res.json({
+      success: true,
+      message: 'DSA problem updated successfully',
+      data: updatedProblem,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Delete a DSA problem
+// @route   DELETE /api/dsa/:id
+// @access  Private
+export const deleteDSAProblem = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid DSA problem ID format',
+      });
+    }
+
+    const problem = await DSAProblem.findOneAndDelete({ _id: id, userId: req.user._id });
+
+    if (!problem) {
+      return res.status(404).json({
+        success: false,
+        message: 'DSA problem not found or unauthorized',
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: 'DSA problem deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
