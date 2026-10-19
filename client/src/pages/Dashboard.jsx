@@ -449,7 +449,7 @@ const Dashboard = () => {
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 Applications
               </span>
-              <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
                 <Briefcase className="w-4 h-4" />
               </div>
             </div>
@@ -459,7 +459,7 @@ const Dashboard = () => {
             </div>
           </div>
           <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span className="text-purple-600 font-medium">{applicationSummary?.onlineAssessment || 0} OA</span>
+            <span className="text-indigo-600 font-medium">{applicationSummary?.onlineAssessment || 0} OA</span>
             <span className="text-amber-600 font-medium">{applicationSummary?.interview || 0} Interviews</span>
             <span className="text-emerald-600 font-medium">{applicationSummary?.selected || 0} Selected</span>
           </div>

@@ -5,6 +5,7 @@ import StatCard from '../components/common/StatCard';
 import EmptyState from '../components/common/EmptyState';
 import { SkeletonStatCard, SkeletonCard } from '../components/common/Skeleton';
 import { useTheme } from '../context/ThemeContext';
+import { CHART_PALETTE, DIFFICULTY_COLORS, PIPELINE_STAGE_COLORS } from '../utils/chartPalette';
 import {
   BarChart,
   Bar,
@@ -110,9 +111,9 @@ const Analytics = () => {
 
   // DSA Difficulty Data
   const dsaDifficultyData = [
-    { name: 'Easy', value: dsaAnalytics?.difficulty?.easy || 0, color: '#10B981' },
-    { name: 'Medium', value: dsaAnalytics?.difficulty?.medium || 0, color: '#F59E0B' },
-    { name: 'Hard', value: dsaAnalytics?.difficulty?.hard || 0, color: '#EF4444' },
+    { name: 'Easy', value: dsaAnalytics?.difficulty?.easy || 0, color: DIFFICULTY_COLORS.Easy },
+    { name: 'Medium', value: dsaAnalytics?.difficulty?.medium || 0, color: DIFFICULTY_COLORS.Medium },
+    { name: 'Hard', value: dsaAnalytics?.difficulty?.hard || 0, color: DIFFICULTY_COLORS.Hard },
   ].filter((d) => d.value > 0);
 
   // DSA Topic Data
@@ -219,8 +220,8 @@ const Analytics = () => {
               title="Overall Conversion"
               value={`${applicationMetrics?.overallConversionRate || 0}%`}
               subvalue="Applied to selected conversion"
-              iconColor="text-purple-600"
-              iconBg="bg-purple-50 border-purple-100"
+              iconColor="text-indigo-600"
+              iconBg="bg-indigo-50 border-indigo-100"
             />
           </div>
 
@@ -240,7 +241,11 @@ const Analytics = () => {
                     <XAxis dataKey="name" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} />
                     <YAxis stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} allowDecimals={false} />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="count" fill="#4F46E5" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                      {appPipelineData.map((entry, index) => (
+                        <Cell key={`funnel-cell-${index}`} fill={PIPELINE_STAGE_COLORS[entry.name] || CHART_PALETTE.accent} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -303,7 +308,7 @@ const Analytics = () => {
                       <XAxis type="number" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} allowDecimals={false} />
                       <YAxis dataKey="topic" type="category" stroke={isDark ? '#CBD5E1' : '#475569'} fontSize={11} tickLine={false} width={80} />
                       <Tooltip contentStyle={tooltipStyle} />
-                      <Bar dataKey="count" fill="#10B981" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="count" fill={CHART_PALETTE.success} radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (
@@ -333,7 +338,7 @@ const Analytics = () => {
                       <XAxis type="number" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} allowDecimals={false} />
                       <YAxis dataKey="tech" type="category" stroke={isDark ? '#CBD5E1' : '#475569'} fontSize={11} tickLine={false} width={80} />
                       <Tooltip contentStyle={tooltipStyle} />
-                      <Bar dataKey="count" fill="#8B5CF6" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="count" fill={CHART_PALETTE.accent} radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (
