@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Menu, Compass, Bell, User } from 'lucide-react';
+import { Menu, Compass, Bell, User, Search } from 'lucide-react';
 
 const PAGE_TITLES = {
   '/dashboard': 'Placement Dashboard',
@@ -16,7 +16,7 @@ const PAGE_TITLES = {
   '/settings': 'Account Settings',
 };
 
-const TopHeader = ({ onMenuClick }) => {
+const TopHeader = ({ onMenuClick, onOpenCommandPalette }) => {
   const { user } = useAuth();
   const location = useLocation();
 
@@ -51,6 +51,15 @@ const TopHeader = ({ onMenuClick }) => {
       </div>
 
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+          title="Command Palette (Ctrl+K)"
+          aria-label="Open command palette"
+        >
+          <Search className="w-4 h-4" />
+        </button>
         <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">
           {title}
         </span>

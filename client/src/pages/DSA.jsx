@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import API from '../api/axios';
 import LoadingSpinner from '../components/LoadingSpinner';
 import PageHeader from '../components/common/PageHeader';
@@ -104,9 +105,18 @@ const DSA = () => {
     }
   };
 
+  const [searchParams, setSearchParams] = useSearchParams();
+
   useEffect(() => {
     fetchProblems();
   }, [search, selectedTopic, selectedDifficulty, selectedStatus, sort]);
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'add') {
+      handleOpenAddModal();
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams]);
 
   const handleOpenAddModal = () => {
     setEditingProblem(null);

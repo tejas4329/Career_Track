@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import API from '../api/axios';
 import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
@@ -108,9 +109,18 @@ const Applications = () => {
     }
   };
 
+  const [searchParams, setSearchParams] = useSearchParams();
+
   useEffect(() => {
     fetchApplications();
   }, [search, selectedStatus, sort]);
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'add') {
+      handleOpenAddAppModal();
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams]);
 
   // Toggle expanded accordion for rounds
   const toggleAccordion = (id) => {

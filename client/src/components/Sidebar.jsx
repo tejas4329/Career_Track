@@ -19,6 +19,7 @@ import {
   Monitor,
   ChevronLeft,
   ChevronRight,
+  Search,
 } from 'lucide-react';
 
 const navSections = [
@@ -46,7 +47,7 @@ const navSections = [
   },
 ];
 
-const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
+const Sidebar = ({ isMobileOpen, setIsMobileOpen, onOpenCommandPalette }) => {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
@@ -147,8 +148,33 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
           )}
         </div>
 
+        {/* Command Palette Trigger */}
+        <div className={`pt-3 pb-1 ${collapsed ? 'px-2 flex justify-center' : 'px-3'}`}>
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            title="Command Palette (Ctrl+K)"
+            aria-label="Open command palette"
+            className={`flex items-center rounded-xl border border-slate-200/90 bg-slate-50 text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer ${
+              collapsed
+                ? 'w-9 h-9 justify-center'
+                : 'w-full justify-between px-3 py-2 text-xs shadow-2xs'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Search className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+              {!collapsed && <span className="text-slate-500 font-medium">Quick Search...</span>}
+            </div>
+            {!collapsed && (
+              <kbd className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white border border-slate-200 shadow-2xs text-slate-400 font-mono">
+                Ctrl K
+              </kbd>
+            )}
+          </button>
+        </div>
+
         {/* Navigation Links */}
-        <div className={`flex-1 overflow-y-auto py-4 space-y-5 ${collapsed ? 'px-2' : 'px-3'}`}>
+        <div className={`flex-1 overflow-y-auto py-3 space-y-5 ${collapsed ? 'px-2' : 'px-3'}`}>
           {navSections.map((section) => (
             <div key={section.title} className="space-y-1">
               {!collapsed ? (

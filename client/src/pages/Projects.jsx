@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import API from '../api/axios';
 import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
@@ -65,9 +66,18 @@ const Projects = () => {
     }
   };
 
+  const [searchParams, setSearchParams] = useSearchParams();
+
   useEffect(() => {
     fetchProjects();
   }, [search, selectedStatus]);
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'add') {
+      handleOpenAddModal();
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams]);
 
   const handleOpenAddModal = () => {
     setEditingProject(null);
