@@ -285,32 +285,105 @@ const Dashboard = () => {
               )}
             </div>
 
-            {/* Score Ring / Visualization */}
-            <div className="flex items-center gap-6 p-6 bg-slate-50/70 rounded-2xl border border-slate-200/80 shrink-0 self-start lg:self-center">
-              <div className="text-center space-y-1">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                  Overall Score
-                </span>
-                <div className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
-                  {readiness?.overallReadiness || 0}
-                  <span className="text-lg font-medium text-slate-400">/100</span>
-                </div>
-                <div className="w-36 bg-slate-200 rounded-full h-2 overflow-hidden mt-2">
-                  <div
-                    className={`h-full rounded-full transition-all duration-700 ${
-                      (readiness?.overallReadiness || 0) >= 70
-                        ? 'bg-emerald-500'
-                        : (readiness?.overallReadiness || 0) >= 45
-                        ? 'bg-indigo-600'
-                        : 'bg-amber-500'
-                    }`}
-                    style={{ width: `${Math.min(100, readiness?.overallReadiness || 0)}%` }}
+            {/* Circular Progress Ring Hero (140px) */}
+            <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-4 sm:gap-6 lg:gap-4 p-5 sm:p-6 bg-slate-50/70 rounded-2xl border border-slate-200/80 shrink-0 self-start lg:self-center text-center">
+              {/* 140px Circular Progress Ring */}
+              <div className="relative w-[140px] h-[140px] flex items-center justify-center shrink-0">
+                <svg className="w-[140px] h-[140px] -rotate-90 transform" viewBox="0 0 140 140">
+                  {/* Background Track */}
+                  <circle
+                    cx="70"
+                    cy="70"
+                    r="58"
+                    stroke="currentColor"
+                    strokeWidth="10"
+                    fill="transparent"
+                    className="text-slate-200"
                   />
+                  {/* Foreground Progress Ring */}
+                  <circle
+                    cx="70"
+                    cy="70"
+                    r="58"
+                    stroke={
+                      (readiness?.overallReadiness || 0) >= 75
+                        ? '#10B981'
+                        : (readiness?.overallReadiness || 0) >= 50
+                        ? '#4F46E5'
+                        : (readiness?.overallReadiness || 0) >= 30
+                        ? '#F59E0B'
+                        : '#EF4444'
+                    }
+                    strokeWidth="10"
+                    strokeDasharray={364.4}
+                    strokeDashoffset={364.4 - (Math.min(100, Math.max(0, readiness?.overallReadiness || 0)) / 100) * 364.4}
+                    strokeLinecap="round"
+                    fill="transparent"
+                    className="transition-all duration-1000 ease-out"
+                  />
+                </svg>
+
+                {/* Score In Center */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <div className="flex items-baseline">
+                    <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-none">
+                      {readiness?.overallReadiness || 0}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-400 ml-0.5">/100</span>
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-1">
+                    Score
+                  </span>
                 </div>
+              </div>
+
+              {/* Status Label, One-line Message, and Formula Link */}
+              <div className="flex flex-col items-center max-w-[210px] space-y-1.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold ${
+                    (readiness?.overallReadiness || 0) >= 75
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : (readiness?.overallReadiness || 0) >= 50
+                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                      : (readiness?.overallReadiness || 0) >= 30
+                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      (readiness?.overallReadiness || 0) >= 75
+                        ? 'bg-emerald-500'
+                        : (readiness?.overallReadiness || 0) >= 50
+                        ? 'bg-indigo-600'
+                        : (readiness?.overallReadiness || 0) >= 30
+                        ? 'bg-amber-500'
+                        : 'bg-rose-500'
+                    }`}
+                  />
+                  {(readiness?.overallReadiness || 0) >= 75
+                    ? 'Placement Ready'
+                    : (readiness?.overallReadiness || 0) >= 50
+                    ? 'Good Progress'
+                    : (readiness?.overallReadiness || 0) >= 30
+                    ? 'Building Foundation'
+                    : 'Early Stage'}
+                </span>
+
+                <p className="text-xs text-slate-600 leading-snug">
+                  {(readiness?.overallReadiness || 0) >= 75
+                    ? 'Outstanding preparedness! Keep refining hard topics to seal interview offers.'
+                    : (readiness?.overallReadiness || 0) >= 50
+                    ? 'Consistent trajectory! Focus on recommended skill gaps to reach full readiness.'
+                    : (readiness?.overallReadiness || 0) >= 30
+                    ? 'Solid foundation underway! Solve more DSA topics and projects to level up.'
+                    : 'Kickstart your preparation by solving beginner DSA problems and adding projects.'}
+                </p>
+
                 <button
                   type="button"
                   onClick={() => setIsCalculationModalOpen(true)}
-                  className="mt-2 text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline inline-flex items-center gap-1 cursor-pointer pt-1"
+                  className="mt-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline inline-flex items-center gap-1 cursor-pointer pt-0.5"
                 >
                   <Calculator className="w-3.5 h-3.5" />
                   <span>How is this calculated?</span>
