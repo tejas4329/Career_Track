@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -17,6 +17,8 @@ import {
   Sun,
   Moon,
   Monitor,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 const navSections = [
@@ -49,6 +51,26 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('careertrack_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleCollapse = () => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('careertrack_sidebar_collapsed', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const handleLogout = async () => {
     await logout();
     navigate('/login');
@@ -67,198 +89,269 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
     return name.slice(0, 2).toUpperCase();
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none">
-      {/* Brand Header */}
-      <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-        <NavLink
-          to="/dashboard"
-          onClick={closeMobile}
-          className="flex items-center gap-3 group focus:outline-none"
-        >
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-xs shadow-indigo-600/30 group-hover:bg-indigo-700 transition-colors">
-            <Compass className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="font-bold text-base text-slate-900 tracking-tight block">CareerTrack</span>
-            <p className="text-[11px] text-slate-600 font-medium">
-              Plan • Practice • Get Placed
-            </p>
-          </div>
-        </NavLink>
+  const cycleTheme = () => {
+    if (theme === 'light') setTheme('dark');
+    else if (theme === 'dark') setTheme('system');
+    else setTheme('light');
+  };
 
-        {/* Mobile close button */}
-        {setIsMobileOpen && (
-          <button
+  // Render sidebar content based on desktop collapsed state or mobile drawer
+  const renderContent = (isDrawer = false) => {
+    const collapsed = !isDrawer && isCollapsed;
+
+    return (
+      <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none transition-all duration-300">
+        {/* Brand Header */}
+        <div className={`p-4 border-b border-slate-100 flex items-center ${collapsed ? 'flex-col justify-center gap-2' : 'justify-between'}`}>
+          <NavLink
+            to="/dashboard"
             onClick={closeMobile}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-            aria-label="Close navigation"
+            title={collapsed ? "CareerTrack: Dashboard" : undefined}
+            className="flex items-center gap-3 group focus:outline-none"
           >
-            <X className="w-5 h-5" />
-          </button>
-        )}
-      </div>
-
-      {/* Navigation Links */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-        {navSections.map((section) => (
-          <div key={section.title} className="space-y-1">
-            <div className="px-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              {section.title}
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-xs shadow-indigo-600/30 group-hover:bg-indigo-700 transition-colors shrink-0">
+              <Compass className="w-5 h-5" />
             </div>
-            <div className="space-y-0.5">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    onClick={closeMobile}
-                    className={({ isActive }) =>
-                      `flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                        isActive
-                          ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                      }`
-                    }
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.name}</span>
-                    </div>
-                  </NavLink>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-
-        {/* Account Section */}
-        <div className="space-y-1 pt-2 border-t border-slate-100">
-          <div className="px-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-            ACCOUNT
-          </div>
-          <div className="space-y-0.5">
-            <NavLink
-              to="/account"
-              onClick={closeMobile}
-              className={({ isActive }) =>
-                `flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                  isActive
-                    ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`
-              }
-            >
-              <div className="flex items-center gap-2.5">
-                <UserCircle2 className="w-4 h-4 shrink-0" />
-                <span>Account</span>
+            {!collapsed && (
+              <div>
+                <span className="font-bold text-base text-slate-900 tracking-tight block">CareerTrack</span>
+                <p className="text-[11px] text-slate-600 font-medium">
+                  Plan • Practice • Get Placed
+                </p>
               </div>
-            </NavLink>
-          </div>
-        </div>
-      </div>
+            )}
+          </NavLink>
 
-      {/* User Footer Card & Theme Toggle */}
-      <div className="p-3 border-t border-slate-200/80 bg-slate-50/50 space-y-2.5">
-        {/* Theme Toggle (Light, Dark, System) */}
-        <div className="flex items-center justify-between bg-slate-200/60 p-1 rounded-xl text-xs">
-          <button
-            type="button"
-            onClick={() => setTheme('light')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
-              theme === 'light'
-                ? 'bg-white text-amber-600 shadow-xs font-semibold'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-            title="Light theme"
-            aria-label="Switch to light theme"
-          >
-            <Sun className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Light</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTheme('dark')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
-              theme === 'dark'
-                ? 'bg-white text-indigo-600 shadow-xs font-semibold'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-            title="Dark theme"
-            aria-label="Switch to dark theme"
-          >
-            <Moon className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Dark</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTheme('system')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
-              theme === 'system'
-                ? 'bg-white text-indigo-600 shadow-xs font-semibold'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-            title="System theme"
-            aria-label="Switch to system theme"
-          >
-            <Monitor className="w-3.5 h-3.5" />
-            <span className="text-[11px]">System</span>
-          </button>
-        </div>
-
-        {user && (
-          <div className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200/70 shadow-xs">
-            <NavLink
-              to="/account"
-              onClick={closeMobile}
-              className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-80 transition-opacity"
-            >
-              <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-semibold text-xs flex items-center justify-center shrink-0 shadow-xs">
-                {getInitials(user.name)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-slate-800 truncate leading-tight">
-                  {user.name || 'Student'}
-                </div>
-                <div className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
-                  {user.targetRole || 'Software Developer'}
-                </div>
-              </div>
-            </NavLink>
-
+          {/* Desktop Collapse Toggle Button */}
+          {!isDrawer && (
             <button
-              onClick={handleLogout}
-              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-              title="Sign Out"
-              aria-label="Sign out"
+              type="button"
+              onClick={toggleCollapse}
+              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              <LogOut className="w-4 h-4" />
+              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             </button>
+          )}
+
+          {/* Mobile Close Button */}
+          {isDrawer && (
+            <button
+              onClick={closeMobile}
+              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label="Close navigation"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        {/* Navigation Links */}
+        <div className={`flex-1 overflow-y-auto py-4 space-y-5 ${collapsed ? 'px-2' : 'px-3'}`}>
+          {navSections.map((section) => (
+            <div key={section.title} className="space-y-1">
+              {!collapsed ? (
+                <div className="px-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  {section.title}
+                </div>
+              ) : (
+                <div className="my-2 border-t border-slate-100" />
+              )}
+              <div className="space-y-0.5">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={closeMobile}
+                      title={collapsed ? item.name : undefined}
+                      className={({ isActive }) =>
+                        `flex items-center rounded-lg text-sm font-medium transition-all ${
+                          collapsed
+                            ? 'justify-center p-2.5'
+                            : 'justify-between px-3 py-2'
+                        } ${
+                          isActive
+                            ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                        }`
+                      }
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        {!collapsed && <span>{item.name}</span>}
+                      </div>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {/* Account Section */}
+          <div className="space-y-1 pt-2 border-t border-slate-100">
+            {!collapsed && (
+              <div className="px-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                ACCOUNT
+              </div>
+            )}
+            <div className="space-y-0.5">
+              <NavLink
+                to="/account"
+                onClick={closeMobile}
+                title={collapsed ? 'Account' : undefined}
+                className={({ isActive }) =>
+                  `flex items-center rounded-lg text-sm font-medium transition-all ${
+                    collapsed
+                      ? 'justify-center p-2.5'
+                      : 'justify-between px-3 py-2'
+                  } ${
+                    isActive
+                      ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`
+                }
+              >
+                <div className="flex items-center gap-2.5">
+                  <UserCircle2 className="w-4 h-4 shrink-0" />
+                  {!collapsed && <span>Account</span>}
+                </div>
+              </NavLink>
+            </div>
           </div>
-        )}
+        </div>
+
+        {/* User Footer Card & Theme Toggle */}
+        <div className={`border-t border-slate-200/80 bg-slate-50/50 ${collapsed ? 'p-2 space-y-2' : 'p-3 space-y-2.5'}`}>
+          {/* Theme Toggle */}
+          {!collapsed ? (
+            <div className="flex items-center justify-between bg-slate-200/60 p-1 rounded-xl text-xs">
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+                  theme === 'light'
+                    ? 'bg-white text-amber-600 shadow-xs font-semibold'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+                title="Light theme"
+                aria-label="Switch to light theme"
+              >
+                <Sun className="w-3.5 h-3.5" />
+                <span className="text-[11px]">Light</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+                  theme === 'dark'
+                    ? 'bg-white text-indigo-600 shadow-xs font-semibold'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+                title="Dark theme"
+                aria-label="Switch to dark theme"
+              >
+                <Moon className="w-3.5 h-3.5" />
+                <span className="text-[11px]">Dark</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('system')}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+                  theme === 'system'
+                    ? 'bg-white text-indigo-600 shadow-xs font-semibold'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+                title="System theme"
+                aria-label="Switch to system theme"
+              >
+                <Monitor className="w-3.5 h-3.5" />
+                <span className="text-[11px]">System</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={cycleTheme}
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-200/60 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                title={`Theme: ${theme.toUpperCase()} (click to cycle)`}
+                aria-label="Cycle theme"
+              >
+                {theme === 'light' && <Sun className="w-4 h-4 text-amber-600" />}
+                {theme === 'dark' && <Moon className="w-4 h-4 text-indigo-600" />}
+                {theme === 'system' && <Monitor className="w-4 h-4 text-slate-600" />}
+              </button>
+            </div>
+          )}
+
+          {/* User profile card */}
+          {user && (
+            <div className={`flex items-center rounded-xl bg-white border border-slate-200/70 shadow-xs ${
+              collapsed ? 'flex-col p-1.5 gap-1.5' : 'justify-between p-2'
+            }`}>
+              <NavLink
+                to="/account"
+                onClick={closeMobile}
+                title={`${user.name || 'Student'} (${user.targetRole || 'Software Developer'})`}
+                className={`flex items-center gap-2.5 min-w-0 hover:opacity-80 transition-opacity ${
+                  collapsed ? 'justify-center' : 'flex-1'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-semibold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                  {getInitials(user.name)}
+                </div>
+                {!collapsed && (
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold text-slate-800 truncate leading-tight">
+                      {user.name || 'Student'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
+                      {user.targetRole || 'Software Developer'}
+                    </div>
+                  </div>
+                )}
+              </NavLink>
+
+              <button
+                onClick={handleLogout}
+                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                title="Sign Out"
+                aria-label="Sign out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <>
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:block w-[245px] shrink-0 h-screen sticky top-0 z-30">
-        {sidebarContent}
+      {/* Desktop Sticky Sidebar (>= 768px) */}
+      <aside
+        className={`hidden md:block shrink-0 h-screen sticky top-0 z-30 transition-all duration-300 ${
+          isCollapsed ? 'w-[72px]' : 'w-[245px]'
+        }`}
+      >
+        {renderContent(false)}
       </aside>
 
-      {/* Mobile Drawer Overlay */}
+      {/* Mobile Slide-Over Drawer (< 768px) */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 md:hidden">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
             onClick={closeMobile}
           />
-          {/* Drawer panel */}
-          <div className="fixed inset-y-0 left-0 w-[270px] max-w-[85vw] shadow-2xl z-50">
-            {sidebarContent}
+          {/* Slide-over Drawer Panel */}
+          <div className="fixed inset-y-0 left-0 w-[270px] max-w-[85vw] shadow-2xl z-50 animate-in slide-in-from-left duration-250">
+            {renderContent(true)}
           </div>
         </div>
       )}
