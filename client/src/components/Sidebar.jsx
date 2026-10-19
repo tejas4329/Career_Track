@@ -75,13 +75,8 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
             <Compass className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-base text-slate-900 tracking-tight">CareerTrack</span>
-              <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-600 border border-indigo-100">
-                PRO
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 font-medium">
+            <span className="font-bold text-base text-slate-900 tracking-tight block">CareerTrack</span>
+            <p className="text-[11px] text-slate-600 font-medium">
               Plan • Practice • Get Placed
             </p>
           </div>
@@ -103,7 +98,7 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
         {navSections.map((section) => (
           <div key={section.title} className="space-y-1">
-            <div className="px-3 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <div className="px-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               {section.title}
             </div>
             <div className="space-y-0.5">
@@ -135,7 +130,7 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
 
         {/* Account Section */}
         <div className="space-y-1 pt-2 border-t border-slate-100">
-          <div className="px-3 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div className="px-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
             ACCOUNT
           </div>
           <div className="space-y-0.5">

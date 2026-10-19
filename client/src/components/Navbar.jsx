@@ -39,9 +39,6 @@ const Navbar = () => {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-xl text-white tracking-tight">CareerTrack</span>
-                <span className="bg-indigo-500/10 text-indigo-400 text-xs px-2 py-0.5 rounded-full border border-indigo-500/20 font-medium">
-                  Phase 4
-                </span>
               </div>
               <p className="text-[11px] text-slate-400 font-medium tracking-wide">
                 Plan • Practice • Get Placed

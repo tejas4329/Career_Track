@@ -9,10 +9,6 @@ import {
   ArrowRight,
   Loader2,
   CheckCircle2,
-  Code2,
-  FolderGit2,
-  Briefcase,
-  TrendingUp,
 } from 'lucide-react';
 
 const Login = () => {
@@ -20,16 +16,30 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [formErrors, setFormErrors] = useState({});
 
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  const validate = () => {
+    const errs = {};
+    if (!email.trim()) {
+      errs.email = 'Email address is required.';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      errs.email = 'Please enter a valid email address.';
+    }
+    if (!password) {
+      errs.password = 'Password is required.';
+    }
+    setFormErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLocalError('');
 
-    if (!email || !password) {
-      setLocalError('Please enter both email and password.');
+    if (!validate()) {
       return;
     }
 
@@ -47,6 +57,8 @@ const Login = () => {
   const fillDemo = () => {
     setEmail('demo@careertrack.dev');
     setPassword('Demo@123');
+    setFormErrors({});
+    setLocalError('');
   };
 
   return (
@@ -121,7 +133,7 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={fillDemo}
-                  className="font-semibold text-white bg-indigo-600/40 hover:bg-indigo-600/60 border border-indigo-400/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                  className="font-semibold text-white bg-indigo-600/40 hover:bg-indigo-600/60 border border-indigo-400/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   Fill Demo Account
                 </button>
@@ -135,7 +147,7 @@ const Login = () => {
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                 Welcome Back
               </h1>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-600">
                 Sign in to your CareerTrack preparation workspace.
               </p>
             </div>
@@ -155,18 +167,28 @@ const Login = () => {
                   Email Address
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
                     type="email"
-                    required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (formErrors.email) setFormErrors({ ...formErrors, email: '' });
+                    }}
                     placeholder="student@example.com"
-                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors outline-none"
+                    aria-label="Email address"
+                    className={`w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors outline-none focus:bg-white focus-visible:ring-2 ${
+                      formErrors.email
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
                 </div>
+                {formErrors.email && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.email}</p>
+                )}
               </div>
 
               <div>
@@ -176,24 +198,34 @@ const Login = () => {
                   </label>
                 </div>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
                     type="password"
-                    required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (formErrors.password) setFormErrors({ ...formErrors, password: '' });
+                    }}
                     placeholder="••••••••"
-                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors outline-none"
+                    aria-label="Password"
+                    className={`w-full bg-slate-50 border rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors outline-none focus:bg-white focus-visible:ring-2 ${
+                      formErrors.password
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
                 </div>
+                {formErrors.password && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.password}</p>
+                )}
               </div>
 
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer mt-2"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer mt-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
               >
                 {isSubmitting ? (
                   <>
@@ -210,11 +242,11 @@ const Login = () => {
             </form>
 
             {/* Footer registration link */}
-            <div className="pt-2 text-center text-sm text-slate-500 border-t border-slate-100">
+            <div className="pt-2 text-center text-sm text-slate-600 border-t border-slate-100">
               Don't have an account yet?{' '}
               <Link
                 to="/register"
-                className="text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-4"
+                className="text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
               >
                 Register here
               </Link>

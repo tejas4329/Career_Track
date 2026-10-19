@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import LoadingSpinner from '../components/LoadingSpinner';
 import PageHeader from '../components/common/PageHeader';
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import { SkeletonCard } from '../components/common/Skeleton';
+import { useToast } from '../context/ToastContext';
 import {
   User as UserIcon,
   Mail,
@@ -15,8 +17,6 @@ import {
   Edit2,
   Trash2,
   ExternalLink,
-  CheckCircle2,
-  AlertCircle,
   Save,
   X,
   Calendar,
@@ -24,8 +24,6 @@ import {
   LogOut,
   ShieldCheck,
 } from 'lucide-react';
-
-// ─── constants ────────────────────────────────────────────────────────────────
 
 const TARGET_ROLES = [
   'MERN Developer',
@@ -42,39 +40,9 @@ const TABS = [
   { id: 'security', label: 'Security', icon: ShieldCheck },
 ];
 
-// ─── small Toast component ────────────────────────────────────────────────────
-
-const Toast = ({ message, type = 'success', onDismiss }) => {
-  if (!message) return null;
-  const isSuccess = type === 'success';
-  return (
-    <div
-      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm border ${
-        isSuccess
-          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-          : 'bg-rose-50 border-rose-200 text-rose-800'
-      }`}
-    >
-      {isSuccess ? (
-        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-      ) : (
-        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-      )}
-      <span className="flex-1">{message}</span>
-      <button
-        onClick={onDismiss}
-        className="text-current opacity-50 hover:opacity-80 transition-opacity"
-      >
-        <X className="w-3.5 h-3.5" />
-      </button>
-    </div>
-  );
-};
-
-// ─── main component ────────────────────────────────────────────────────────────
-
 const Account = () => {
-  const { user: authUser, checkAuthStatus, setUser, logout } = useAuth();
+  const { user: authUser, checkAuthStatus, logout } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -84,18 +52,13 @@ const Account = () => {
 
   const switchTab = (id) => {
     setSearchParams({ tab: id }, { replace: true });
-    // clear messages when switching tabs
-    setProfileMsg(''); setProfileErr('');
-    setPassMsg('');    setPassErr('');
   };
 
   // ── Profile tab state ──────────────────────────────────────────────────────
-
-  const [profile, setProfile]         = useState(null);
-  const [loading, setLoading]         = useState(true);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [profileSubmitting, setProfileSubmitting] = useState(false);
-  const [profileMsg, setProfileMsg]   = useState('');
-  const [profileErr, setProfileErr]   = useState('');
+  const [profileErrors, setProfileErrors] = useState({});
 
   const [formData, setFormData] = useState({
     name: '', email: '', targetRole: 'MERN Developer',
@@ -103,9 +66,10 @@ const Account = () => {
   });
 
   // Certifications
-  const [isCertModalOpen,     setIsCertModalOpen]     = useState(false);
-  const [editingCert,         setEditingCert]         = useState(null);
+  const [isCertModalOpen, setIsCertModalOpen] = useState(false);
+  const [editingCert, setEditingCert] = useState(null);
   const [deleteCertConfirmId, setDeleteCertConfirmId] = useState(null);
+  const [certErrors, setCertErrors] = useState({});
   const [certFormData, setCertFormData] = useState({
     name: '', organization: '',
     issueDate: new Date().toISOString().split('T')[0],
@@ -130,7 +94,7 @@ const Account = () => {
         });
       }
     } catch (err) {
-      setProfileErr(err.response?.data?.message || 'Failed to fetch profile');
+      showToast(err.response?.data?.message || 'Failed to fetch profile', 'error');
     } finally {
       setLoading(false);
     }
@@ -138,19 +102,36 @@ const Account = () => {
 
   useEffect(() => { fetchProfile(); }, []);
 
+  const validateProfile = () => {
+    const errs = {};
+    if (!formData.name.trim()) errs.name = 'Full name is required';
+    if (formData.githubUrl && !/^https?:\/\//i.test(formData.githubUrl)) {
+      errs.githubUrl = 'Must start with http:// or https://';
+    }
+    if (formData.linkedinUrl && !/^https?:\/\//i.test(formData.linkedinUrl)) {
+      errs.linkedinUrl = 'Must start with http:// or https://';
+    }
+    if (formData.resumeUrl && !/^https?:\/\//i.test(formData.resumeUrl)) {
+      errs.resumeUrl = 'Must start with http:// or https://';
+    }
+    setProfileErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
+    if (!validateProfile()) return;
+
     try {
-      setProfileSubmitting(true); setProfileErr('');
+      setProfileSubmitting(true);
       const res = await API.put('/profile', formData);
       if (res.data.success) {
-        setProfileMsg('Profile information updated successfully!');
+        showToast('Profile information updated successfully!', 'success');
         if (checkAuthStatus) await checkAuthStatus();
         fetchProfile();
-        setTimeout(() => setProfileMsg(''), 4000);
       }
     } catch (err) {
-      setProfileErr(err.response?.data?.message || 'Failed to update profile');
+      showToast(err.response?.data?.message || 'Failed to update profile', 'error');
     } finally {
       setProfileSubmitting(false);
     }
@@ -159,12 +140,14 @@ const Account = () => {
   // cert helpers
   const handleOpenAddCert = () => {
     setEditingCert(null);
+    setCertErrors({});
     setCertFormData({ name: '', organization: '', issueDate: new Date().toISOString().split('T')[0], credentialUrl: '', relatedSkills: '' });
     setIsCertModalOpen(true);
   };
 
   const handleOpenEditCert = (cert) => {
     setEditingCert(cert);
+    setCertErrors({});
     setCertFormData({
       name:          cert.name,
       organization:  cert.organization,
@@ -175,10 +158,23 @@ const Account = () => {
     setIsCertModalOpen(true);
   };
 
+  const validateCert = () => {
+    const errs = {};
+    if (!certFormData.name.trim()) errs.name = 'Certification name is required';
+    if (!certFormData.organization.trim()) errs.organization = 'Issuing organization is required';
+    if (certFormData.credentialUrl && !/^https?:\/\//i.test(certFormData.credentialUrl)) {
+      errs.credentialUrl = 'Credential URL must start with http:// or https://';
+    }
+    setCertErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleCertSubmit = async (e) => {
     e.preventDefault();
+    if (!validateCert()) return;
+
     try {
-      setProfileSubmitting(true); setProfileErr('');
+      setProfileSubmitting(true);
       const payload = {
         ...certFormData,
         relatedSkills: certFormData.relatedSkills
@@ -187,16 +183,15 @@ const Account = () => {
       };
       if (editingCert) {
         await API.put(`/profile/certifications/${editingCert._id}`, payload);
-        setProfileMsg('Certification updated!');
+        showToast('Certification updated successfully!', 'success');
       } else {
         await API.post('/profile/certifications', payload);
-        setProfileMsg('Certification added!');
+        showToast('Certification added to your profile!', 'success');
       }
       setIsCertModalOpen(false);
       fetchProfile();
-      setTimeout(() => setProfileMsg(''), 4000);
     } catch (err) {
-      setProfileErr(err.response?.data?.message || 'Failed to save certification');
+      showToast(err.response?.data?.message || 'Failed to save certification', 'error');
     } finally {
       setProfileSubmitting(false);
     }
@@ -206,48 +201,54 @@ const Account = () => {
     try {
       setProfileSubmitting(true);
       await API.delete(`/profile/certifications/${id}`);
-      setProfileMsg('Certification removed!');
+      showToast('Certification removed!', 'success');
       setDeleteCertConfirmId(null);
       fetchProfile();
-      setTimeout(() => setProfileMsg(''), 4000);
     } catch (err) {
-      setProfileErr(err.response?.data?.message || 'Failed to delete certification');
+      showToast(err.response?.data?.message || 'Failed to delete certification', 'error');
     } finally {
       setProfileSubmitting(false);
     }
   };
 
   // ── Security tab state ─────────────────────────────────────────────────────
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordErrors, setPasswordErrors] = useState({});
+  const [passLoading, setPassLoading] = useState(false);
 
-  const [currentPassword,  setCurrentPassword]  = useState('');
-  const [newPassword,      setNewPassword]      = useState('');
-  const [confirmPassword,  setConfirmPassword]  = useState('');
-  const [passMsg,          setPassMsg]          = useState('');
-  const [passErr,          setPassErr]          = useState('');
-  const [passLoading,      setPassLoading]      = useState(false);
+  const validatePassword = () => {
+    const errs = {};
+    if (!currentPassword) errs.currentPassword = 'Current password is required';
+    if (!newPassword) {
+      errs.newPassword = 'New password is required';
+    } else if (newPassword.length < 6) {
+      errs.newPassword = 'New password must be at least 6 characters';
+    }
+    if (newPassword !== confirmPassword) {
+      errs.confirmPassword = 'New passwords do not match';
+    }
+    setPasswordErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
-    setPassMsg(''); setPassErr('');
-    if (!currentPassword || !newPassword) {
-      setPassErr('Please provide both current and new password'); return;
-    }
-    if (newPassword.length < 6) {
-      setPassErr('New password must be at least 6 characters'); return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPassErr('New passwords do not match'); return;
-    }
+    if (!validatePassword()) return;
+
     try {
       setPassLoading(true);
       const res = await API.put('/settings', { currentPassword, newPassword });
       if (res.data.success) {
-        setPassMsg('Password updated successfully!');
-        setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
-        setTimeout(() => setPassMsg(''), 4000);
+        showToast('Password updated successfully!', 'success');
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        setPasswordErrors({});
       }
     } catch (err) {
-      setPassErr(err.response?.data?.message || 'Failed to update password');
+      showToast(err.response?.data?.message || 'Failed to update password', 'error');
     } finally {
       setPassLoading(false);
     }
@@ -258,8 +259,6 @@ const Account = () => {
     navigate('/login');
   };
 
-  // ── helpers ────────────────────────────────────────────────────────────────
-
   const getInitials = (name) => {
     if (!name) return 'CT';
     const parts = name.trim().split(' ');
@@ -268,13 +267,18 @@ const Account = () => {
 
   const certs = profile?.certifications || [];
 
-  if (loading) return <LoadingSpinner fullScreen={false} label="Loading account…" />;
-
-  // ── render ─────────────────────────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <PageHeader title="Account" subtitle="Manage your profile, links, certifications, and security settings." />
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-
       {/* Page Header */}
       <PageHeader
         title="Account"
@@ -292,59 +296,31 @@ const Account = () => {
               <h2 className="text-xl font-bold text-slate-900 tracking-tight">
                 {profile?.name || 'Student Candidate'}
               </h2>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                 <span className="font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
                   {profile?.targetRole || 'Software Developer'}
                 </span>
                 <span className="flex items-center gap-1">
-                  <Mail className="w-3.5 h-3.5 text-slate-400" />
+                  <Mail className="w-3.5 h-3.5 text-slate-500" />
                   {profile?.email}
                 </span>
               </div>
             </div>
           </div>
-
-          {/* Quick links */}
-          <div className="flex flex-wrap items-center gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
-            {profile?.githubUrl && (
-              <a href={profile.githubUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200/80 transition-colors">
-                GitHub <ExternalLink className="w-3 h-3 text-slate-400" />
-              </a>
-            )}
-            {profile?.linkedinUrl && (
-              <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
-                LinkedIn <ExternalLink className="w-3 h-3 text-blue-400" />
-              </a>
-            )}
-            {profile?.resumeUrl && (
-              <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
-                <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                Resume <ExternalLink className="w-3 h-3 text-emerald-400" />
-              </a>
-            )}
-            {profile?.readinessScore !== undefined && (
-              <div className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
-                Readiness: <strong className="text-indigo-600">{profile.readinessScore}/100</strong>
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
-      {/* Tab bar */}
-      <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+      {/* Navigation tabs */}
+      <div className="flex border-b border-slate-200 gap-2">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
-            id={`account-tab-${id}`}
             onClick={() => switchTab(id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+            aria-selected={activeTab === id}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               activeTab === id
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-700'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
             }`}
           >
             <Icon className="w-4 h-4" />
@@ -356,95 +332,113 @@ const Account = () => {
       {/* ── Profile tab ──────────────────────────────────────────────────────── */}
       {activeTab === 'profile' && (
         <div className="space-y-6">
-          <Toast message={profileMsg} type="success" onDismiss={() => setProfileMsg('')} />
-          <Toast message={profileErr} type="error"   onDismiss={() => setProfileErr('')} />
-
-          {/* Profile form */}
+          {/* Profile details form */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex items-center gap-2 pb-4 border-b border-slate-100">
+              <UserIcon className="w-4 h-4 text-indigo-600" />
               <div>
-                <h3 className="text-base font-bold text-slate-900">Profile Information</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Update your personal details and placement targets</p>
+                <h3 className="text-base font-bold text-slate-900">Personal Information</h3>
+                <p className="text-xs text-slate-600 mt-0.5">Your core candidate profile and primary target role</p>
               </div>
             </div>
 
             <form onSubmit={handleProfileSubmit} className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Full Name */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                     Full Name *
                   </label>
                   <input
-                    type="text" required
+                    type="text"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (profileErrors.name) setProfileErrors({ ...profileErrors, name: '' });
+                    }}
+                    placeholder="Your Full Name"
+                    className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                      profileErrors.name
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
+                  {profileErrors.name && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{profileErrors.name}</p>
+                  )}
                 </div>
 
-                {/* Email (read-only) */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                     Email Address
                   </label>
                   <input
-                    type="email" disabled
+                    type="email"
+                    disabled
                     value={formData.email}
-                    className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                    className="w-full bg-slate-100/70 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-500 cursor-not-allowed outline-none"
                   />
-                  <p className="text-[11px] text-slate-400 mt-1">Email cannot be changed</p>
                 </div>
               </div>
 
-              {/* Target Role */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Target Career Role *
+                  Target Role
                 </label>
                 <select
                   value={formData.targetRole}
                   onChange={(e) => setFormData({ ...formData, targetRole: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer"
+                  aria-label="Select target placement role"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
                 >
-                  {TARGET_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  {TARGET_ROLES.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
                 </select>
               </div>
 
-              {/* Bio */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Candidate Bio
+                  Bio / Summary
                 </label>
                 <textarea
                   rows={3}
                   value={formData.bio}
                   onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                  placeholder="Brief summary of your academic background, career goals, and specializations…"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none resize-none"
+                  placeholder="Tell recruiters about yourself and your technical interests..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none resize-none"
                 />
               </div>
 
-              {/* Professional Links */}
-              <div className="pt-4 border-t border-slate-100 space-y-4">
-                <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Professional Links &amp; Resume
+              {/* External Links */}
+              <div className="pt-2 border-t border-slate-100 space-y-4">
+                <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Professional & Portfolio Links
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {[
-                    { key: 'githubUrl',   label: 'GitHub Profile URL',          placeholder: 'https://github.com/username' },
-                    { key: 'linkedinUrl', label: 'LinkedIn Profile URL',         placeholder: 'https://linkedin.com/in/username' },
-                    { key: 'resumeUrl',   label: 'Resume Link (PDF / Drive)',     placeholder: 'https://drive.google.com/…' },
+                    { key: 'githubUrl',   label: 'GitHub URL',   placeholder: 'https://github.com/…' },
+                    { key: 'linkedinUrl', label: 'LinkedIn URL', placeholder: 'https://linkedin.com/in/…' },
+                    { key: 'resumeUrl',   label: 'Resume URL',   placeholder: 'https://drive.google.com/…' },
                   ].map(({ key, label, placeholder }) => (
                     <div key={key}>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">{label}</label>
                       <input
                         type="url"
                         value={formData[key]}
-                        onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, [key]: e.target.value });
+                          if (profileErrors[key]) setProfileErrors({ ...profileErrors, [key]: '' });
+                        }}
                         placeholder={placeholder}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                        className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                          profileErrors[key]
+                            ? 'border-rose-400 focus-visible:ring-rose-500'
+                            : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                        }`}
                       />
+                      {profileErrors[key] && (
+                        <p className="text-xs text-rose-600 mt-1 font-medium">{profileErrors[key]}</p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -452,8 +446,9 @@ const Account = () => {
 
               <div className="flex justify-end pt-2">
                 <button
-                  type="submit" disabled={profileSubmitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  type="submit"
+                  disabled={profileSubmitting}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
                   <Save className="w-4 h-4" />
                   {profileSubmitting ? 'Saving…' : 'Save Profile'}
@@ -467,50 +462,61 @@ const Account = () => {
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Verified Certifications</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Certifications strengthen your verified skill ratings</p>
+                <p className="text-xs text-slate-600 mt-0.5">Certifications strengthen your verified skill ratings</p>
               </div>
               <button
                 onClick={handleOpenAddCert}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer"
+                aria-label="Add certification"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Certification
               </button>
             </div>
 
             {certs.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 text-xs">
-                <Award className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <div className="text-center py-8 text-slate-600 text-xs">
+                <Award className="w-8 h-8 text-slate-400 mx-auto mb-2" />
                 <p>No certifications added yet. Click "+ Add Certification" to verify course credentials.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {certs.map((cert) => (
-                  <div key={cert._id}
-                    className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white transition-all flex flex-col justify-between space-y-3">
+                  <div
+                    key={cert._id}
+                    className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white transition-all flex flex-col justify-between space-y-3"
+                  >
                     <div className="space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <h4 className="font-bold text-sm text-slate-900 leading-snug">{cert.name}</h4>
                         {cert.credentialUrl && (
-                          <a href={cert.credentialUrl} target="_blank" rel="noopener noreferrer"
-                            className="text-slate-400 hover:text-indigo-600 transition-colors shrink-0" title="Verify credential">
+                          <a
+                            href={cert.credentialUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-slate-500 hover:text-indigo-600 transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
+                            title="Verify credential"
+                            aria-label={`Verify credential for ${cert.name}`}
+                          >
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
                       </div>
-                      <div className="text-xs text-slate-500">
-                        Issuer: <strong className="text-slate-700">{cert.organization}</strong>
+                      <div className="text-xs text-slate-600">
+                        Issuer: <strong className="text-slate-800">{cert.organization}</strong>
                       </div>
                       {cert.issueDate && (
-                        <div className="text-xs text-slate-400 flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
+                        <div className="text-xs text-slate-600 flex items-center gap-1">
+                          <Calendar className="w-3 h-3 text-slate-500" />
                           Issued: {new Date(cert.issueDate).toLocaleDateString()}
                         </div>
                       )}
                       {cert.relatedSkills?.length > 0 && (
                         <div className="flex flex-wrap gap-1 pt-1">
                           {cert.relatedSkills.map((sk, idx) => (
-                            <span key={idx}
-                              className="px-2 py-0.5 rounded text-[11px] font-medium bg-white text-slate-600 border border-slate-200">
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded text-[11px] font-medium bg-white text-slate-700 border border-slate-200"
+                            >
                               {sk}
                             </span>
                           ))}
@@ -518,12 +524,20 @@ const Account = () => {
                       )}
                     </div>
                     <div className="flex items-center justify-end gap-1 pt-2 border-t border-slate-100">
-                      <button onClick={() => handleOpenEditCert(cert)}
-                        className="p-1 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer" title="Edit">
+                      <button
+                        onClick={() => handleOpenEditCert(cert)}
+                        className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        title="Edit certification"
+                        aria-label={`Edit ${cert.name}`}
+                      >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
-                      <button onClick={() => setDeleteCertConfirmId(cert._id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer" title="Delete">
+                      <button
+                        onClick={() => setDeleteCertConfirmId(cert._id)}
+                        className="p-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                        title="Delete certification"
+                        aria-label={`Delete ${cert.name}`}
+                      >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -538,64 +552,93 @@ const Account = () => {
       {/* ── Security tab ─────────────────────────────────────────────────────── */}
       {activeTab === 'security' && (
         <div className="space-y-6">
-          <Toast message={passMsg} type="success" onDismiss={() => setPassMsg('')} />
-          <Toast message={passErr} type="error"   onDismiss={() => setPassErr('')} />
-
           {/* Change Password */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
             <div className="flex items-center gap-2 pb-4 border-b border-slate-100">
               <ShieldCheck className="w-4 h-4 text-indigo-600" />
               <div>
                 <h3 className="text-base font-bold text-slate-900">Change Password</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Use a strong password you don't use elsewhere</p>
+                <p className="text-xs text-slate-600 mt-0.5">Use a strong password you don't use elsewhere</p>
               </div>
             </div>
 
             <form onSubmit={handleUpdatePassword} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Current Password
+                  Current Password *
                 </label>
                 <input
-                  type="password" required
+                  type="password"
                   value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    if (passwordErrors.currentPassword) setPasswordErrors({ ...passwordErrors, currentPassword: '' });
+                  }}
                   placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:border-indigo-500 outline-none"
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                    passwordErrors.currentPassword
+                      ? 'border-rose-400 focus-visible:ring-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  }`}
                 />
+                {passwordErrors.currentPassword && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{passwordErrors.currentPassword}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    New Password
+                    New Password *
                   </label>
                   <input
-                    type="password" required
+                    type="password"
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (passwordErrors.newPassword) setPasswordErrors({ ...passwordErrors, newPassword: '' });
+                    }}
                     placeholder="At least 6 characters"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:border-indigo-500 outline-none"
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                      passwordErrors.newPassword
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
+                  {passwordErrors.newPassword && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{passwordErrors.newPassword}</p>
+                  )}
                 </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Confirm New Password
+                    Confirm New Password *
                   </label>
                   <input
-                    type="password" required
+                    type="password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (passwordErrors.confirmPassword) setPasswordErrors({ ...passwordErrors, confirmPassword: '' });
+                    }}
                     placeholder="Repeat new password"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:border-indigo-500 outline-none"
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                      passwordErrors.confirmPassword
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
+                  {passwordErrors.confirmPassword && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{passwordErrors.confirmPassword}</p>
+                  )}
                 </div>
               </div>
 
               <div className="flex justify-end pt-2">
                 <button
-                  type="submit" disabled={passLoading}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                  type="submit"
+                  disabled={passLoading}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
                   <Lock className="w-4 h-4 text-slate-500" />
                   {passLoading ? 'Updating…' : 'Update Password'}
@@ -608,12 +651,12 @@ const Account = () => {
           <div className="bg-white rounded-2xl border border-rose-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-slate-900">Sign Out of Session</h3>
-              <p className="text-xs text-slate-500">Safely terminate your current authenticated session on this browser.</p>
+              <p className="text-xs text-slate-600">Safely terminate your current authenticated session on this browser.</p>
             </div>
             <button
               id="account-sign-out-btn"
               onClick={handleLogout}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
               <LogOut className="w-4 h-4" /> Sign Out
             </button>
@@ -623,47 +666,106 @@ const Account = () => {
 
       {/* ── Cert Modal ────────────────────────────────────────────────────────── */}
       {isCertModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cert-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+        >
           <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 id="cert-modal-title" className="text-base font-bold text-slate-900">
                 {editingCert ? 'Edit Certification' : 'Add Certification'}
               </h3>
-              <button onClick={() => setIsCertModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors">
+              <button
+                onClick={() => setIsCertModalOpen(false)}
+                aria-label="Close modal"
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCertSubmit} className="space-y-3.5">
-              {[
-                { key: 'name',         label: 'Certification Name *', type: 'text', required: true,  placeholder: 'e.g. AWS Certified Developer' },
-                { key: 'organization', label: 'Issuing Organization *', type: 'text', required: true, placeholder: 'e.g. Amazon Web Services / Coursera' },
-              ].map(({ key, label, type, required, placeholder }) => (
-                <div key={key}>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">{label}</label>
-                  <input type={type} required={required} placeholder={placeholder}
-                    value={certFormData[key]}
-                    onChange={(e) => setCertFormData({ ...certFormData, [key]: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
-                  />
-                </div>
-              ))}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Certification Name *
+                </label>
+                <input
+                  type="text"
+                  value={certFormData.name}
+                  onChange={(e) => {
+                    setCertFormData({ ...certFormData, name: e.target.value });
+                    if (certErrors.name) setCertErrors({ ...certErrors, name: '' });
+                  }}
+                  placeholder="e.g. AWS Certified Developer"
+                  className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                    certErrors.name
+                      ? 'border-rose-400 focus-visible:ring-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  }`}
+                />
+                {certErrors.name && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{certErrors.name}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Issuing Organization *
+                </label>
+                <input
+                  type="text"
+                  value={certFormData.organization}
+                  onChange={(e) => {
+                    setCertFormData({ ...certFormData, organization: e.target.value });
+                    if (certErrors.organization) setCertErrors({ ...certErrors, organization: '' });
+                  }}
+                  placeholder="e.g. Amazon Web Services / Coursera"
+                  className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                    certErrors.organization
+                      ? 'border-rose-400 focus-visible:ring-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  }`}
+                />
+                {certErrors.organization && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{certErrors.organization}</p>
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Issue Date</label>
-                  <input type="date" value={certFormData.issueDate}
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Issue Date
+                  </label>
+                  <input
+                    type="date"
+                    value={certFormData.issueDate}
                     onChange={(e) => setCertFormData({ ...certFormData, issueDate: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Credential Link</label>
-                  <input type="url" placeholder="https://…" value={certFormData.credentialUrl}
-                    onChange={(e) => setCertFormData({ ...certFormData, credentialUrl: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Credential Link
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://…"
+                    value={certFormData.credentialUrl}
+                    onChange={(e) => {
+                      setCertFormData({ ...certFormData, credentialUrl: e.target.value });
+                      if (certErrors.credentialUrl) setCertErrors({ ...certErrors, credentialUrl: '' });
+                    }}
+                    className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                      certErrors.credentialUrl
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
+                  {certErrors.credentialUrl && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{certErrors.credentialUrl}</p>
+                  )}
                 </div>
               </div>
 
@@ -671,20 +773,28 @@ const Account = () => {
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                   Related Skills (comma-separated)
                 </label>
-                <input type="text" placeholder="e.g. AWS, Cloud Computing, Docker"
+                <input
+                  type="text"
+                  placeholder="e.g. AWS, Cloud Computing, Docker"
                   value={certFormData.relatedSkills}
                   onChange={(e) => setCertFormData({ ...certFormData, relatedSkills: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
                 />
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
-                <button type="button" onClick={() => setIsCertModalOpen(false)}
-                  className="px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setIsCertModalOpen(false)}
+                  className="px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
                   Cancel
                 </button>
-                <button type="submit" disabled={profileSubmitting}
-                  className="px-4 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50">
+                <button
+                  type="submit"
+                  disabled={profileSubmitting}
+                  className="px-4 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                >
                   {profileSubmitting ? 'Saving…' : editingCert ? 'Save Changes' : 'Add Certification'}
                 </button>
               </div>
@@ -693,33 +803,17 @@ const Account = () => {
         </div>
       )}
 
-      {/* ── Delete Cert Confirm ───────────────────────────────────────────────── */}
-      {deleteCertConfirmId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-sm shadow-xl p-6 space-y-4 text-center">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900">Delete Certification?</h3>
-              <p className="text-xs text-slate-500">
-                Are you sure you want to remove this certification? This will recalibrate related skill scores.
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button type="button" onClick={() => setDeleteCertConfirmId(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer">
-                Cancel
-              </button>
-              <button type="button" disabled={profileSubmitting}
-                onClick={() => handleDeleteCert(deleteCertConfirmId)}
-                className="px-4 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer">
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ── Reusable ConfirmDialog for Certification Deletion ────────────────── */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteCertConfirmId)}
+        title="Delete Certification?"
+        message="Delete this certification? This cannot be undone."
+        confirmLabel="Delete Certification"
+        isDestructive={true}
+        loading={profileSubmitting}
+        onConfirm={() => handleDeleteCert(deleteCertConfirmId)}
+        onCancel={() => setDeleteCertConfirmId(null)}
+      />
     </div>
   );
 };

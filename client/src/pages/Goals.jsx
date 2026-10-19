@@ -1,36 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import API from '../api/axios';
-import LoadingSpinner from '../components/LoadingSpinner';
 import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
 import EmptyState from '../components/common/EmptyState';
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import { SkeletonCard } from '../components/common/Skeleton';
+import { useToast } from '../context/ToastContext';
 import {
   Target,
   Plus,
   Edit2,
   Trash2,
   CheckCircle2,
-  AlertCircle,
-  Clock,
   X,
-  TrendingUp,
   Calendar,
-  Sparkles,
 } from 'lucide-react';
 
 const GOAL_CATEGORIES = ['DSA', 'Applications', 'Skills', 'Projects', 'Learning', 'Other'];
 
 const Goals = () => {
+  const { showToast } = useToast();
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [successMessage, setSuccessMessage] = useState('');
 
   // Modals
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
 
   // Form State
   const defaultWeekEnd = () => {
@@ -50,13 +48,12 @@ const Goals = () => {
   const fetchGoals = async () => {
     try {
       setLoading(true);
-      setError(null);
       const res = await API.get('/goals');
       if (res.data.success) {
         setGoals(res.data.data);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to fetch weekly goals');
+      showToast(err.response?.data?.message || 'Failed to fetch weekly goals', 'error');
     } finally {
       setLoading(false);
     }
@@ -68,6 +65,7 @@ const Goals = () => {
 
   const handleOpenAddModal = () => {
     setEditingGoal(null);
+    setFormErrors({});
     setFormData({
       title: '',
       category: 'DSA',
@@ -80,6 +78,7 @@ const Goals = () => {
 
   const handleOpenEditModal = (goal) => {
     setEditingGoal(goal);
+    setFormErrors({});
     setFormData({
       title: goal.title,
       category: goal.category,
@@ -90,29 +89,43 @@ const Goals = () => {
     setIsModalOpen(true);
   };
 
+  const validateForm = () => {
+    const errors = {};
+    if (!formData.title.trim()) {
+      errors.title = 'Goal title is required';
+    }
+    if (!formData.target || formData.target < 1) {
+      errors.target = 'Target must be at least 1';
+    }
+    if (formData.currentProgress < 0) {
+      errors.currentProgress = 'Progress cannot be negative';
+    }
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!validateForm()) return;
+
     try {
       setIsSubmitting(true);
-      setError(null);
-
       if (editingGoal) {
         const res = await API.put(`/goals/${editingGoal._id}`, formData);
         if (res.data.success) {
-          setSuccessMessage('Goal progress updated!');
+          showToast('Goal progress updated!', 'success');
         }
       } else {
         const res = await API.post('/goals', formData);
         if (res.data.success) {
-          setSuccessMessage('New weekly goal created!');
+          showToast('New weekly goal created!', 'success');
         }
       }
 
       setIsModalOpen(false);
       fetchGoals();
-      setTimeout(() => setSuccessMessage(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save goal');
+      showToast(err.response?.data?.message || 'Failed to save goal', 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -120,16 +133,17 @@ const Goals = () => {
 
   const handleIncrementProgress = async (goal) => {
     try {
-      const nextProgress = Math.min(goal.target, goal.currentProgress + 1);
+      const nextProgress = Math.min(goal.target, (goal.currentProgress || 0) + 1);
       const res = await API.put(`/goals/${goal._id}`, {
         ...goal,
         currentProgress: nextProgress,
       });
       if (res.data.success) {
+        showToast(`Incremented "${goal.title}" to ${nextProgress}/${goal.target}`, 'success');
         fetchGoals();
       }
     } catch (err) {
-      console.error('Failed to increment goal progress:', err);
+      showToast('Failed to update progress', 'error');
     }
   };
 
@@ -138,13 +152,12 @@ const Goals = () => {
       setIsSubmitting(true);
       const res = await API.delete(`/goals/${id}`);
       if (res.data.success) {
-        setSuccessMessage('Goal deleted successfully!');
+        showToast('Goal deleted successfully!', 'success');
         setDeleteConfirmId(null);
         fetchGoals();
-        setTimeout(() => setSuccessMessage(''), 3000);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete goal');
+      showToast(err.response?.data?.message || 'Failed to delete goal', 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -165,28 +178,14 @@ const Goals = () => {
         action={
           <button
             onClick={handleOpenAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer"
+            aria-label="Set new weekly goal"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
           >
             <Plus className="w-4 h-4" />
             <span>Set New Goal</span>
           </button>
         }
       />
-
-      {/* Notifications */}
-      {successMessage && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm flex items-center gap-3">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{successMessage}</span>
-        </div>
-      )}
-
-      {error && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm flex items-center gap-3">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
 
       {/* Current Week Overall Progress Hero Card */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-7 shadow-xs">
@@ -211,7 +210,7 @@ const Goals = () => {
               <div className="text-3xl font-extrabold text-slate-900">
                 {overallPercentage}%
               </div>
-              <span className="text-xs text-slate-500 font-medium">Sprint Progress</span>
+              <span className="text-xs text-slate-600 font-medium">Sprint Progress</span>
             </div>
             <div className="w-28 sm:w-36 bg-slate-200 rounded-full h-2.5 overflow-hidden">
               <div
@@ -225,23 +224,18 @@ const Goals = () => {
 
       {/* Goal Cards Grid */}
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center">
-          <LoadingSpinner fullScreen={false} label="Loading weekly goals..." />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : goals.length === 0 ? (
         <EmptyState
           icon={Target}
           title="No weekly goals active"
-          description="Create measurable targets for DSA problems, applications, or skill study to maintain consistency."
-          action={
-            <button
-              onClick={handleOpenAddModal}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create Your First Goal</span>
-            </button>
-          }
+          hint="Create measurable targets for DSA problems, applications, or skill study to maintain consistency throughout your preparation."
+          actionLabel="Create Your First Goal"
+          onAction={handleOpenAddModal}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -270,7 +264,7 @@ const Goals = () => {
                         <span>Completed</span>
                       </span>
                     ) : (
-                      <span className="text-xs font-medium text-slate-500">
+                      <span className="text-xs font-medium text-slate-600">
                         {remaining} remaining
                       </span>
                     )}
@@ -284,7 +278,7 @@ const Goals = () => {
                   {/* Progress Numbers and Gauge */}
                   <div className="space-y-1.5 pt-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500">Current Progress</span>
+                      <span className="text-slate-600">Current Progress</span>
                       <span className="font-bold text-slate-900">
                         {goal.currentProgress} / {goal.target}
                       </span>
@@ -302,8 +296,8 @@ const Goals = () => {
 
                   {/* Deadline */}
                   {goal.weekEnd && (
-                    <div className="text-xs text-slate-500 flex items-center gap-1 pt-1">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    <div className="text-xs text-slate-600 flex items-center gap-1 pt-1">
+                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
                       <span>Target: {new Date(goal.weekEnd).toLocaleDateString()}</span>
                     </div>
                   )}
@@ -315,7 +309,8 @@ const Goals = () => {
                   <button
                     onClick={() => handleIncrementProgress(goal)}
                     disabled={isCompleted}
-                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    aria-label={`Log 1 more completed unit for ${goal.title}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                     title="Log 1 more completed unit"
                   >
                     <span>+1 Done</span>
@@ -324,17 +319,17 @@ const Goals = () => {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleOpenEditModal(goal)}
-                      className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                      className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                       title="Edit goal"
-                      aria-label="Edit goal"
+                      aria-label={`Edit goal ${goal.title}`}
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setDeleteConfirmId(goal._id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                      className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                       title="Delete goal"
-                      aria-label="Delete goal"
+                      aria-label={`Delete goal ${goal.title}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -348,15 +343,21 @@ const Goals = () => {
 
       {/* Add / Edit Goal Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="goal-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+        >
           <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">
+              <h3 id="goal-modal-title" className="text-lg font-bold text-slate-900">
                 {editingGoal ? 'Edit Weekly Goal' : 'Create Weekly Goal'}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                aria-label="Close modal"
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -369,12 +370,21 @@ const Goals = () => {
                 </label>
                 <input
                   type="text"
-                  required
                   value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, title: e.target.value });
+                    if (formErrors.title) setFormErrors({ ...formErrors, title: '' });
+                  }}
                   placeholder="e.g. Solve 10 Dynamic Programming Problems"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                  className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                    formErrors.title
+                      ? 'border-rose-400 focus-visible:ring-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  }`}
                 />
+                {formErrors.title && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.title}</p>
+                )}
               </div>
 
               <div>
@@ -384,7 +394,7 @@ const Goals = () => {
                 <select
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
                 >
                   {GOAL_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
@@ -400,11 +410,20 @@ const Goals = () => {
                   <input
                     type="number"
                     min="1"
-                    required
                     value={formData.target}
-                    onChange={(e) => setFormData({ ...formData, target: parseInt(e.target.value) || 1 })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    onChange={(e) => {
+                      setFormData({ ...formData, target: parseInt(e.target.value) || 0 });
+                      if (formErrors.target) setFormErrors({ ...formErrors, target: '' });
+                    }}
+                    className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                      formErrors.target
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
+                  {formErrors.target && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.target}</p>
+                  )}
                 </div>
 
                 <div>
@@ -415,9 +434,19 @@ const Goals = () => {
                     type="number"
                     min="0"
                     value={formData.currentProgress}
-                    onChange={(e) => setFormData({ ...formData, currentProgress: parseInt(e.target.value) || 0 })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    onChange={(e) => {
+                      setFormData({ ...formData, currentProgress: parseInt(e.target.value) || 0 });
+                      if (formErrors.currentProgress) setFormErrors({ ...formErrors, currentProgress: '' });
+                    }}
+                    className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                      formErrors.currentProgress
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
                   />
+                  {formErrors.currentProgress && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.currentProgress}</p>
+                  )}
                 </div>
               </div>
 
@@ -429,7 +458,7 @@ const Goals = () => {
                   type="date"
                   value={formData.weekEnd}
                   onChange={(e) => setFormData({ ...formData, weekEnd: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
                 />
               </div>
 
@@ -437,14 +466,14 @@ const Goals = () => {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
                   {isSubmitting ? 'Saving...' : editingGoal ? 'Save Changes' : 'Create Goal'}
                 </button>
@@ -455,38 +484,16 @@ const Goals = () => {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteConfirmId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-sm shadow-xl p-6 space-y-4 text-center">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900">Delete Weekly Goal?</h3>
-              <p className="text-xs text-slate-500">
-                Are you sure you want to remove this goal from your weekly sprint?
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmId(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(deleteConfirmId)}
-                disabled={isSubmitting}
-                className="px-4 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmId)}
+        title="Delete Weekly Goal?"
+        message="Delete this goal? This cannot be undone."
+        confirmLabel="Delete Goal"
+        isDestructive={true}
+        loading={isSubmitting}
+        onConfirm={() => handleDelete(deleteConfirmId)}
+        onCancel={() => setDeleteConfirmId(null)}
+      />
     </div>
   );
 };

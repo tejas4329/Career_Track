@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import API from '../api/axios';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StatusBadge from '../components/common/StatusBadge';
+import { SkeletonCard, SkeletonStatCard } from '../components/common/Skeleton';
 import {
   Compass,
   Target,
@@ -98,7 +99,22 @@ const Dashboard = () => {
   }, []);
 
   if (loading) {
-    return <LoadingSpinner fullScreen={false} label="Computing placement readiness & analytics..." />;
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <SkeletonCard />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </div>
+    );
   }
 
   if (error || !dashboardData) {

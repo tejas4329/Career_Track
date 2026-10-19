@@ -4,6 +4,9 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
 import EmptyState from '../components/common/EmptyState';
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import { SkeletonStatCard, SkeletonTableRow } from '../components/common/Skeleton';
+import { useToast } from '../context/ToastContext';
 import {
   Code2,
   Plus,
@@ -48,10 +51,10 @@ const PLATFORMS = [
 ];
 
 const DSA = () => {
+  const toast = useToast();
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [successMessage, setSuccessMessage] = useState('');
 
   // Filters & Search
   const [search, setSearch] = useState('');
@@ -65,6 +68,7 @@ const DSA = () => {
   const [editingProblem, setEditingProblem] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
 
   // Form State
   const [formData, setFormData] = useState({
@@ -106,6 +110,7 @@ const DSA = () => {
 
   const handleOpenAddModal = () => {
     setEditingProblem(null);
+    setFormErrors({});
     setFormData({
       problemName: '',
       platform: 'LeetCode',
@@ -121,6 +126,7 @@ const DSA = () => {
 
   const handleOpenEditModal = (problem) => {
     setEditingProblem(problem);
+    setFormErrors({});
     setFormData({
       problemName: problem.problemName,
       platform: problem.platform,
@@ -134,8 +140,22 @@ const DSA = () => {
     setIsModalOpen(true);
   };
 
+  const validateForm = () => {
+    const errors = {};
+    if (!formData.problemName.trim()) {
+      errors.problemName = 'Problem name is required';
+    }
+    if (formData.problemUrl && !/^https?:\/\/.+/i.test(formData.problemUrl.trim())) {
+      errors.problemUrl = 'Please enter a valid URL (starting with http:// or https://)';
+    }
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!validateForm()) return;
+
     try {
       setIsSubmitting(true);
       setError(null);
@@ -143,20 +163,21 @@ const DSA = () => {
       if (editingProblem) {
         const res = await API.put(`/dsa/${editingProblem._id}`, formData);
         if (res.data.success) {
-          setSuccessMessage('Problem updated successfully!');
+          toast.success('Problem updated successfully!');
         }
       } else {
         const res = await API.post('/dsa', formData);
         if (res.data.success) {
-          setSuccessMessage('Problem added successfully!');
+          toast.success('Problem added successfully!');
         }
       }
 
       setIsModalOpen(false);
       fetchProblems();
-      setTimeout(() => setSuccessMessage(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save problem');
+      const msg = err.response?.data?.message || 'Failed to save problem';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -167,13 +188,14 @@ const DSA = () => {
       setIsSubmitting(true);
       const res = await API.delete(`/dsa/${id}`);
       if (res.data.success) {
-        setSuccessMessage('Problem deleted successfully!');
+        toast.success('Problem deleted successfully!');
         setDeleteConfirmId(null);
         fetchProblems();
-        setTimeout(() => setSuccessMessage(''), 3000);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete problem');
+      const msg = err.response?.data?.message || 'Failed to delete problem';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -203,47 +225,44 @@ const DSA = () => {
         }
       />
 
-      {/* Notifications */}
-      {successMessage && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm flex items-center gap-3">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{successMessage}</span>
-        </div>
-      )}
-
-      {error && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm flex items-center gap-3">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
       {/* Statistics Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Total Logged</span>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{totalProblems}</div>
-        </div>
+        {loading ? (
+          <>
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+          </>
+        ) : (
+          <>
+            <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Total Logged</span>
+              <div className="text-2xl font-bold text-slate-900 mt-1">{totalProblems}</div>
+            </div>
 
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Total Solved</span>
-          <div className="text-2xl font-bold text-indigo-600 mt-1">{solvedCount}</div>
-        </div>
+            <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Total Solved</span>
+              <div className="text-2xl font-bold text-indigo-600 mt-1">{solvedCount}</div>
+            </div>
 
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-          <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider block">Easy Solved</span>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">{easySolved}</div>
-        </div>
+            <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
+              <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider block">Easy Solved</span>
+              <div className="text-2xl font-bold text-emerald-600 mt-1">{easySolved}</div>
+            </div>
 
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-          <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider block">Medium Solved</span>
-          <div className="text-2xl font-bold text-amber-600 mt-1">{mediumSolved}</div>
-        </div>
+            <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
+              <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider block">Medium Solved</span>
+              <div className="text-2xl font-bold text-amber-600 mt-1">{mediumSolved}</div>
+            </div>
 
-        <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-          <span className="text-xs font-semibold text-rose-700 uppercase tracking-wider block">Hard Solved</span>
-          <div className="text-2xl font-bold text-rose-600 mt-1">{hardSolved}</div>
-        </div>
+            <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
+              <span className="text-xs font-semibold text-rose-700 uppercase tracking-wider block">Hard Solved</span>
+              <div className="text-2xl font-bold text-rose-600 mt-1">{hardSolved}</div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Filter and Search Bar */}
@@ -258,7 +277,7 @@ const DSA = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search problems by name or notes..."
-            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-colors"
+            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500"
           />
         </div>
 
@@ -268,7 +287,8 @@ const DSA = () => {
           <select
             value={selectedTopic}
             onChange={(e) => setSelectedTopic(e.target.value)}
-            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer"
+            aria-label="Filter by Topic"
+            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <option value="">All Topics</option>
             {TOPICS.map((topic) => (
@@ -280,7 +300,8 @@ const DSA = () => {
           <select
             value={selectedDifficulty}
             onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer"
+            aria-label="Filter by Difficulty"
+            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <option value="">All Difficulties</option>
             <option value="Easy">Easy</option>
@@ -292,7 +313,8 @@ const DSA = () => {
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer"
+            aria-label="Filter by Status"
+            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <option value="">All Statuses</option>
             <option value="Solved">Solved</option>
@@ -304,7 +326,8 @@ const DSA = () => {
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value)}
-            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer"
+            aria-label="Sort problems"
+            className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <option value="newest">Newest First</option>
             <option value="oldest">Oldest First</option>
@@ -313,25 +336,14 @@ const DSA = () => {
         </div>
       </div>
 
-      {/* Problems Table */}
-      {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center">
-          <LoadingSpinner fullScreen={false} label="Loading DSA problems..." />
-        </div>
-      ) : problems.length === 0 ? (
+      {/* Problems Table & States */}
+      {!loading && problems.length === 0 ? (
         <EmptyState
           icon={Code2}
-          title="No problems found"
-          description={search || selectedTopic || selectedDifficulty || selectedStatus ? "No problems match your current filter criteria." : "Start your DSA preparation journey by logging your first solved problem."}
-          action={
-            <button
-              onClick={handleOpenAddModal}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Your First Problem</span>
-            </button>
-          }
+          title={search || selectedTopic || selectedDifficulty || selectedStatus ? 'No matching problems found' : 'No DSA problems logged yet'}
+          hint={search || selectedTopic || selectedDifficulty || selectedStatus ? 'Try adjusting your search query or reset your difficulty/topic filters.' : 'Start your DSA preparation journey by logging your first solved problem.'}
+          actionLabel="+ Add Problem"
+          onAction={handleOpenAddModal}
         />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
@@ -348,70 +360,76 @@ const DSA = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {problems.map((prob) => (
-                  <tr key={prob._id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="py-4 px-5">
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2 font-semibold text-slate-900">
-                          <span>{prob.problemName}</span>
-                          {prob.problemUrl && (
-                            <a
-                              href={prob.problemUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-slate-400 hover:text-indigo-600 transition-colors"
-                              title="Open original problem URL"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                          )}
+                {loading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <SkeletonTableRow key={i} columns={6} />
+                  ))
+                ) : (
+                  problems.map((prob) => (
+                    <tr key={prob._id} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="py-4 px-5">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 font-semibold text-slate-900">
+                            <span>{prob.problemName}</span>
+                            {prob.problemUrl && (
+                              <a
+                                href={prob.problemUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-slate-400 hover:text-indigo-600 transition-colors p-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                aria-label={`Open ${prob.problemName} link`}
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 font-medium">
+                            {prob.platform}
+                          </div>
                         </div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {prob.platform}
+                      </td>
+
+                      <td className="py-4 px-4">
+                        <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
+                          {prob.topic}
+                        </span>
+                      </td>
+
+                      <td className="py-4 px-4">
+                        <StatusBadge status={prob.difficulty} />
+                      </td>
+
+                      <td className="py-4 px-4">
+                        <StatusBadge status={prob.status} />
+                      </td>
+
+                      <td className="py-4 px-4 hidden md:table-cell max-w-xs truncate text-xs text-slate-500">
+                        {prob.notes || <span className="text-slate-300 italic">—</span>}
+                      </td>
+
+                      <td className="py-4 px-5 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => handleOpenEditModal(prob)}
+                            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            title="Edit problem"
+                            aria-label={`Edit ${prob.problemName}`}
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirmId(prob._id)}
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                            title="Delete problem"
+                            aria-label={`Delete ${prob.problemName}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
-                      </div>
-                    </td>
-
-                    <td className="py-4 px-4">
-                      <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
-                        {prob.topic}
-                      </span>
-                    </td>
-
-                    <td className="py-4 px-4">
-                      <StatusBadge status={prob.difficulty} />
-                    </td>
-
-                    <td className="py-4 px-4">
-                      <StatusBadge status={prob.status} />
-                    </td>
-
-                    <td className="py-4 px-4 hidden md:table-cell max-w-xs truncate text-xs text-slate-500">
-                      {prob.notes || <span className="text-slate-300 italic">—</span>}
-                    </td>
-
-                    <td className="py-4 px-5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => handleOpenEditModal(prob)}
-                          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-                          title="Edit problem"
-                          aria-label="Edit problem"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteConfirmId(prob._id)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          title="Delete problem"
-                          aria-label="Delete problem"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -420,15 +438,17 @@ const DSA = () => {
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl p-6 space-y-5">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">
                 {editingProblem ? 'Edit DSA Problem' : 'Add DSA Problem'}
               </h3>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -443,10 +463,20 @@ const DSA = () => {
                   type="text"
                   required
                   value={formData.problemName}
-                  onChange={(e) => setFormData({ ...formData, problemName: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, problemName: e.target.value });
+                    if (formErrors.problemName) setFormErrors({ ...formErrors, problemName: null });
+                  }}
                   placeholder="e.g. Trapping Rain Water"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
+                  className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white outline-none transition-colors focus-visible:ring-2 ${
+                    formErrors.problemName
+                      ? 'border-rose-300 focus:border-rose-500 focus-visible:ring-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  }`}
                 />
+                {formErrors.problemName && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.problemName}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -457,7 +487,7 @@ const DSA = () => {
                   <select
                     value={formData.platform}
                     onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                   >
                     {PLATFORMS.map((plat) => (
                       <option key={plat} value={plat}>{plat}</option>
@@ -472,7 +502,7 @@ const DSA = () => {
                   <select
                     value={formData.topic}
                     onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                   >
                     {TOPICS.map((top) => (
                       <option key={top} value={top}>{top}</option>
@@ -488,10 +518,20 @@ const DSA = () => {
                 <input
                   type="url"
                   value={formData.problemUrl}
-                  onChange={(e) => setFormData({ ...formData, problemUrl: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, problemUrl: e.target.value });
+                    if (formErrors.problemUrl) setFormErrors({ ...formErrors, problemUrl: null });
+                  }}
                   placeholder="https://leetcode.com/problems/..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                  className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white outline-none transition-colors focus-visible:ring-2 ${
+                    formErrors.problemUrl
+                      ? 'border-rose-300 focus:border-rose-500 focus-visible:ring-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  }`}
                 />
+                {formErrors.problemUrl && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.problemUrl}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -502,7 +542,7 @@ const DSA = () => {
                   <select
                     value={formData.difficulty}
                     onChange={(e) => setFormData({ ...formData, difficulty: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                   >
                     <option value="Easy">Easy</option>
                     <option value="Medium">Medium</option>
@@ -517,7 +557,7 @@ const DSA = () => {
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                   >
                     <option value="Solved">Solved</option>
                     <option value="Attempted">Attempted</option>
@@ -535,7 +575,7 @@ const DSA = () => {
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   placeholder="Key observations, edge cases, time complexity..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none resize-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none resize-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 />
               </div>
 
@@ -543,14 +583,15 @@ const DSA = () => {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
                   {isSubmitting ? 'Saving...' : editingProblem ? 'Save Changes' : 'Add Problem'}
                 </button>
@@ -560,39 +601,16 @@ const DSA = () => {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deleteConfirmId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-sm shadow-xl p-6 space-y-4 text-center">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900">Delete Problem?</h3>
-              <p className="text-xs text-slate-500">
-                Are you sure you want to remove this problem from your tracking log?
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteConfirmId(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(deleteConfirmId)}
-                disabled={isSubmitting}
-                className="px-4 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmId)}
+        title="Delete DSA Problem"
+        message="Delete this problem? This cannot be undone."
+        confirmText="Delete"
+        loading={isSubmitting}
+        onConfirm={() => handleDelete(deleteConfirmId)}
+        onCancel={() => setDeleteConfirmId(null)}
+      />
     </div>
   );
 };

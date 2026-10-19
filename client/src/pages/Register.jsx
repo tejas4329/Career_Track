@@ -32,35 +32,52 @@ const Register = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [formErrors, setFormErrors] = useState({});
 
   const { register } = useAuth();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+    if (formErrors[name]) {
+      setFormErrors((prev) => ({ ...prev, [name]: '' }));
+    }
+  };
+
+  const validate = () => {
+    const errs = {};
+    const { name, email, password, confirmPassword } = formData;
+
+    if (!name.trim()) errs.name = 'Full name is required.';
+    if (!email.trim()) {
+      errs.email = 'Email address is required.';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      errs.email = 'Please enter a valid email address.';
+    }
+    if (!password) {
+      errs.password = 'Password is required.';
+    } else if (password.length < 6) {
+      errs.password = 'Password must be at least 6 characters.';
+    }
+    if (!confirmPassword) {
+      errs.confirmPassword = 'Confirm your password.';
+    } else if (password !== confirmPassword) {
+      errs.confirmPassword = 'Passwords do not match.';
+    }
+
+    setFormErrors(errs);
+    return Object.keys(errs).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLocalError('');
 
-    const { name, email, password, confirmPassword, targetRole } = formData;
-
-    if (!name || !email || !password || !confirmPassword || !targetRole) {
-      setLocalError('Please fill in all required fields.');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setLocalError('Passwords do not match.');
-      return;
-    }
-
-    if (password.length < 6) {
-      setLocalError('Password must be at least 6 characters long.');
+    if (!validate()) {
       return;
     }
 
@@ -150,7 +167,7 @@ const Register = () => {
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                 Create Account
               </h1>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-600">
                 Launch your personal placement preparation workspace.
               </p>
             </div>
@@ -172,19 +189,26 @@ const Register = () => {
                     Full Name *
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                       <User className="w-4 h-4" />
                     </div>
                     <input
                       type="text"
                       name="name"
-                      required
                       value={formData.name}
                       onChange={handleChange}
                       placeholder="Alex Rivers"
-                      className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors"
+                      aria-label="Full name"
+                      className={`w-full bg-slate-50 border rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-white focus-visible:ring-2 ${
+                        formErrors.name
+                          ? 'border-rose-400 focus-visible:ring-rose-500'
+                          : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                      }`}
                     />
                   </div>
+                  {formErrors.name && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.name}</p>
+                  )}
                 </div>
 
                 {/* Email */}
@@ -193,19 +217,26 @@ const Register = () => {
                     Email Address *
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                       <Mail className="w-4 h-4" />
                     </div>
                     <input
                       type="email"
                       name="email"
-                      required
                       value={formData.email}
                       onChange={handleChange}
                       placeholder="alex@college.edu"
-                      className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors"
+                      aria-label="Email address"
+                      className={`w-full bg-slate-50 border rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-white focus-visible:ring-2 ${
+                        formErrors.email
+                          ? 'border-rose-400 focus-visible:ring-rose-500'
+                          : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                      }`}
                     />
                   </div>
+                  {formErrors.email && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.email}</p>
+                  )}
                 </div>
               </div>
 
@@ -215,14 +246,15 @@ const Register = () => {
                   Target Career Role *
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Target className="w-4 h-4" />
                   </div>
                   <select
                     name="targetRole"
                     value={formData.targetRole}
                     onChange={handleChange}
-                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 outline-none cursor-pointer"
+                    aria-label="Target Career Role"
+                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 outline-none cursor-pointer"
                   >
                     {TARGET_ROLES.map((role) => (
                       <option key={role} value={role}>
@@ -240,19 +272,26 @@ const Register = () => {
                     Password *
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                       <Lock className="w-4 h-4" />
                     </div>
                     <input
                       type="password"
                       name="password"
-                      required
                       value={formData.password}
                       onChange={handleChange}
                       placeholder="At least 6 chars"
-                      className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors"
+                      aria-label="Password"
+                      className={`w-full bg-slate-50 border rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-white focus-visible:ring-2 ${
+                        formErrors.password
+                          ? 'border-rose-400 focus-visible:ring-rose-500'
+                          : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                      }`}
                     />
                   </div>
+                  {formErrors.password && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.password}</p>
+                  )}
                 </div>
 
                 {/* Confirm Password */}
@@ -261,26 +300,33 @@ const Register = () => {
                     Confirm Password *
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                       <Lock className="w-4 h-4" />
                     </div>
                     <input
                       type="password"
                       name="confirmPassword"
-                      required
                       value={formData.confirmPassword}
                       onChange={handleChange}
                       placeholder="Repeat password"
-                      className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors"
+                      aria-label="Confirm password"
+                      className={`w-full bg-slate-50 border rounded-xl pl-9 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-white focus-visible:ring-2 ${
+                        formErrors.confirmPassword
+                          ? 'border-rose-400 focus-visible:ring-rose-500'
+                          : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                      }`}
                     />
                   </div>
+                  {formErrors.confirmPassword && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.confirmPassword}</p>
+                  )}
                 </div>
               </div>
 
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer mt-3"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer mt-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
               >
                 {isSubmitting ? (
                   <>
@@ -297,11 +343,11 @@ const Register = () => {
             </form>
 
             {/* Footer Sign in link */}
-            <div className="pt-2 text-center text-sm text-slate-500 border-t border-slate-100">
+            <div className="pt-2 text-center text-sm text-slate-600 border-t border-slate-100">
               Already have an account?{' '}
               <Link
                 to="/login"
-                className="text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-4"
+                className="text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
               >
                 Sign in here
               </Link>
