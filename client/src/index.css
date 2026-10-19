@@ -1,7 +1,14 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
 }
 
 body {
@@ -11,6 +18,11 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
+}
+
+.dark body {
+  background-color: #0B0F19;
+  color: #F1F5F9;
 }
 
 ::selection {
@@ -34,9 +46,192 @@ body {
   background: #94A3B8;
 }
 
+.dark ::-webkit-scrollbar-track {
+  background: #0B0F19;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
 /* Accessible focus ring for keyboard navigation */
 :focus-visible {
-  outline: 2px solid #4F46E5 !important;
+  outline: 2px solid #6366F1 !important;
   outline-offset: 2px !important;
 }
 
+/* Comprehensive Dark Mode Rules & Variable Overrides */
+.dark .bg-\[\#F8FAFC\] {
+  background-color: #0B0F19 !important;
+}
+
+.dark .bg-white {
+  background-color: #131B2E;
+}
+
+.dark .bg-slate-50 {
+  background-color: #0F172A;
+}
+
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50\/60,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/80 {
+  background-color: rgba(15, 23, 42, 0.7);
+}
+
+.dark .bg-slate-100 {
+  background-color: #1E293B;
+}
+
+.dark .bg-slate-200 {
+  background-color: #334155;
+}
+
+.dark .text-slate-900 {
+  color: #F8FAFC;
+}
+
+.dark .text-slate-800 {
+  color: #F1F5F9;
+}
+
+.dark .text-slate-700 {
+  color: #E2E8F0;
+}
+
+.dark .text-slate-600 {
+  color: #94A3B8;
+}
+
+.dark .text-slate-500 {
+  color: #94A3B8;
+}
+
+.dark .text-slate-400 {
+  color: #64748B;
+}
+
+.dark .border-slate-100 {
+  border-color: #1E293B;
+}
+
+.dark .border-slate-200 {
+  border-color: #1E293B;
+}
+
+.dark .border-slate-200\/60,
+.dark .border-slate-200\/70,
+.dark .border-slate-200\/80,
+.dark .border-slate-200\/90 {
+  border-color: rgba(30, 41, 59, 0.9);
+}
+
+.dark .border-slate-300 {
+  border-color: #334155;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.dark select,
+.dark textarea {
+  background-color: #0F172A;
+  color: #F8FAFC;
+  border-color: #334155;
+}
+
+.dark input:focus,
+.dark select:focus,
+.dark textarea:focus {
+  border-color: #6366F1;
+  background-color: #0F172A;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748B;
+}
+
+.dark .bg-white\/95 {
+  background-color: rgba(19, 27, 46, 0.95);
+}
+
+.dark .bg-white\/80 {
+  background-color: rgba(19, 27, 46, 0.85);
+}
+
+.dark .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.15);
+  color: #A5B4FC;
+}
+.dark .text-indigo-700,
+.dark .text-indigo-600 {
+  color: #818CF8;
+}
+.dark .border-indigo-100,
+.dark .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+.dark .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #6EE7B7;
+}
+.dark .text-emerald-700,
+.dark .text-emerald-600 {
+  color: #34D399;
+}
+.dark .border-emerald-100,
+.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.dark .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #FCD34D;
+}
+.dark .text-amber-700,
+.dark .text-amber-600 {
+  color: #FBBF24;
+}
+.dark .border-amber-100,
+.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.dark .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.15);
+  color: #FDA4AF;
+}
+.dark .text-rose-700,
+.dark .text-rose-600 {
+  color: #FB7185;
+}
+.dark .border-rose-100,
+.dark .border-rose-200 {
+  border-color: rgba(244, 63, 94, 0.3);
+}
+
+.dark .bg-purple-50 {
+  background-color: rgba(168, 85, 247, 0.15);
+  color: #D8B4FE;
+}
+.dark .text-purple-700,
+.dark .text-purple-600 {
+  color: #C084FC;
+}
+.dark .border-purple-100,
+.dark .border-purple-200 {
+  border-color: rgba(168, 85, 247, 0.3);
+}
+
+.dark .hover\:bg-slate-50:hover {
+  background-color: #1E293B;
+}
+.dark .hover\:bg-slate-100:hover {
+  background-color: #1E293B;
+}
+.dark .hover\:text-slate-900:hover {
+  color: #FFFFFF;
+}

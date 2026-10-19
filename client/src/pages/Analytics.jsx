@@ -4,6 +4,7 @@ import PageHeader from '../components/common/PageHeader';
 import StatCard from '../components/common/StatCard';
 import EmptyState from '../components/common/EmptyState';
 import { SkeletonStatCard, SkeletonCard } from '../components/common/Skeleton';
+import { useTheme } from '../context/ThemeContext';
 import {
   BarChart,
   Bar,
@@ -135,12 +136,15 @@ const Analytics = () => {
     dsaDifficultyData.reduce((acc, d) => acc + d.value, 0) +
     projectTechData.reduce((acc, p) => acc + p.count, 0);
 
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+
   const tooltipStyle = {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-    color: '#0F172A',
+    backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+    borderColor: isDark ? '#334155' : '#E2E8F0',
+    color: isDark ? '#F8FAFC' : '#0F172A',
     borderRadius: '12px',
-    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.08)',
+    boxShadow: isDark ? '0 4px 12px rgba(0, 0, 0, 0.45)' : '0 4px 6px -1px rgba(0, 0, 0, 0.08)',
     fontSize: '12px',
     padding: '8px 12px',
   };
@@ -232,9 +236,9 @@ const Analytics = () => {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={appPipelineData} margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                    <XAxis dataKey="name" stroke="#64748B" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#64748B" fontSize={11} tickLine={false} allowDecimals={false} />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#1E293B' : '#F1F5F9'} />
+                    <XAxis dataKey="name" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} />
+                    <YAxis stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} allowDecimals={false} />
                     <Tooltip contentStyle={tooltipStyle} />
                     <Bar dataKey="count" fill="#4F46E5" radius={[6, 6, 0, 0]} />
                   </BarChart>
@@ -295,9 +299,9 @@ const Analytics = () => {
                       layout="vertical"
                       margin={{ top: 5, right: 20, left: 20, bottom: 5 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#F1F5F9" />
-                      <XAxis type="number" stroke="#64748B" fontSize={11} tickLine={false} allowDecimals={false} />
-                      <YAxis dataKey="topic" type="category" stroke="#475569" fontSize={11} tickLine={false} width={80} />
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? '#1E293B' : '#F1F5F9'} />
+                      <XAxis type="number" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} allowDecimals={false} />
+                      <YAxis dataKey="topic" type="category" stroke={isDark ? '#CBD5E1' : '#475569'} fontSize={11} tickLine={false} width={80} />
                       <Tooltip contentStyle={tooltipStyle} />
                       <Bar dataKey="count" fill="#10B981" radius={[0, 4, 4, 0]} />
                     </BarChart>
@@ -325,9 +329,9 @@ const Analytics = () => {
                       layout="vertical"
                       margin={{ top: 5, right: 20, left: 20, bottom: 5 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#F1F5F9" />
-                      <XAxis type="number" stroke="#64748B" fontSize={11} tickLine={false} allowDecimals={false} />
-                      <YAxis dataKey="tech" type="category" stroke="#475569" fontSize={11} tickLine={false} width={80} />
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? '#1E293B' : '#F1F5F9'} />
+                      <XAxis type="number" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} allowDecimals={false} />
+                      <YAxis dataKey="tech" type="category" stroke={isDark ? '#CBD5E1' : '#475569'} fontSize={11} tickLine={false} width={80} />
                       <Tooltip contentStyle={tooltipStyle} />
                       <Bar dataKey="count" fill="#8B5CF6" radius={[0, 4, 4, 0]} />
                     </BarChart>

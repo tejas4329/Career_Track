@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   Compass,
   LayoutDashboard,
@@ -13,6 +14,9 @@ import {
   UserCircle2,
   LogOut,
   X,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 
 const navSections = [
@@ -42,6 +46,7 @@ const navSections = [
 
 const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -154,9 +159,55 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
         </div>
       </div>
 
-      {/* User Footer Card */}
-      {user && (
-        <div className="p-3 border-t border-slate-200/80 bg-slate-50/50">
+      {/* User Footer Card & Theme Toggle */}
+      <div className="p-3 border-t border-slate-200/80 bg-slate-50/50 space-y-2.5">
+        {/* Theme Toggle (Light, Dark, System) */}
+        <div className="flex items-center justify-between bg-slate-200/60 p-1 rounded-xl text-xs">
+          <button
+            type="button"
+            onClick={() => setTheme('light')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+              theme === 'light'
+                ? 'bg-white text-amber-600 shadow-xs font-semibold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+            title="Light theme"
+            aria-label="Switch to light theme"
+          >
+            <Sun className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Light</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTheme('dark')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+              theme === 'dark'
+                ? 'bg-white text-indigo-600 shadow-xs font-semibold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+            title="Dark theme"
+            aria-label="Switch to dark theme"
+          >
+            <Moon className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Dark</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTheme('system')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+              theme === 'system'
+                ? 'bg-white text-indigo-600 shadow-xs font-semibold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+            title="System theme"
+            aria-label="Switch to system theme"
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span className="text-[11px]">System</span>
+          </button>
+        </div>
+
+        {user && (
           <div className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200/70 shadow-xs">
             <NavLink
               to="/account"
@@ -185,8 +236,8 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
               <LogOut className="w-4 h-4" />
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 
