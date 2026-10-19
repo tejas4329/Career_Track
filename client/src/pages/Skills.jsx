@@ -12,14 +12,92 @@ import {
   Award,
   X,
   Check,
+  Server,
+  Layout,
+  Database,
+  Wrench,
+  AlertTriangle,
 } from 'lucide-react';
 
 const SELF_RATINGS = ['Beginner', 'Intermediate', 'Advanced'];
+
+const CATEGORIES = [
+  { key: 'Backend', label: 'Backend Development', icon: Server, color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-100' },
+  { key: 'Frontend', label: 'Frontend & UI', icon: Layout, color: 'text-sky-600', bg: 'bg-sky-50 border-sky-100' },
+  { key: 'Database', label: 'Database & Storage', icon: Database, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
+  { key: 'Tools', label: 'Tools & DevOps', icon: Wrench, color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
+];
+
+const SKILL_CATEGORY_MAP = {
+  // Backend
+  'node.js': 'Backend',
+  'nodejs': 'Backend',
+  'express.js': 'Backend',
+  'express': 'Backend',
+  'python': 'Backend',
+  'rest apis': 'Backend',
+  'rest api': 'Backend',
+  'api': 'Backend',
+  'java': 'Backend',
+  'c++': 'Backend',
+  'c#': 'Backend',
+  'golang': 'Backend',
+  'ruby': 'Backend',
+  'php': 'Backend',
+  'django': 'Backend',
+  'spring': 'Backend',
+
+  // Frontend
+  'javascript': 'Frontend',
+  'react': 'Frontend',
+  'react.js': 'Frontend',
+  'html': 'Frontend',
+  'css': 'Frontend',
+  'tailwind': 'Frontend',
+  'tailwind css': 'Frontend',
+  'typescript': 'Frontend',
+  'vue': 'Frontend',
+  'angular': 'Frontend',
+  'next.js': 'Frontend',
+  'redux': 'Frontend',
+
+  // Database
+  'mongodb': 'Database',
+  'sql': 'Database',
+  'mysql': 'Database',
+  'postgresql': 'Database',
+  'postgres': 'Database',
+  'redis': 'Database',
+  'sqlite': 'Database',
+  'prisma': 'Database',
+
+  // Tools
+  'git': 'Tools',
+  'github': 'Tools',
+  'dsa': 'Tools',
+  'docker': 'Tools',
+  'kubernetes': 'Tools',
+  'postman': 'Tools',
+  'linux': 'Tools',
+  'aws': 'Tools',
+  'jest': 'Tools',
+  'ci/cd': 'Tools',
+};
+
+const getSkillCategory = (skillName) => {
+  const normalized = (skillName || '').toLowerCase().trim();
+  if (SKILL_CATEGORY_MAP[normalized]) return SKILL_CATEGORY_MAP[normalized];
+  if (normalized.includes('front') || normalized.includes('react') || normalized.includes('css') || normalized.includes('html') || normalized.includes('ui')) return 'Frontend';
+  if (normalized.includes('back') || normalized.includes('node') || normalized.includes('express') || normalized.includes('api') || normalized.includes('server')) return 'Backend';
+  if (normalized.includes('data') || normalized.includes('db') || normalized.includes('sql') || normalized.includes('mongo')) return 'Database';
+  return 'Tools';
+};
 
 const Skills = () => {
   const { showToast } = useToast();
   const [skills, setSkills] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
 
   // Rating Modal
   const [ratingSkill, setRatingSkill] = useState(null);
@@ -68,6 +146,21 @@ const Skills = () => {
   };
 
   const skillList = skills ? Object.values(skills) : [];
+  const needsAttentionCount = skillList.filter((s) => (s.calculatedLevel ?? 0) < 40).length;
+
+  // Group by category (Backend, Frontend, Database, Tools) and sort each group by lowest level first
+  const groupedCategories = CATEGORIES.map((cat) => {
+    let items = skillList.filter((s) => getSkillCategory(s.name) === cat.key);
+    if (needsAttentionOnly) {
+      items = items.filter((s) => (s.calculatedLevel ?? 0) < 40);
+    }
+    // Sort each group by lowest level first
+    items.sort((a, b) => (a.calculatedLevel ?? 0) - (b.calculatedLevel ?? 0));
+    return {
+      ...cat,
+      items,
+    };
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -78,7 +171,51 @@ const Skills = () => {
         badge="Evidence Engine"
       />
 
-      {/* Skills Grid */}
+      {/* Filter Bar */}
+      {!loading && skillList.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 sm:px-4 rounded-xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setNeedsAttentionOnly(false)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                !needsAttentionOnly
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+              }`}
+            >
+              All Skills ({skillList.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setNeedsAttentionOnly(true)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                needsAttentionOnly
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Needs Attention (&lt; 40%)</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                  needsAttentionOnly
+                    ? 'bg-white/20 text-white'
+                    : 'bg-rose-100 text-rose-700'
+                }`}
+              >
+                {needsAttentionCount}
+              </span>
+            </button>
+          </div>
+
+          <div className="text-xs text-slate-500 font-medium">
+            Grouped by category • Sorted lowest level first
+          </div>
+        </div>
+      )}
+
+      {/* Skills Sections */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           <SkeletonCard />
@@ -96,81 +233,147 @@ const Skills = () => {
           actionLabel="Explore Projects"
           actionLink="/projects"
         />
+      ) : needsAttentionOnly && needsAttentionCount === 0 ? (
+        <div className="p-8 bg-white rounded-2xl border border-slate-200/80 text-center max-w-md mx-auto space-y-3 shadow-xs">
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+            <Check className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Great Job!</h3>
+            <p className="text-xs text-slate-600 mt-1">
+              All your skills are currently at 40% or higher. None require urgent attention.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNeedsAttentionOnly(false)}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Show All Skills
+          </button>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {skillList.map((skill) => (
-            <div
-              key={skill.name}
-              className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-4"
-            >
-              <div className="space-y-4">
-                {/* Header: Skill Name & Score */}
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-slate-900 text-base">{skill.name}</h3>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                      {skill.calculatedLevel}%
-                    </span>
+        <div className="space-y-10">
+          {groupedCategories.map((category) => {
+            const Icon = category.icon;
+            if (category.items.length === 0 && needsAttentionOnly) return null;
+
+            return (
+              <section key={category.key} className="space-y-4">
+                {/* Category Header */}
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200/80">
+                  <div className="flex items-center gap-2.5">
+                    <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${category.bg}`}>
+                      <Icon className={`w-4 h-4 ${category.color}`} />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-base text-slate-900 tracking-tight flex items-center gap-2">
+                        <span>{category.label}</span>
+                        <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                          {category.items.length} {category.items.length === 1 ? 'skill' : 'skills'}
+                        </span>
+                      </h3>
+                    </div>
                   </div>
                 </div>
 
-                {/* Progress Bar */}
-                <div className="space-y-1">
-                  <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        skill.calculatedLevel >= 70
-                          ? 'bg-emerald-500'
-                          : skill.calculatedLevel >= 45
-                          ? 'bg-indigo-600'
-                          : 'bg-amber-500'
-                      }`}
-                      style={{ width: `${Math.min(100, skill.calculatedLevel)}%` }}
-                    />
-                  </div>
-                </div>
+                {/* Skills Grid */}
+                {category.items.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic py-2">
+                    No {category.key.toLowerCase()} skills tracked yet.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {category.items.map((skill) => (
+                      <div
+                        key={skill.name}
+                        className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-4"
+                      >
+                        <div className="space-y-4">
+                          {/* Header: Skill Name & Score */}
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-bold text-slate-900 text-base">{skill.name}</h4>
+                            <div className="flex items-baseline gap-1">
+                              <span
+                                className={`text-2xl font-extrabold tracking-tight ${
+                                  (skill.calculatedLevel ?? 0) < 40 ? 'text-rose-600' : 'text-slate-900'
+                                }`}
+                              >
+                                {skill.calculatedLevel}%
+                              </span>
+                            </div>
+                          </div>
 
-                {/* Self Rating Bar */}
-                <div className="flex items-center justify-between text-xs py-1">
-                  <span className="text-slate-600 font-medium">Self Rating:</span>
-                  <button
-                    onClick={() => {
-                      setRatingSkill(skill);
-                      setSelectedRating(
-                        skill.selfRating !== 'Not Set' ? skill.selfRating : 'Intermediate'
-                      );
-                    }}
-                    aria-label={`Update self-rating for ${skill.name}. Currently ${skill.selfRating}`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200/80 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                    title="Click to update self-rating"
-                  >
-                    <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-                    <span>{skill.selfRating}</span>
-                    <span className="text-[10px] text-slate-500">✎</span>
-                  </button>
-                </div>
+                          {/* Progress Bar */}
+                          <div className="space-y-1">
+                            <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${
+                                  skill.calculatedLevel >= 70
+                                    ? 'bg-emerald-500'
+                                    : skill.calculatedLevel >= 45
+                                    ? 'bg-indigo-600'
+                                    : skill.calculatedLevel >= 40
+                                    ? 'bg-amber-500'
+                                    : 'bg-rose-500'
+                                }`}
+                                style={{ width: `${Math.min(100, skill.calculatedLevel)}%` }}
+                              />
+                            </div>
+                            {(skill.calculatedLevel ?? 0) < 40 && (
+                              <span className="text-[10px] font-semibold text-rose-600 flex items-center gap-1 mt-1">
+                                <AlertTriangle className="w-3 h-3" />
+                                <span>Needs attention (&lt; 40%)</span>
+                              </span>
+                            )}
+                          </div>
 
-                {/* Supporting Evidence List */}
-                <div className="space-y-2 pt-3 border-t border-slate-100">
-                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                    Supporting Evidence:
+                          {/* Self Rating Bar */}
+                          <div className="flex items-center justify-between text-xs py-1">
+                            <span className="text-slate-600 font-medium">Self Rating:</span>
+                            <button
+                              onClick={() => {
+                                setRatingSkill(skill);
+                                setSelectedRating(
+                                  skill.selfRating !== 'Not Set' ? skill.selfRating : 'Intermediate'
+                                );
+                              }}
+                              aria-label={`Update self-rating for ${skill.name}. Currently ${skill.selfRating}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200/80 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                              title="Click to update self-rating"
+                            >
+                              <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                              <span>{skill.selfRating}</span>
+                              <span className="text-[10px] text-slate-500">✎</span>
+                            </button>
+                          </div>
+
+                          {/* Supporting Evidence List */}
+                          <div className="space-y-2 pt-3 border-t border-slate-100">
+                            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                              Supporting Evidence:
+                            </div>
+                            <ul className="space-y-1.5">
+                              {skill.evidence && skill.evidence.length > 0 ? (
+                                skill.evidence.map((ev, idx) => (
+                                  <li key={idx} className="text-xs text-slate-700 flex items-start gap-2">
+                                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                    <span>{ev}</span>
+                                  </li>
+                                ))
+                              ) : (
+                                <li className="text-xs text-slate-500 italic">No evidence recorded yet.</li>
+                              )}
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <ul className="space-y-1.5">
-                    {skill.evidence && skill.evidence.length > 0 ? (
-                      skill.evidence.map((ev, idx) => (
-                        <li key={idx} className="text-xs text-slate-700 flex items-start gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{ev}</span>
-                        </li>
-                      ))
-                    ) : (
-                      <li className="text-xs text-slate-500 italic">No evidence recorded yet.</li>
-                    )}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          ))}
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 
