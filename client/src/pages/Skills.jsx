@@ -25,6 +25,7 @@ const CATEGORIES = [
   { key: 'Backend', label: 'Backend Development', icon: Server, color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-100' },
   { key: 'Frontend', label: 'Frontend & UI', icon: Layout, color: 'text-sky-600', bg: 'bg-sky-50 border-sky-100' },
   { key: 'Database', label: 'Database & Storage', icon: Database, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
+  { key: 'Analytics', label: 'Data & Analytics', icon: Sparkles, color: 'text-purple-600', bg: 'bg-purple-50 border-purple-100' },
   { key: 'Tools', label: 'Tools & DevOps', icon: Wrench, color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
 ];
 
@@ -71,6 +72,15 @@ const SKILL_CATEGORY_MAP = {
   'sqlite': 'Database',
   'prisma': 'Database',
 
+  // Analytics & Data
+  'excel': 'Analytics',
+  'power bi': 'Analytics',
+  'python (pandas)': 'Analytics',
+  'pandas': 'Analytics',
+  'tableau': 'Analytics',
+  'statistics': 'Analytics',
+  'data cleaning': 'Analytics',
+
   // Tools
   'git': 'Tools',
   'github': 'Tools',
@@ -89,6 +99,7 @@ const getSkillCategory = (skillName) => {
   if (SKILL_CATEGORY_MAP[normalized]) return SKILL_CATEGORY_MAP[normalized];
   if (normalized.includes('front') || normalized.includes('react') || normalized.includes('css') || normalized.includes('html') || normalized.includes('ui')) return 'Frontend';
   if (normalized.includes('back') || normalized.includes('node') || normalized.includes('express') || normalized.includes('api') || normalized.includes('server')) return 'Backend';
+  if (normalized.includes('excel') || normalized.includes('power bi') || normalized.includes('tableau') || normalized.includes('pandas') || normalized.includes('stat') || normalized.includes('cleaning')) return 'Analytics';
   if (normalized.includes('data') || normalized.includes('db') || normalized.includes('sql') || normalized.includes('mongo')) return 'Database';
   return 'Tools';
 };
@@ -279,7 +290,7 @@ const Skills = () => {
         <div className="space-y-10">
           {groupedCategories.map((category) => {
             const Icon = category.icon;
-            if (category.items.length === 0 && filter !== 'all') return null;
+            if (category.items.length === 0) return null;
 
             return (
               <section key={category.key} className="space-y-4">

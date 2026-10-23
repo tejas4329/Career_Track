@@ -8,6 +8,8 @@ import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { SkeletonStatCard, SkeletonTableRow } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { getDomain } from '../config/domains';
 import {
   Code2,
   Plus,
@@ -53,6 +55,13 @@ const PLATFORMS = [
 
 const DSA = () => {
   const toast = useToast();
+  const { user } = useAuth();
+  const domain = getDomain(user?.domain);
+  const domainPracticeLabel = domain.practice?.label || 'DSA';
+  const domainTopics = domain.practice?.topics || TOPICS;
+  const isDataAnalyst = domain.key === 'data_analyst';
+  const defaultType = isDataAnalyst ? 'sql' : 'dsa';
+
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -74,14 +83,19 @@ const DSA = () => {
   // Form State
   const [formData, setFormData] = useState({
     problemName: '',
+    type: defaultType,
     platform: 'LeetCode',
     problemUrl: '',
-    topic: 'Arrays',
+    topic: domainTopics[0] || 'Arrays',
     difficulty: 'Easy',
     status: 'Solved',
     solvedDate: new Date().toISOString().split('T')[0],
     notes: '',
   });
+
+  const availableTopics = Array.from(
+    new Set([...domainTopics, ...(editingProblem?.topic ? [editingProblem.topic] : [])])
+  );
 
   const fetchProblems = async () => {
     try {
@@ -99,7 +113,7 @@ const DSA = () => {
         setProblems(res.data.data);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to fetch DSA problems');
+      setError(err.response?.data?.message || 'Failed to fetch practice problems');
     } finally {
       setLoading(false);
     }
@@ -123,9 +137,10 @@ const DSA = () => {
     setFormErrors({});
     setFormData({
       problemName: '',
+      type: defaultType,
       platform: 'LeetCode',
       problemUrl: '',
-      topic: 'Arrays',
+      topic: domainTopics[0] || 'Arrays',
       difficulty: 'Easy',
       status: 'Solved',
       solvedDate: new Date().toISOString().split('T')[0],
@@ -139,6 +154,7 @@ const DSA = () => {
     setFormErrors({});
     setFormData({
       problemName: problem.problemName,
+      type: problem.type || defaultType,
       platform: problem.platform,
       problemUrl: problem.problemUrl || '',
       topic: problem.topic,
@@ -222,8 +238,12 @@ const DSA = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header */}
       <PageHeader
-        title="DSA Practice"
-        subtitle="Track your problem-solving journey and build consistency."
+        title={domainPracticeLabel === 'DSA' ? 'DSA Practice' : domainPracticeLabel}
+        subtitle={
+          isDataAnalyst
+            ? 'Track SQL queries, Python data cleaning exercises, and analytics practice.'
+            : 'Track your problem-solving journey and build consistency.'
+        }
         action={
           <button
             onClick={handleOpenAddModal}
@@ -301,7 +321,7 @@ const DSA = () => {
             className="bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:bg-white focus:border-indigo-500 outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <option value="">All Topics</option>
-            {TOPICS.map((topic) => (
+            {availableTopics.map((topic) => (
               <option key={topic} value={topic}>{topic}</option>
             ))}
           </select>
@@ -401,9 +421,20 @@ const DSA = () => {
                       </td>
 
                       <td className="py-4 px-4">
-                        <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
-                          {prob.topic}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                            prob.type === 'sql'
+                              ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                              : prob.type === 'python'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                          }`}>
+                            {prob.type || 'dsa'}
+                          </span>
+                          <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
+                            {prob.topic}
+                          </span>
+                        </div>
                       </td>
 
                       <td className="py-4 px-4">
@@ -453,7 +484,9 @@ const DSA = () => {
           <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">
-                {editingProblem ? 'Edit DSA Problem' : 'Add DSA Problem'}
+                {editingProblem
+                  ? `Edit ${domainPracticeLabel === 'DSA' ? 'DSA' : 'Practice'} Problem`
+                  : `Add ${domainPracticeLabel === 'DSA' ? 'DSA' : 'Practice'} Problem`}
               </h3>
               <button
                 type="button"
@@ -478,7 +511,7 @@ const DSA = () => {
                     setFormData({ ...formData, problemName: e.target.value });
                     if (formErrors.problemName) setFormErrors({ ...formErrors, problemName: null });
                   }}
-                  placeholder="e.g. Trapping Rain Water"
+                  placeholder="e.g. Trapping Rain Water or Department Top Salaries"
                   className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white outline-none transition-colors focus-visible:ring-2 ${
                     formErrors.problemName
                       ? 'border-rose-300 focus:border-rose-500 focus-visible:ring-rose-500'
@@ -490,7 +523,22 @@ const DSA = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Type
+                  </label>
+                  <select
+                    value={formData.type || defaultType}
+                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
+                  >
+                    <option value="dsa">DSA</option>
+                    <option value="sql">SQL</option>
+                    <option value="python">Python</option>
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                     Platform
@@ -515,7 +563,7 @@ const DSA = () => {
                     onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
                   >
-                    {TOPICS.map((top) => (
+                    {availableTopics.map((top) => (
                       <option key={top} value={top}>{top}</option>
                     ))}
                   </select>
@@ -616,7 +664,7 @@ const DSA = () => {
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={Boolean(deleteConfirmId)}
-        title="Delete DSA Problem"
+        title={`Delete ${domainPracticeLabel === 'DSA' ? 'DSA' : 'Practice'} Problem`}
         message="Delete this problem? This cannot be undone."
         confirmText="Delete"
         loading={isSubmitting}

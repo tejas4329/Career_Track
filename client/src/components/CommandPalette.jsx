@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import {
   Search,
   LayoutDashboard,
@@ -24,10 +25,13 @@ import {
 const CommandPalette = ({ isOpen, setIsOpen }) => {
   const navigate = useNavigate();
   const { setTheme } = useTheme();
+  const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
+
+  const isAnalyst = user?.domain === 'data_analyst';
 
   // Command items definition
   const COMMAND_ITEMS = [
@@ -35,12 +39,12 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
     {
       id: 'action-problem',
       category: 'Quick Actions',
-      title: 'Add DSA Problem',
-      subtitle: 'Log a new solved algorithm or practice problem',
+      title: isAnalyst ? 'Add SQL/Python Practice' : 'Add DSA Problem',
+      subtitle: isAnalyst ? 'Log a new solved SQL query or Python data problem' : 'Log a new solved algorithm or practice problem',
       icon: Plus,
       badge: 'Action',
       badgeColor: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300',
-      keywords: ['dsa', 'problem', 'solve', 'leetcode', 'code', 'add'],
+      keywords: ['dsa', 'sql', 'python', 'problem', 'solve', 'leetcode', 'hackerrank', 'code', 'add'],
       perform: () => navigate('/dsa?action=add'),
     },
     {
@@ -91,11 +95,11 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
     {
       id: 'page-dsa',
       category: 'Pages',
-      title: 'DSA Practice',
-      subtitle: 'Browse and filter your problem-solving tracker',
+      title: isAnalyst ? 'SQL & Python Practice' : 'DSA Practice',
+      subtitle: isAnalyst ? 'Browse and filter SQL queries and Python exercises' : 'Browse and filter your problem-solving tracker',
       icon: Code2,
       badge: 'Page',
-      keywords: ['dsa', 'practice', 'leetcode', 'algorithms', 'data structures'],
+      keywords: ['dsa', 'sql', 'python', 'practice', 'leetcode', 'hackerrank', 'algorithms', 'data structures'],
       perform: () => navigate('/dsa'),
     },
     {

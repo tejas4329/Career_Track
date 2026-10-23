@@ -26,15 +26,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-const TARGET_ROLES = [
-  'MERN Developer',
-  'Frontend Developer',
-  'Backend Developer',
-  'Full Stack Developer',
-  'Java Backend Developer',
-  'Data Analyst',
-  'Software Developer',
-];
+import { DOMAIN_OPTIONS } from '../config/domains';
 
 const TABS = [
   { id: 'profile',  label: 'Profile',  icon: UserIcon },
@@ -62,9 +54,15 @@ const Account = () => {
   const [profileErrors, setProfileErrors] = useState({});
 
   const [formData, setFormData] = useState({
-    name: '', email: '', targetRole: 'MERN Developer',
+    name: '',
+    email: '',
+    domain: 'mern',
+    targetRole: 'MERN Developer',
     dsaTarget: 150,
-    bio: '', githubUrl: '', linkedinUrl: '', resumeUrl: '',
+    bio: '',
+    githubUrl: '',
+    linkedinUrl: '',
+    resumeUrl: '',
   });
 
   // Reset Demo Data state
@@ -90,12 +88,15 @@ const Account = () => {
       const res = await API.get('/profile');
       if (res.data.success) {
         const d = res.data.data;
+        const resolvedDomain = d.domain || (d.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+        const resolvedRole = d.targetRole || (resolvedDomain === 'data_analyst' ? 'Data Analyst' : 'MERN Developer');
         setProfile(d);
         setFormData({
           name:        d.name        || '',
           email:       d.email       || '',
-          targetRole:  d.targetRole  || 'MERN Developer',
-          dsaTarget:   d.targets?.dsaProblems || 150,
+          domain:      resolvedDomain,
+          targetRole:  resolvedRole,
+          dsaTarget:   d.targets?.dsaProblems || (resolvedDomain === 'data_analyst' ? 100 : 150),
           bio:         d.bio         || '',
           githubUrl:   d.githubUrl   || '',
           linkedinUrl: d.linkedinUrl || '',
@@ -135,18 +136,19 @@ const Account = () => {
       setProfileSubmitting(true);
       const payload = {
         name: formData.name,
+        domain: formData.domain,
         targetRole: formData.targetRole,
         bio: formData.bio,
         githubUrl: formData.githubUrl,
         linkedinUrl: formData.linkedinUrl,
         resumeUrl: formData.resumeUrl,
         targets: {
-          dsaProblems: Number(formData.dsaTarget) > 0 ? Number(formData.dsaTarget) : 150,
+          dsaProblems: Number(formData.dsaTarget) > 0 ? Number(formData.dsaTarget) : (formData.domain === 'data_analyst' ? 100 : 150),
         },
       };
       const res = await API.put('/profile', payload);
       if (res.data.success) {
-        showToast('Profile information updated successfully!', 'success');
+        showToast('Profile and career domain updated successfully!', 'success');
         if (checkAuthStatus) await checkAuthStatus();
         fetchProfile();
       }
@@ -417,38 +419,65 @@ const Account = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Target Role
-                  </label>
-                  <select
-                    value={formData.targetRole}
-                    onChange={(e) => setFormData({ ...formData, targetRole: e.target.value })}
-                    aria-label="Select target placement role"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
-                  >
-                    {TARGET_ROLES.map((r) => (
-                      <option key={r} value={r}>{r}</option>
-                    ))}
-                  </select>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
+                  Career Domain & Target Role
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {DOMAIN_OPTIONS.map((opt) => {
+                    const isSelected = formData.domain === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            domain: opt.key,
+                            targetRole: opt.name,
+                            dsaTarget: prev.domain !== opt.key ? (opt.key === 'data_analyst' ? 100 : 150) : prev.dsaTarget,
+                          }))
+                        }
+                        className={`flex flex-col text-left p-3.5 rounded-xl border transition-all ${
+                          isSelected
+                            ? 'border-indigo-600 bg-indigo-50/70 text-indigo-950 shadow-sm ring-1 ring-indigo-500'
+                            : 'border-slate-200 bg-slate-50 hover:bg-slate-100/70 text-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="text-sm font-bold">{opt.name}</span>
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                              isSelected ? 'border-indigo-600 bg-indigo-600' : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
+                        </div>
+                        <span className="text-xs text-slate-500 mt-1">{opt.description}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    DSA Target (Problems)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000"
-                    value={formData.dsaTarget}
-                    onChange={(e) => setFormData({ ...formData, dsaTarget: e.target.value })}
-                    placeholder="e.g. 150"
-                    aria-label="Set DSA target problems"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                  {formData.domain === 'data_analyst' ? 'Practice Target (SQL & Python Exercises)' : 'DSA Target (Problems)'}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value={formData.dsaTarget}
+                  onChange={(e) => setFormData({ ...formData, dsaTarget: e.target.value })}
+                  placeholder={formData.domain === 'data_analyst' ? 'e.g. 100' : 'e.g. 150'}
+                  aria-label="Set practice target problems"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  Changing domain keeps all your logs and projects, seeds missing domain skills, and recalculates readiness.
+                </p>
               </div>
 
               <div>

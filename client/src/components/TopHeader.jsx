@@ -20,7 +20,13 @@ const TopHeader = ({ onMenuClick, onOpenCommandPalette }) => {
   const { user } = useAuth();
   const location = useLocation();
 
-  const title = PAGE_TITLES[location.pathname] || 'CareerTrack';
+  const practiceTitle = user?.domain === 'data_analyst' ? 'SQL & Python Practice' : 'DSA Practice';
+  const pageTitles = {
+    ...PAGE_TITLES,
+    '/dsa': practiceTitle,
+  };
+
+  const title = pageTitles[location.pathname] || 'CareerTrack';
 
   const getInitials = (name) => {
     if (!name) return 'CT';

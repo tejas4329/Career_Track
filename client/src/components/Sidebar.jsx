@@ -187,12 +187,18 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen, onOpenCommandPalette }) => {
               <div className="space-y-0.5">
                 {section.items.map((item) => {
                   const Icon = item.icon;
+                  const displayName =
+                    item.path === '/dsa'
+                      ? user?.domain === 'data_analyst'
+                        ? 'Practice (SQL/Python)'
+                        : 'DSA Practice'
+                      : item.name;
                   return (
                     <NavLink
                       key={item.path}
                       to={item.path}
                       onClick={closeMobile}
-                      title={collapsed ? item.name : undefined}
+                      title={collapsed ? displayName : undefined}
                       className={({ isActive }) =>
                         `flex items-center rounded-lg text-sm font-medium transition-all ${
                           collapsed
@@ -207,7 +213,7 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen, onOpenCommandPalette }) => {
                     >
                       <div className="flex items-center gap-2.5">
                         <Icon className="w-4 h-4 shrink-0" />
-                        {!collapsed && <span>{item.name}</span>}
+                        {!collapsed && <span>{displayName}</span>}
                       </div>
                     </NavLink>
                   );

@@ -70,7 +70,7 @@ const Navbar = () => {
                 }`}
               >
                 <Code className="w-3.5 h-3.5" />
-                <span>DSA</span>
+                <span>{user?.domain === 'data_analyst' ? 'Practice' : 'DSA'}</span>
               </Link>
 
               <Link
@@ -228,7 +228,7 @@ const Navbar = () => {
             }`}
           >
             <Code className="w-4 h-4" />
-            <span>DSA</span>
+            <span>{user?.domain === 'data_analyst' ? 'Practice' : 'DSA'}</span>
           </Link>
 
           <Link

@@ -247,7 +247,7 @@ const Dashboard = () => {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-xs"
             >
               <Code2 className="w-3.5 h-3.5" />
-              <span>+ Practice DSA</span>
+              <span>+ {user?.domain === 'data_analyst' ? 'Practice SQL/Python' : 'Practice DSA'}</span>
             </Link>
             <Link
               to="/applications"
@@ -272,7 +272,7 @@ const Dashboard = () => {
                   Placement Readiness Assessment
                 </h2>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  Evaluated across solved DSA problems, verified full-stack projects, real job applications, and core skill evidence tailored for your target role.
+                  Evaluated across solved {readiness?.practiceLabel ? readiness.practiceLabel.toLowerCase() : 'problem'} exercises, verified projects, real job applications, and core skill evidence tailored for your target role.
                 </p>
               </div>
 
@@ -479,19 +479,19 @@ const Dashboard = () => {
 
       {/* 2. 4 Compact Summary Metrics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* DSA Summary */}
+        {/* Practice Summary */}
         <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                DSA Practice
+                {readiness?.practiceLabel || (user?.domain === 'data_analyst' ? 'SQL & Python Practice' : 'DSA Practice')}
               </span>
               <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
                 <Code2 className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl font-bold text-slate-900 tracking-tight">
-              {dsaSummary?.solved ?? 0} / {user?.targets?.dsaProblems || dsaSummary?.target || 150}
+              {dsaSummary?.solved ?? 0} / {user?.targets?.dsaProblems || dsaSummary?.target || (user?.domain === 'data_analyst' ? 100 : 150)}
             </div>
           </div>
           <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
