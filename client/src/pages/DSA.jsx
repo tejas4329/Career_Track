@@ -329,6 +329,7 @@ const DSA = () => {
             <option value="">All Statuses</option>
             <option value="Solved">Solved</option>
             <option value="Attempted">Attempted</option>
+            <option value="Revisit">Revisit</option>
             <option value="Todo">Todo</option>
           </select>
 
@@ -571,6 +572,7 @@ const DSA = () => {
                   >
                     <option value="Solved">Solved</option>
                     <option value="Attempted">Attempted</option>
+                    <option value="Revisit">Revisit</option>
                     <option value="Todo">Todo</option>
                   </select>
                 </div>

@@ -54,7 +54,7 @@ const applicationSchema = new mongoose.Schema(
     },
     dateApplied: {
       type: Date,
-      default: Date.now,
+      default: null,
     },
     status: {
       type: String,
@@ -66,10 +66,24 @@ const applicationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
-    interviewRounds: [interviewRoundSchema],
+    interviewRounds: {
+      type: [interviewRoundSchema],
+      alias: 'rounds',
+      default: [],
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  }
 );
+
+applicationSchema.virtual('rounds').get(function () {
+  return this.interviewRounds || [];
+}).set(function (val) {
+  this.interviewRounds = val;
+});
 
 const Application = mongoose.model('Application', applicationSchema);
 export default Application;

@@ -3,6 +3,7 @@ import {
   getGoals,
   createGoal,
   updateGoal,
+  repeatGoal,
   deleteGoal,
 } from '../controllers/goalController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -14,6 +15,8 @@ router.use(protect);
 router.route('/')
   .get(getGoals)
   .post(createGoal);
+
+router.post('/:id/repeat', repeatGoal);
 
 router.route('/:id')
   .put(updateGoal)

@@ -1,5 +1,28 @@
-import { ROLE_REQUIREMENTS } from '../config/roleRequirements.js';
+import { ROLE_REQUIREMENTS, SKILL_WEIGHTS } from '../config/roleRequirements.js';
 import { calculateSkillLevels } from './skillCalculator.js';
+
+export const calculateSkillsScore = (calculatedSkills = {}, roleOrConfig = 'Backend Developer') => {
+  let roleConfig = roleOrConfig;
+  if (!roleConfig || typeof roleConfig === 'string') {
+    roleConfig = ROLE_REQUIREMENTS[roleOrConfig] || ROLE_REQUIREMENTS['Backend Developer'];
+  }
+
+  const skillsConfig = roleConfig?.skills || {};
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  Object.entries(skillsConfig).forEach(([skillName, config]) => {
+    const isCore = typeof config === 'object' ? Boolean(config.core) : true;
+    const weight = isCore ? (SKILL_WEIGHTS?.core ?? 1.0) : (SKILL_WEIGHTS?.optional ?? 0.25);
+    const score = calculatedSkills[skillName]?.calculatedLevel ?? 0;
+
+    weightedSum += score * weight;
+    totalWeight += weight;
+  });
+
+  if (totalWeight === 0) return 0;
+  return Number((weightedSum / totalWeight).toFixed(2));
+};
 
 export const calculateReadiness = (user, projects = [], dsaProblems = [], applications = []) => {
   const targetRole = user.targetRole || 'MERN Developer';
@@ -7,6 +30,7 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
 
   // Calculate dynamic skills
   const calculatedSkills = calculateSkillLevels(user, projects, dsaProblems, user.certifications || []);
+  const skillsScore = calculateSkillsScore(calculatedSkills, roleConfig);
 
   // 1. Data Sufficiency Check
   const totalSolvedDSA = dsaProblems.filter((p) => p.status === 'Solved').length;
@@ -17,13 +41,14 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
   const hasSufficientData = totalSolvedDSA > 0 || totalProjects > 0 || totalApplications > 0 || hasCertifications;
 
   // 2. Component Scores (0 - 100)
-  // DSA Score
+  // DSA Score: min(1, solved / target)
+  const dsaTarget =
+    user?.targets?.dsaProblems && typeof user.targets.dsaProblems === 'number' && user.targets.dsaProblems > 0
+      ? user.targets.dsaProblems
+      : 150;
   let dsaScore = 0;
   if (totalSolvedDSA > 0) {
-    const easyCount = dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Easy').length;
-    const mediumCount = dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Medium').length;
-    const hardCount = dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Hard').length;
-    dsaScore = Math.min(100, Math.round(easyCount * 3 + mediumCount * 6 + hardCount * 10));
+    dsaScore = Math.min(100, Math.round(Math.min(1, totalSolvedDSA / dsaTarget) * 100));
   }
 
   // Projects Score
@@ -77,7 +102,7 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
   };
 
   const AREA_EXPLANATIONS = {
-    dsa: 'DSA: scored on solved problems weighted by difficulty (Easy 3pts, Medium 6pts, Hard 10pts up to 100)',
+    dsa: 'DSA: scored on solved problems vs target goal (min(1, solved / target))',
     projects: 'Projects: completed projects (35pts), in-progress (20pts), and live/repo links (10pts up to 100)',
     applications: 'Applications: total applications (10pts), online assessments (15pts), and interviews (25pts up to 100)',
     javascript: 'JavaScript: practical evidence in projects, certifications, and self-assessed proficiency',
@@ -97,6 +122,7 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
     if (weightKey === 'dsa') return dsaScore;
     if (weightKey === 'projects') return projectScore;
     if (weightKey === 'applications') return applicationScore;
+    if (weightKey === 'skills') return skillsScore;
     const skillName = WEIGHT_KEY_TO_SKILL[weightKey];
     if (skillName && calculatedSkills[skillName]) {
       return calculatedSkills[skillName].calculatedLevel || 0;
@@ -150,7 +176,9 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
   const moderateSkills = [];
   const highPriorityGaps = [];
 
-  Object.entries(roleConfig.skills).forEach(([skillName, requiredLevel]) => {
+  Object.entries(roleConfig.skills).forEach(([skillName, skillConfig]) => {
+    const requiredLevel = typeof skillConfig === 'object' ? skillConfig.requiredLevel : skillConfig;
+    const isCore = typeof skillConfig === 'object' ? Boolean(skillConfig.core) : true;
     const currentLevel = breakdown[skillName] !== undefined ? breakdown[skillName] : (calculatedSkills[skillName]?.calculatedLevel || 0);
     const gap = Math.max(0, requiredLevel - currentLevel);
 
@@ -171,17 +199,21 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
       requiredLevel,
       gap,
       priority,
+      isCore,
+      core: isCore,
     });
   });
 
   return {
     hasSufficientData,
     overallReadiness,
+    skillsScore: Math.round(skillsScore),
     targetRole,
     breakdown,
     calculatedSkills,
     calculationDetails: {
       targetRole,
+      skillsScore: Math.round(skillsScore),
       totalWeight: Number(totalWeight.toFixed(2)),
       weightedSum: Number(weightedSum.toFixed(2)),
       finalTotal: overallReadiness,

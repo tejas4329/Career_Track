@@ -52,7 +52,18 @@ const dsaProblemSchema = new mongoose.Schema(
     status: {
       type: String,
       required: [true, 'Status is required'],
-      enum: ['Not Started', 'In Progress', 'Solved'],
+      enum: [
+        'Solved',
+        'Attempted',
+        'Revisit',
+        'Todo',
+        'In Progress',
+        'Not Started',
+        'solved',
+        'attempted',
+        'revisit',
+        'todo',
+      ],
       default: 'Solved',
     },
     solvedDate: {

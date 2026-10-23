@@ -81,6 +81,13 @@ const userSchema = new mongoose.Schema(
       type: Array,
       default: [],
     },
+    targets: {
+      dsaProblems: {
+        type: Number,
+        default: 150,
+        min: 1,
+      },
+    },
     certifications: [certificationSchema],
   },
   {

@@ -22,8 +22,13 @@ const STATUS_STYLES = {
 
   // DSA / Goal Status
   Solved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  solved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   Attempted: 'bg-amber-50 text-amber-700 border-amber-200',
+  attempted: 'bg-amber-50 text-amber-700 border-amber-200',
+  Revisit: 'bg-purple-50 text-purple-700 border-purple-200',
+  revisit: 'bg-purple-50 text-purple-700 border-purple-200',
   Todo: 'bg-slate-100 text-slate-600 border-slate-200',
+  todo: 'bg-slate-100 text-slate-600 border-slate-200',
 
   // Priorities
   High: 'bg-rose-50 text-rose-700 border-rose-200',

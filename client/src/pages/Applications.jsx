@@ -153,7 +153,10 @@ const Applications = () => {
       role: app.role,
       jobUrl: app.jobUrl || '',
       location: app.location || '',
-      dateApplied: app.dateApplied ? new Date(app.dateApplied).toISOString().split('T')[0] : '',
+      dateApplied:
+        app.status !== 'Saved' && app.dateApplied
+          ? new Date(app.dateApplied).toISOString().split('T')[0]
+          : '',
       status: app.status,
       notes: app.notes || '',
     });
@@ -181,13 +184,18 @@ const Applications = () => {
 
     try {
       setIsSubmitting(true);
+      const payload = {
+        ...appFormData,
+        dateApplied: appFormData.status === 'Saved' ? null : appFormData.dateApplied,
+      };
+
       if (editingApp) {
-        const res = await API.put(`/applications/${editingApp._id}`, appFormData);
+        const res = await API.put(`/applications/${editingApp._id}`, payload);
         if (res.data.success) {
           showToast('Application updated successfully!', 'success');
         }
       } else {
-        const res = await API.post('/applications', appFormData);
+        const res = await API.post('/applications', payload);
         if (res.data.success) {
           showToast('Application added to pipeline!', 'success');
         }
@@ -430,7 +438,8 @@ const Applications = () => {
         <div className="space-y-4">
           {applications.map((app) => {
             const isExpanded = expandedAppIds.includes(app._id);
-            const roundCount = app.rounds?.length || 0;
+            const rounds = app.rounds || app.interviewRounds || [];
+            const roundCount = app.rounds ? app.rounds.length : rounds.length;
 
             return (
               <div
@@ -467,7 +476,7 @@ const Applications = () => {
                           <span>{app.location}</span>
                         </span>
                       )}
-                      {app.dateApplied && (
+                      {app.status !== 'Saved' && app.dateApplied && (
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-slate-500" />
                           <span>Applied: {new Date(app.dateApplied).toLocaleDateString()}</span>
@@ -546,7 +555,7 @@ const Applications = () => {
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {app.rounds.map((round) => (
+                        {rounds.map((round) => (
                           <div
                             key={round._id}
                             className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs flex flex-col justify-between space-y-2"
@@ -684,17 +693,19 @@ const Applications = () => {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Application Date
-                  </label>
-                  <input
-                    type="date"
-                    value={appFormData.dateApplied}
-                    onChange={(e) => setAppFormData({ ...appFormData, dateApplied: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
-                  />
-                </div>
+                {appFormData.status !== 'Saved' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                      Application Date
+                    </label>
+                    <input
+                      type="date"
+                      value={appFormData.dateApplied}
+                      onChange={(e) => setAppFormData({ ...appFormData, dateApplied: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -704,7 +715,17 @@ const Applications = () => {
                   </label>
                   <select
                     value={appFormData.status}
-                    onChange={(e) => setAppFormData({ ...appFormData, status: e.target.value })}
+                    onChange={(e) => {
+                      const newStatus = e.target.value;
+                      setAppFormData((prev) => ({
+                        ...prev,
+                        status: newStatus,
+                        dateApplied:
+                          newStatus === 'Saved'
+                            ? ''
+                            : prev.dateApplied || new Date().toISOString().split('T')[0],
+                      }));
+                    }}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
                   >
                     {APPLICATION_STATUSES.map((st) => (

@@ -14,9 +14,27 @@ import {
   CheckCircle2,
   X,
   Calendar,
+  RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 
 const GOAL_CATEGORIES = ['DSA', 'Applications', 'Skills', 'Projects', 'Learning', 'Other'];
+
+const METRIC_OPTIONS = [
+  { value: 'problems_solved', label: 'DSA Problems Solved (Auto)' },
+  { value: 'applications_added', label: 'Job Applications Added (Auto)' },
+  { value: 'projects_completed', label: 'Projects Completed (Auto)' },
+  { value: 'rounds_completed', label: 'Interview Rounds Completed (Auto)' },
+  { value: 'custom', label: 'Custom (Manual +1 Done)' },
+];
+
+const METRIC_LABELS = {
+  problems_solved: 'DSA Problems',
+  applications_added: 'Applications',
+  projects_completed: 'Projects',
+  rounds_completed: 'Interview Rounds',
+  custom: 'Manual',
+};
 
 const Goals = () => {
   const { showToast } = useToast();
@@ -40,6 +58,7 @@ const Goals = () => {
   const [formData, setFormData] = useState({
     title: '',
     category: 'DSA',
+    metric: 'problems_solved',
     target: 10,
     currentProgress: 0,
     weekEnd: defaultWeekEnd(),
@@ -69,6 +88,7 @@ const Goals = () => {
     setFormData({
       title: '',
       category: 'DSA',
+      metric: 'problems_solved',
       target: 10,
       currentProgress: 0,
       weekEnd: defaultWeekEnd(),
@@ -82,9 +102,10 @@ const Goals = () => {
     setFormData({
       title: goal.title,
       category: goal.category,
+      metric: goal.metric || 'custom',
       target: goal.target,
-      currentProgress: goal.currentProgress,
-      weekEnd: goal.weekEnd ? new Date(goal.weekEnd).toISOString().split('T')[0] : defaultWeekEnd(),
+      currentProgress: goal.currentProgress || 0,
+      weekEnd: goal.weekEnd || goal.endDate ? new Date(goal.weekEnd || goal.endDate).toISOString().split('T')[0] : defaultWeekEnd(),
     });
     setIsModalOpen(true);
   };
@@ -147,6 +168,21 @@ const Goals = () => {
     }
   };
 
+  const handleRepeatGoal = async (goal) => {
+    try {
+      setIsSubmitting(true);
+      const res = await API.post(`/goals/${goal._id}/repeat`);
+      if (res.data.success) {
+        showToast(`Repeated "${goal.title}" for next week sprint!`, 'success');
+        fetchGoals();
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to repeat goal', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleDelete = async (id) => {
     try {
       setIsSubmitting(true);
@@ -164,10 +200,20 @@ const Goals = () => {
   };
 
   // Overall Weekly Progress Calculation
-  const totalTarget = goals.reduce((acc, g) => acc + (g.target || 0), 0);
-  const totalCurrent = goals.reduce((acc, g) => acc + (g.currentProgress || 0), 0);
-  const overallPercentage = totalTarget > 0 ? Math.min(100, Math.round((totalCurrent / totalTarget) * 100)) : 0;
-  const completedGoalsCount = goals.filter((g) => g.currentProgress >= g.target).length;
+  const averageProgress =
+    goals.length > 0
+      ? Math.min(
+          100,
+          Math.round(
+            goals.reduce(
+              (acc, g) =>
+                acc + Math.min(100, Math.round(((g.currentProgress || 0) / (g.target || 1)) * 100)),
+              0
+            ) / goals.length
+          )
+        )
+      : 0;
+  const completedGoalsCount = goals.filter((g) => (g.currentProgress || 0) >= g.target).length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -198,24 +244,24 @@ const Goals = () => {
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">
               Overall Weekly Completion
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed font-medium">
               {goals.length === 0
-                ? 'No active targets set for this week sprint.'
-                : `${completedGoalsCount} of ${goals.length} target${goals.length === 1 ? '' : 's'} achieved so far.`}
+                ? '0 of 0 achieved'
+                : `${completedGoalsCount} of ${goals.length} achieved`}
             </p>
           </div>
 
           <div className="flex items-center gap-5 p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 shrink-0">
             <div className="text-right">
               <div className="text-3xl font-extrabold text-slate-900">
-                {overallPercentage}%
+                {averageProgress}%
               </div>
-              <span className="text-xs text-slate-600 font-medium">Sprint Progress</span>
+              <span className="text-xs text-slate-600 font-medium">Average progress</span>
             </div>
             <div className="w-28 sm:w-36 bg-slate-200 rounded-full h-2.5 overflow-hidden">
               <div
                 className="h-full bg-indigo-600 rounded-full transition-all duration-500"
-                style={{ width: `${overallPercentage}%` }}
+                style={{ width: `${averageProgress}%` }}
               />
             </div>
           </div>
@@ -245,7 +291,9 @@ const Goals = () => {
               Math.round(((goal.currentProgress || 0) / (goal.target || 1)) * 100)
             );
             const remaining = Math.max(0, (goal.target || 0) - (goal.currentProgress || 0));
-            const isCompleted = goal.currentProgress >= goal.target;
+            const isCompleted = (goal.currentProgress || 0) >= goal.target;
+            const isFinished = isCompleted || goal.status === 'Completed' || goal.status === 'Expired';
+            const isAuto = goal.metric && goal.metric !== 'custom';
 
             return (
               <div
@@ -253,18 +301,26 @@ const Goals = () => {
                 className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
-                  {/* Category & Status */}
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                      {goal.category}
-                    </span>
+                  {/* Category, Metric & Status */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
+                        {goal.category}
+                      </span>
+                      {isAuto && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100/80">
+                          <Sparkles className="w-3 h-3 text-indigo-600" />
+                          <span>{METRIC_LABELS[goal.metric] || 'Auto'}</span>
+                        </span>
+                      )}
+                    </div>
                     {isCompleted ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Completed</span>
                       </span>
                     ) : (
-                      <span className="text-xs font-medium text-slate-600">
+                      <span className="text-xs font-medium text-slate-600 shrink-0">
                         {remaining} remaining
                       </span>
                     )}
@@ -278,9 +334,11 @@ const Goals = () => {
                   {/* Progress Numbers and Gauge */}
                   <div className="space-y-1.5 pt-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-600">Current Progress</span>
+                      <span className="text-slate-600">
+                        {isAuto ? 'Auto Progress' : 'Current Progress'}
+                      </span>
                       <span className="font-bold text-slate-900">
-                        {goal.currentProgress} / {goal.target}
+                        {goal.currentProgress || 0} / {goal.target}
                       </span>
                     </div>
 
@@ -295,26 +353,44 @@ const Goals = () => {
                   </div>
 
                   {/* Deadline */}
-                  {goal.weekEnd && (
+                  {(goal.endDate || goal.weekEnd) && (
                     <div className="text-xs text-slate-600 flex items-center gap-1 pt-1">
                       <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Target: {new Date(goal.weekEnd).toLocaleDateString()}</span>
+                      <span>Target: {new Date(goal.endDate || goal.weekEnd).toLocaleDateString()}</span>
                     </div>
                   )}
                 </div>
 
                 {/* Footer Actions */}
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  {/* Quick increment +1 */}
-                  <button
-                    onClick={() => handleIncrementProgress(goal)}
-                    disabled={isCompleted}
-                    aria-label={`Log 1 more completed unit for ${goal.title}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                    title="Log 1 more completed unit"
-                  >
-                    <span>+1 Done</span>
-                  </button>
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  {/* Action Button: Repeat for next week if finished, +1 Done if manual active, or Auto indicator */}
+                  {isFinished ? (
+                    <button
+                      onClick={() => handleRepeatGoal(goal)}
+                      disabled={isSubmitting}
+                      aria-label={`Repeat for next week: ${goal.title}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      title="Create a copy of this goal for the next 7-day sprint"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Repeat for next week</span>
+                    </button>
+                  ) : !isAuto ? (
+                    <button
+                      onClick={() => handleIncrementProgress(goal)}
+                      disabled={isCompleted}
+                      aria-label={`Log 1 more completed unit for ${goal.title}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      title="Log 1 more completed unit"
+                    >
+                      <span>+1 Done</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
+                      <Sparkles className="w-3 h-3 text-indigo-500" />
+                      <span>Auto-tracked</span>
+                    </span>
+                  )}
 
                   <div className="flex items-center gap-1">
                     <button
@@ -389,6 +465,28 @@ const Goals = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Tracking Metric *
+                </label>
+                <select
+                  value={formData.metric}
+                  onChange={(e) => setFormData({ ...formData, metric: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                >
+                  {METRIC_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {formData.metric === 'custom'
+                    ? 'Manually log progress using the "+1 Done" button.'
+                    : 'Automatically counted from your completed activity within the week range.'}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                   Category
                 </label>
                 <select
@@ -402,7 +500,7 @@ const Goals = () => {
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className={formData.metric === 'custom' ? 'grid grid-cols-2 gap-3' : 'space-y-1'}>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                     Target Count *
@@ -426,28 +524,30 @@ const Goals = () => {
                   )}
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Current Progress
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={formData.currentProgress}
-                    onChange={(e) => {
-                      setFormData({ ...formData, currentProgress: parseInt(e.target.value) || 0 });
-                      if (formErrors.currentProgress) setFormErrors({ ...formErrors, currentProgress: '' });
-                    }}
-                    className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
-                      formErrors.currentProgress
-                        ? 'border-rose-400 focus-visible:ring-rose-500'
-                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
-                    }`}
-                  />
-                  {formErrors.currentProgress && (
-                    <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.currentProgress}</p>
-                  )}
-                </div>
+                {formData.metric === 'custom' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                      Current Progress
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={formData.currentProgress}
+                      onChange={(e) => {
+                        setFormData({ ...formData, currentProgress: parseInt(e.target.value) || 0 });
+                        if (formErrors.currentProgress) setFormErrors({ ...formErrors, currentProgress: '' });
+                      }}
+                      className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
+                        formErrors.currentProgress
+                          ? 'border-rose-400 focus-visible:ring-rose-500'
+                          : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                      }`}
+                    />
+                    {formErrors.currentProgress && (
+                      <p className="text-xs text-rose-600 mt-1 font-medium">{formErrors.currentProgress}</p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>

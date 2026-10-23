@@ -97,7 +97,7 @@ const Skills = () => {
   const { showToast } = useToast();
   const [skills, setSkills] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
+  const [filter, setFilter] = useState('all'); // 'all' | 'needsAttention' | 'coreOnly'
 
   // Rating Modal
   const [ratingSkill, setRatingSkill] = useState(null);
@@ -147,12 +147,15 @@ const Skills = () => {
 
   const skillList = skills ? Object.values(skills) : [];
   const needsAttentionCount = skillList.filter((s) => (s.calculatedLevel ?? 0) < 40).length;
+  const coreCount = skillList.filter((s) => s.isCore).length;
 
   // Group by category (Backend, Frontend, Database, Tools) and sort each group by lowest level first
   const groupedCategories = CATEGORIES.map((cat) => {
     let items = skillList.filter((s) => getSkillCategory(s.name) === cat.key);
-    if (needsAttentionOnly) {
+    if (filter === 'needsAttention') {
       items = items.filter((s) => (s.calculatedLevel ?? 0) < 40);
+    } else if (filter === 'coreOnly') {
+      items = items.filter((s) => s.isCore);
     }
     // Sort each group by lowest level first
     items.sort((a, b) => (a.calculatedLevel ?? 0) - (b.calculatedLevel ?? 0));
@@ -177,9 +180,9 @@ const Skills = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setNeedsAttentionOnly(false)}
+              onClick={() => setFilter('all')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                !needsAttentionOnly
+                filter === 'all'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
               }`}
@@ -188,9 +191,9 @@ const Skills = () => {
             </button>
             <button
               type="button"
-              onClick={() => setNeedsAttentionOnly(true)}
+              onClick={() => setFilter(filter === 'needsAttention' ? 'all' : 'needsAttention')}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                needsAttentionOnly
+                filter === 'needsAttention'
                   ? 'bg-rose-600 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
               }`}
@@ -199,12 +202,32 @@ const Skills = () => {
               <span>Needs Attention (&lt; 40%)</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                  needsAttentionOnly
+                  filter === 'needsAttention'
                     ? 'bg-white/20 text-white'
                     : 'bg-rose-100 text-rose-700'
                 }`}
               >
                 {needsAttentionCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter(filter === 'coreOnly' ? 'all' : 'coreOnly')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                filter === 'coreOnly'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+              }`}
+            >
+              <span>Core only</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                  filter === 'coreOnly'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-indigo-100 text-indigo-700'
+                }`}
+              >
+                {coreCount}
               </span>
             </button>
           </div>
@@ -233,7 +256,7 @@ const Skills = () => {
           actionLabel="Explore Projects"
           actionLink="/projects"
         />
-      ) : needsAttentionOnly && needsAttentionCount === 0 ? (
+      ) : filter === 'needsAttention' && needsAttentionCount === 0 ? (
         <div className="p-8 bg-white rounded-2xl border border-slate-200/80 text-center max-w-md mx-auto space-y-3 shadow-xs">
           <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
             <Check className="w-6 h-6" />
@@ -246,7 +269,7 @@ const Skills = () => {
           </div>
           <button
             type="button"
-            onClick={() => setNeedsAttentionOnly(false)}
+            onClick={() => setFilter('all')}
             className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
           >
             Show All Skills
@@ -256,7 +279,7 @@ const Skills = () => {
         <div className="space-y-10">
           {groupedCategories.map((category) => {
             const Icon = category.icon;
-            if (category.items.length === 0 && needsAttentionOnly) return null;
+            if (category.items.length === 0 && filter !== 'all') return null;
 
             return (
               <section key={category.key} className="space-y-4">
@@ -292,7 +315,18 @@ const Skills = () => {
                         <div className="space-y-4">
                           {/* Header: Skill Name & Score */}
                           <div className="flex items-center justify-between">
-                            <h4 className="font-bold text-slate-900 text-base">{skill.name}</h4>
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-bold text-slate-900 text-base">{skill.name}</h4>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase ${
+                                  skill.isCore
+                                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60'
+                                    : 'bg-slate-100 text-slate-600 border border-slate-200/60'
+                                }`}
+                              >
+                                {skill.isCore ? 'Core' : 'Optional'}
+                              </span>
+                            </div>
                             <div className="flex items-baseline gap-1">
                               <span
                                 className={`text-2xl font-extrabold tracking-tight ${

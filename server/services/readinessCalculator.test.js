@@ -42,6 +42,9 @@ describe('calculateReadiness unit tests', () => {
         { name: 'Node.js Certified Developer', relatedSkills: ['Node.js', 'Express.js', 'MongoDB', 'REST APIs'] },
         { name: 'Advanced Cloud & Backend Specialist', relatedSkills: ['Node.js', 'Express.js', 'MongoDB', 'REST APIs'] },
       ],
+      targets: {
+        dsaProblems: 25,
+      },
     };
 
     // 25 Solved DSA problems (10 Easy, 10 Medium, 5 Hard) -> 10*3 + 10*6 + 5*10 = 140 -> capped at 100
@@ -130,13 +133,13 @@ describe('calculateReadiness unit tests', () => {
     ];
 
     // Hand-checked expected calculations:
-    // DSA Score: 30. Weight: 0.35. Contribution = 30 * 0.35 = 10.50
+    // DSA Score: min(1, 10 / 150) * 100 = 6.67% -> 7. Weight: 0.35. Contribution = 7 * 0.35 = 2.45
     // JavaScript Score: 50. Weight: 0.20. Contribution = 50 * 0.20 = 10.00
     // Projects Score: 45. Weight: 0.25. Contribution = 45 * 0.25 = 11.25
     // Applications Score: 45. Weight: 0.20. Contribution = 45 * 0.20 = 9.00
-    // Total Weighted Sum: 10.50 + 10.00 + 11.25 + 9.00 = 40.75
+    // Total Weighted Sum: 2.45 + 10.00 + 11.25 + 9.00 = 32.70
     // Total Weight: 0.35 + 0.20 + 0.25 + 0.20 = 1.00
-    // Expected Rounded Overall Readiness: Math.round(40.75) = 41
+    // Expected Rounded Overall Readiness: Math.round(32.70) = 33
 
     const result = calculateReadiness(user, projects, dsaProblems, applications);
 
@@ -147,9 +150,9 @@ describe('calculateReadiness unit tests', () => {
     assert.equal(details.totalWeight, 1.0, 'Weights must sum to 1.00');
 
     const dsaArea = details.areas.find((a) => a.key === 'dsa');
-    assert.equal(dsaArea.score, 30, 'DSA score should be 30');
+    assert.equal(dsaArea.score, 7, 'DSA score should be 7');
     assert.equal(dsaArea.weight, 0.35, 'DSA weight should be 0.35');
-    assert.equal(dsaArea.contribution, 10.5, 'DSA contribution should be 10.50');
+    assert.equal(dsaArea.contribution, 2.45, 'DSA contribution should be 2.45');
 
     const jsArea = details.areas.find((a) => a.key === 'javascript');
     assert.equal(jsArea.score, 50, 'JavaScript score should be 50');
@@ -166,8 +169,8 @@ describe('calculateReadiness unit tests', () => {
     assert.equal(appArea.weight, 0.2, 'Applications weight should be 0.20');
     assert.equal(appArea.contribution, 9, 'Applications contribution should be 9.00');
 
-    assert.equal(details.weightedSum, 40.75, 'Weighted sum should equal 40.75');
-    assert.equal(details.finalTotal, 41, 'Final rounded total should be 41');
-    assert.equal(result.overallReadiness, 41, 'overallReadiness should match finalTotal');
+    assert.equal(details.weightedSum, 32.7, 'Weighted sum should equal 32.70');
+    assert.equal(details.finalTotal, 33, 'Final rounded total should be 33');
+    assert.equal(result.overallReadiness, 33, 'overallReadiness should match finalTotal');
   });
 });

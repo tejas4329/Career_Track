@@ -19,6 +19,17 @@ const weeklyGoalSchema = new mongoose.Schema(
       enum: ['DSA', 'Applications', 'Skills', 'Projects', 'Learning', 'Other'],
       default: 'DSA',
     },
+    metric: {
+      type: String,
+      enum: [
+        'problems_solved',
+        'applications_added',
+        'projects_completed',
+        'rounds_completed',
+        'custom',
+      ],
+      default: 'custom',
+    },
     target: {
       type: Number,
       required: [true, 'Target quantity is required'],
@@ -28,6 +39,13 @@ const weeklyGoalSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+    },
+    startDate: {
+      type: Date,
+      default: Date.now,
+    },
+    endDate: {
+      type: Date,
     },
     weekStart: {
       type: Date,
@@ -42,9 +60,22 @@ const weeklyGoalSchema = new mongoose.Schema(
       enum: ['Not Started', 'In Progress', 'Completed', 'Expired'],
       default: 'In Progress',
     },
+    completedAt: {
+      type: Date,
+      default: null,
+    },
   },
-  { timestamps: true }
+  { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
+
+// Keep startDate/weekStart and endDate/weekEnd in sync
+weeklyGoalSchema.pre('save', function (next) {
+  if (!this.startDate && this.weekStart) this.startDate = this.weekStart;
+  if (!this.weekStart && this.startDate) this.weekStart = this.startDate;
+  if (!this.endDate && this.weekEnd) this.endDate = this.weekEnd;
+  if (!this.weekEnd && this.endDate) this.weekEnd = this.endDate;
+  next();
+});
 
 const WeeklyGoal = mongoose.model('WeeklyGoal', weeklyGoalSchema);
 export default WeeklyGoal;

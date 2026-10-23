@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import { seedUserData } from '../services/seedService.js';
 
 // @desc    Get user settings
 // @route   GET /api/settings
@@ -64,6 +65,29 @@ export const updateSettings = async (req, res, next) => {
         email: updatedUser.email,
         targetRole: updatedUser.targetRole,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Reset demo data for demo user
+// @route   POST /api/settings/reset-demo
+// @access  Private
+export const resetDemoData = async (req, res, next) => {
+  try {
+    if (req.user.email !== 'demo@careertrack.dev') {
+      return res.status(403).json({
+        success: false,
+        message: 'Resetting demo data is only permitted for the demo user account',
+      });
+    }
+
+    await seedUserData(req.user._id);
+
+    return res.json({
+      success: true,
+      message: 'Demo data has been reset successfully',
     });
   } catch (error) {
     next(error);

@@ -6,6 +6,8 @@ import WeeklyGoal from '../models/WeeklyGoal.js';
 
 import { calculateReadiness } from '../services/readinessCalculator.js';
 import { generateSuggestions } from '../services/suggestionEngine.js';
+import { calculateGoalProgress, getGoalDateRange } from '../services/goalProgressService.js';
+import { takeSnapshotForUser, getScoreHistory, calculateWeeklyChange } from '../services/snapshotService.js';
 
 // @desc    Get aggregated dashboard data for authenticated user
 // @route   GET /api/dashboard
@@ -27,17 +29,42 @@ export const getDashboardData = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    // Process weekly goals with computed progress on read
+    const now = new Date();
+    const processedWeeklyGoals = weeklyGoals.map((g) => {
+      const gObj = g.toObject({ virtuals: true });
+      if (g.metric && g.metric !== 'custom') {
+        const prog = calculateGoalProgress(g, { dsaProblems, applications, projects });
+        gObj.currentProgress = prog;
+        const { end } = getGoalDateRange(g);
+        if (prog >= g.target) {
+          gObj.status = 'Completed';
+        } else if (end < now) {
+          gObj.status = 'Expired';
+        } else {
+          gObj.status = 'In Progress';
+        }
+      }
+      return gObj;
+    });
+
     // 1. Calculate Readiness & Skill Gaps
     const readiness = calculateReadiness(user, projects, dsaProblems, applications);
 
+    // Save snapshot if today's snapshot does not exist yet (upsert)
+    await takeSnapshotForUser(userId, { user, projects, dsaProblems, applications, readiness });
+    const recentSnapshots = await getScoreHistory(userId, 8);
+    const weeklyChange = calculateWeeklyChange(recentSnapshots);
+
     // 2. Generate Suggestions
-    const suggestions = generateSuggestions(user, dsaProblems, projects, applications, weeklyGoals, readiness);
+    const suggestions = generateSuggestions(user, dsaProblems, projects, applications, processedWeeklyGoals, readiness);
 
     // 3. Aggregate Upcoming Interview Rounds from Applications
     const upcomingInterviews = [];
     applications.forEach((appItem) => {
-      if (appItem.interviewRounds && appItem.interviewRounds.length > 0) {
-        appItem.interviewRounds.forEach((round) => {
+      const rounds = appItem.rounds || appItem.interviewRounds || [];
+      if (rounds.length > 0) {
+        rounds.forEach((round) => {
           if (round.status === 'Upcoming') {
             upcomingInterviews.push({
               applicationId: appItem._id,
@@ -100,6 +127,7 @@ export const getDashboardData = async (req, res, next) => {
           githubUrl: user.githubUrl,
           linkedinUrl: user.linkedinUrl,
           resumeUrl: user.resumeUrl,
+          targets: user.targets,
         },
         readiness,
         suggestions,
@@ -107,6 +135,7 @@ export const getDashboardData = async (req, res, next) => {
         dsaSummary: {
           total: dsaProblems.length,
           solved: dsaSolvedCount,
+          target: user.targets?.dsaProblems || 150,
           easy: dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Easy').length,
           medium: dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Medium').length,
           hard: dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Hard').length,
@@ -114,7 +143,9 @@ export const getDashboardData = async (req, res, next) => {
         },
         projectSummary,
         applicationSummary,
-        weeklyGoals,
+        weeklyGoals: processedWeeklyGoals,
+        readinessHistory: recentSnapshots,
+        readinessWeeklyChange: weeklyChange,
       },
     });
   } catch (error) {

@@ -57,14 +57,20 @@ export const createApplication = async (req, res, next) => {
       });
     }
 
+    const initialStatus = status || 'Applied';
+    let initialDateApplied = null;
+    if (initialStatus !== 'Saved') {
+      initialDateApplied = dateApplied || Date.now();
+    }
+
     const application = await Application.create({
       userId: req.user._id,
       company,
       role,
       jobUrl: jobUrl || '',
       location: location || '',
-      dateApplied: dateApplied || Date.now(),
-      status: status || 'Applied',
+      dateApplied: initialDateApplied,
+      status: initialStatus,
       notes: notes || '',
       interviewRounds: [],
     });
@@ -73,7 +79,9 @@ export const createApplication = async (req, res, next) => {
       req.user._id,
       'application',
       'created',
-      `Applied to ${company} for ${role}`
+      initialStatus === 'Saved'
+        ? `Saved job: ${company} for ${role}`
+        : `Applied to ${company} for ${role}`
     );
 
     return res.status(201).json({
@@ -148,9 +156,25 @@ export const updateApplication = async (req, res, next) => {
     if (role) application.role = role;
     if (jobUrl !== undefined) application.jobUrl = jobUrl;
     if (location !== undefined) application.location = location;
-    if (dateApplied) application.dateApplied = dateApplied;
-    if (status) application.status = status;
     if (notes !== undefined) application.notes = notes;
+
+    if (status) {
+      application.status = status;
+      // Moving from Saved to Applied (or later) sets dateApplied
+      if (prevStatus === 'Saved' && status !== 'Saved' && !application.dateApplied) {
+        application.dateApplied = dateApplied || Date.now();
+      } else if (status === 'Saved') {
+        application.dateApplied = null;
+      }
+    }
+
+    if (dateApplied !== undefined) {
+      if (application.status !== 'Saved') {
+        application.dateApplied = dateApplied;
+      } else {
+        application.dateApplied = null;
+      }
+    }
 
     const updatedApplication = await application.save();
 

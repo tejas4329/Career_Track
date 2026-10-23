@@ -15,7 +15,9 @@ import skillRoutes from './routes/skillRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
+import readinessRoutes from './routes/readinessRoutes.js';
 
+import { initSnapshotCron } from './services/snapshotService.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 import path from 'path';
@@ -76,6 +78,10 @@ app.use('/api/skills', skillRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/activity', activityRoutes);
+app.use('/api/readiness', readinessRoutes);
+
+// Initialize daily snapshot scheduler (00:05 everyday)
+initSnapshotCron();
 
 // Custom Error Handling Middlewares
 app.use(notFound);

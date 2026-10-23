@@ -9,6 +9,8 @@ import { CHART_PALETTE, DIFFICULTY_COLORS, PIPELINE_STAGE_COLORS } from '../util
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -26,12 +28,16 @@ import {
   CheckCircle2,
   Clock,
   Percent,
+  TrendingUp,
 } from 'lucide-react';
 
 const Analytics = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [analytics, setAnalytics] = useState(null);
+  const [trendDays, setTrendDays] = useState(30);
+  const [readinessHistory, setReadinessHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const fetchAnalytics = async () => {
     try {
@@ -48,9 +54,27 @@ const Analytics = () => {
     }
   };
 
+  const fetchReadinessHistory = async (days) => {
+    try {
+      setHistoryLoading(true);
+      const res = await API.get(`/readiness/history?days=${days}`);
+      if (res.data.success) {
+        setReadinessHistory(res.data.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch readiness history:', err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchAnalytics();
   }, []);
+
+  useEffect(() => {
+    fetchReadinessHistory(trendDays);
+  }, [trendDays]);
 
   if (loading) {
     return (
@@ -150,6 +174,80 @@ const Analytics = () => {
     padding: '8px 12px',
   };
 
+  const formattedTrendData = readinessHistory.map((s) => {
+    const d = new Date(s.date);
+    const dateLabel = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return {
+      ...s,
+      dateLabel,
+      dsa: s.breakdown?.dsa ?? 0,
+      projects: s.breakdown?.projects ?? 0,
+      applications: s.breakdown?.applications ?? 0,
+      skills: s.breakdown?.skills ?? 0,
+    };
+  });
+
+  const CustomTrendTooltip = ({ active, payload }) => {
+    if (!active || !payload || !payload.length) return null;
+    const data = payload[0].payload;
+    const formattedDate = new Date(data.date).toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
+    return (
+      <div
+        style={{
+          backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+          borderColor: isDark ? '#334155' : '#E2E8F0',
+          color: isDark ? '#F8FAFC' : '#0F172A',
+        }}
+        className="border p-3 rounded-xl shadow-lg text-xs space-y-2 min-w-[170px]"
+      >
+        <div className="border-b border-slate-100 dark:border-slate-800 pb-1">
+          <p className="font-semibold text-slate-500 dark:text-slate-400 text-[10px] uppercase tracking-wider">
+            {formattedDate}
+          </p>
+          <p className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5">
+            Readiness: <span className="text-indigo-600 dark:text-indigo-400">{data.score}/100</span>
+          </p>
+        </div>
+        <div className="space-y-1 text-slate-600 dark:text-slate-300">
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[11px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              DSA:
+            </span>
+            <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100">{data.dsa}/100</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[11px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+              Projects:
+            </span>
+            <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100">{data.projects}/100</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[11px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+              Applications:
+            </span>
+            <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100">{data.applications}/100</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[11px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              Skills:
+            </span>
+            <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100">{data.skills}/100</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header */}
@@ -223,6 +321,88 @@ const Analytics = () => {
               iconColor="text-indigo-600"
               iconBg="bg-indigo-50 border-indigo-100"
             />
+          </div>
+
+          {/* Readiness Trend Line Chart */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Readiness Trend</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Placement readiness score progression over time
+                </p>
+              </div>
+
+              {/* 30 or 90 days Toggle */}
+              <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl self-start sm:self-auto border border-slate-200/60">
+                <button
+                  type="button"
+                  onClick={() => setTrendDays(30)}
+                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    trendDays === 30
+                      ? 'bg-white text-indigo-600 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Last 30 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrendDays(90)}
+                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    trendDays === 90
+                      ? 'bg-white text-indigo-600 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Last 90 Days
+                </button>
+              </div>
+            </div>
+
+            {formattedTrendData.length < 2 ? (
+              <div className="py-14 flex flex-col items-center justify-center text-center space-y-2">
+                <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-1">
+                  <TrendingUp className="w-6 h-6" />
+                </div>
+                <h4 className="text-sm font-bold text-slate-800">Not enough history yet</h4>
+                <p className="text-xs text-slate-500 max-w-sm">
+                  At least 2 daily snapshots are required to display your score trend. Check back tomorrow after your next snapshot is captured!
+                </p>
+              </div>
+            ) : (
+              <div className="h-72 w-full pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={formattedTrendData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#1E293B' : '#F1F5F9'} />
+                    <XAxis
+                      dataKey="dateLabel"
+                      stroke={isDark ? '#94A3B8' : '#64748B'}
+                      fontSize={11}
+                      tickLine={false}
+                      interval="preserveStartEnd"
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      stroke={isDark ? '#94A3B8' : '#64748B'}
+                      fontSize={11}
+                      tickLine={false}
+                      allowDecimals={false}
+                    />
+                    <Tooltip content={<CustomTrendTooltip />} />
+                    <Line
+                      type="monotone"
+                      dataKey="score"
+                      name="Readiness Score"
+                      stroke={CHART_PALETTE.accent}
+                      strokeWidth={3}
+                      dot={{ r: 3, fill: CHART_PALETTE.accent }}
+                      activeDot={{ r: 6 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
 
           {/* Charts Grid */}

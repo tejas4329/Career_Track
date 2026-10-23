@@ -23,6 +23,7 @@ import {
   Lock,
   LogOut,
   ShieldCheck,
+  RotateCcw,
 } from 'lucide-react';
 
 const TARGET_ROLES = [
@@ -62,8 +63,13 @@ const Account = () => {
 
   const [formData, setFormData] = useState({
     name: '', email: '', targetRole: 'MERN Developer',
+    dsaTarget: 150,
     bio: '', githubUrl: '', linkedinUrl: '', resumeUrl: '',
   });
+
+  // Reset Demo Data state
+  const [isResetDemoConfirmOpen, setIsResetDemoConfirmOpen] = useState(false);
+  const [resettingDemo, setResettingDemo] = useState(false);
 
   // Certifications
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
@@ -76,6 +82,8 @@ const Account = () => {
     credentialUrl: '', relatedSkills: '',
   });
 
+  const isDemoUser = authUser?.email === 'demo@careertrack.dev' || profile?.email === 'demo@careertrack.dev';
+
   const fetchProfile = async () => {
     try {
       setLoading(true);
@@ -87,6 +95,7 @@ const Account = () => {
           name:        d.name        || '',
           email:       d.email       || '',
           targetRole:  d.targetRole  || 'MERN Developer',
+          dsaTarget:   d.targets?.dsaProblems || 150,
           bio:         d.bio         || '',
           githubUrl:   d.githubUrl   || '',
           linkedinUrl: d.linkedinUrl || '',
@@ -124,7 +133,18 @@ const Account = () => {
 
     try {
       setProfileSubmitting(true);
-      const res = await API.put('/profile', formData);
+      const payload = {
+        name: formData.name,
+        targetRole: formData.targetRole,
+        bio: formData.bio,
+        githubUrl: formData.githubUrl,
+        linkedinUrl: formData.linkedinUrl,
+        resumeUrl: formData.resumeUrl,
+        targets: {
+          dsaProblems: Number(formData.dsaTarget) > 0 ? Number(formData.dsaTarget) : 150,
+        },
+      };
+      const res = await API.put('/profile', payload);
       if (res.data.success) {
         showToast('Profile information updated successfully!', 'success');
         if (checkAuthStatus) await checkAuthStatus();
@@ -134,6 +154,23 @@ const Account = () => {
       showToast(err.response?.data?.message || 'Failed to update profile', 'error');
     } finally {
       setProfileSubmitting(false);
+    }
+  };
+
+  const handleResetDemo = async () => {
+    try {
+      setResettingDemo(true);
+      const res = await API.post('/settings/reset-demo');
+      if (res.data.success) {
+        showToast('Demo data reset successfully!', 'success');
+        setIsResetDemoConfirmOpen(false);
+        fetchProfile();
+        if (checkAuthStatus) await checkAuthStatus();
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to reset demo data', 'error');
+    } finally {
+      setResettingDemo(false);
     }
   };
 
@@ -380,20 +417,38 @@ const Account = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Target Role
-                </label>
-                <select
-                  value={formData.targetRole}
-                  onChange={(e) => setFormData({ ...formData, targetRole: e.target.value })}
-                  aria-label="Select target placement role"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
-                >
-                  {TARGET_ROLES.map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Target Role
+                  </label>
+                  <select
+                    value={formData.targetRole}
+                    onChange={(e) => setFormData({ ...formData, targetRole: e.target.value })}
+                    aria-label="Select target placement role"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                  >
+                    {TARGET_ROLES.map((r) => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                    DSA Target (Problems)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="1000"
+                    value={formData.dsaTarget}
+                    onChange={(e) => setFormData({ ...formData, dsaTarget: e.target.value })}
+                    placeholder="e.g. 150"
+                    aria-label="Set DSA target problems"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                  />
+                </div>
               </div>
 
               <div>
@@ -647,6 +702,29 @@ const Account = () => {
             </form>
           </div>
 
+          {/* Demo User Data Reset (Visible only for demo user) */}
+          {isDemoUser && (
+            <div className="bg-amber-50/60 rounded-2xl border border-amber-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-amber-600" />
+                  <h3 className="text-sm font-bold text-slate-900">Reset Demo Data</h3>
+                </div>
+                <p className="text-xs text-slate-600">Re-runs the default seed for this demo account, resetting all problems, projects, applications, and goals.</p>
+              </div>
+              <button
+                id="reset-demo-data-btn"
+                type="button"
+                onClick={() => setIsResetDemoConfirmOpen(true)}
+                disabled={resettingDemo}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
+                {resettingDemo ? 'Resetting…' : 'Reset Demo Data'}
+              </button>
+            </div>
+          )}
+
           {/* Sign out */}
           <div className="bg-white rounded-2xl border border-rose-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
@@ -813,6 +891,18 @@ const Account = () => {
         loading={profileSubmitting}
         onConfirm={() => handleDeleteCert(deleteCertConfirmId)}
         onCancel={() => setDeleteCertConfirmId(null)}
+      />
+
+      {/* ── ConfirmDialog for Demo User Reset ─────────────────────────────────── */}
+      <ConfirmDialog
+        isOpen={isResetDemoConfirmOpen}
+        title="Reset Demo Data"
+        message="Are you sure you want to reset all mock data for this demo account? This will restore the default problems, projects, applications, and activity history."
+        confirmLabel="Reset Everything"
+        isDestructive={true}
+        loading={resettingDemo}
+        onConfirm={handleResetDemo}
+        onCancel={() => setIsResetDemoConfirmOpen(false)}
       />
     </div>
   );

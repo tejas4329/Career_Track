@@ -30,6 +30,9 @@ import {
   X,
   Calculator,
   Info,
+  ArrowUp,
+  ArrowDown,
+  Minus,
 } from 'lucide-react';
 
 const Dashboard = () => {
@@ -148,7 +151,35 @@ const Dashboard = () => {
     projectSummary,
     applicationSummary,
     weeklyGoals,
+    readinessHistory = [],
+    readinessWeeklyChange = null,
   } = dashboardData;
+
+  const sparklineData = React.useMemo(() => {
+    if (!readinessHistory || readinessHistory.length < 2) return null;
+    const scores = readinessHistory.map((s) => s.score);
+    const min = Math.min(...scores);
+    const max = Math.max(...scores);
+    const range = max - min || 1;
+    const width = 64;
+    const height = 20;
+
+    const points = scores.map((val, idx) => {
+      const x = (idx / (scores.length - 1)) * width;
+      const y = height - ((val - min) / range) * (height - 6) - 3;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    const lastScore = scores[scores.length - 1];
+    const lastX = width;
+    const lastY = height - ((lastScore - min) / range) * (height - 6) - 3;
+
+    return {
+      pointsStr: points.join(' '),
+      lastX,
+      lastY,
+    };
+  }, [readinessHistory]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -337,6 +368,57 @@ const Dashboard = () => {
                 </div>
               </div>
 
+              {/* Score Change Since Last Week & Sparkline */}
+              {readinessWeeklyChange !== null && readinessWeeklyChange !== undefined && (
+                <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs">
+                  <div
+                    className={`inline-flex items-center gap-1 text-xs font-bold ${
+                      readinessWeeklyChange > 0
+                        ? 'text-emerald-600'
+                        : readinessWeeklyChange < 0
+                        ? 'text-rose-600'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {readinessWeeklyChange > 0 ? (
+                      <ArrowUp className="w-3.5 h-3.5 stroke-[2.5]" />
+                    ) : readinessWeeklyChange < 0 ? (
+                      <ArrowDown className="w-3.5 h-3.5 stroke-[2.5]" />
+                    ) : (
+                      <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    )}
+                    <span>
+                      {readinessWeeklyChange > 0
+                        ? `+${readinessWeeklyChange} this week`
+                        : `${readinessWeeklyChange} this week`}
+                    </span>
+                  </div>
+
+                  {sparklineData && (
+                    <svg
+                      className="w-16 h-5 overflow-visible shrink-0 ml-0.5"
+                      viewBox="0 0 64 20"
+                      aria-label="Score sparkline"
+                    >
+                      <polyline
+                        fill="none"
+                        stroke={readinessWeeklyChange >= 0 ? '#10B981' : '#EF4444'}
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        points={sparklineData.pointsStr}
+                      />
+                      <circle
+                        cx={sparklineData.lastX}
+                        cy={sparklineData.lastY}
+                        r="2.5"
+                        fill={readinessWeeklyChange >= 0 ? '#10B981' : '#EF4444'}
+                      />
+                    </svg>
+                  )}
+                </div>
+              )}
+
               {/* Status Label, One-line Message, and Formula Link */}
               <div className="flex flex-col items-center max-w-[210px] space-y-1.5">
                 <span
@@ -409,8 +491,7 @@ const Dashboard = () => {
               </div>
             </div>
             <div className="text-2xl font-bold text-slate-900 tracking-tight">
-              {dsaSummary?.solved || 0}{' '}
-              <span className="text-xs font-normal text-slate-500">/ {dsaSummary?.total || 0} solved</span>
+              {dsaSummary?.solved ?? 0} / {user?.targets?.dsaProblems || dsaSummary?.target || 150}
             </div>
           </div>
           <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">

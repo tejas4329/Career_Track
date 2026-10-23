@@ -38,7 +38,7 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    const { name, targetRole, bio, githubUrl, linkedinUrl, resumeUrl } = req.body;
+    const { name, targetRole, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
 
     if (name) user.name = name;
     if (targetRole) user.targetRole = targetRole;
@@ -46,6 +46,15 @@ export const updateProfile = async (req, res, next) => {
     if (githubUrl !== undefined) user.githubUrl = githubUrl;
     if (linkedinUrl !== undefined) user.linkedinUrl = linkedinUrl;
     if (resumeUrl !== undefined) user.resumeUrl = resumeUrl;
+    if (targets && typeof targets === 'object') {
+      if (!user.targets) user.targets = {};
+      if (targets.dsaProblems !== undefined) {
+        const parsed = Number(targets.dsaProblems);
+        if (!isNaN(parsed) && parsed > 0) {
+          user.targets.dsaProblems = parsed;
+        }
+      }
+    }
 
     const updatedUser = await user.save();
 
@@ -69,6 +78,7 @@ export const updateProfile = async (req, res, next) => {
         linkedinUrl: updatedUser.linkedinUrl,
         resumeUrl: updatedUser.resumeUrl,
         skills: updatedUser.skills,
+        targets: updatedUser.targets,
         certifications: updatedUser.certifications,
         createdAt: updatedUser.createdAt,
       },

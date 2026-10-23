@@ -1,3 +1,19 @@
+export const SKILL_WEIGHTS = {
+  core: 1.0,
+  optional: 0.25,
+};
+
+export const IMPLIED_SKILLS = {
+  React: ['JavaScript', 'HTML', 'CSS'],
+  'Next.js': ['React', 'JavaScript', 'HTML', 'CSS'],
+  Express: ['Node.js', 'REST APIs'],
+  'Express.js': ['Node.js', 'REST APIs'],
+  Mongoose: ['MongoDB'],
+  'Tailwind CSS': ['CSS'],
+  Docker: ['DevOps'],
+  'GitHub URL': ['Git', 'GitHub'],
+};
+
 export const ROLE_REQUIREMENTS = {
   'MERN Developer': {
     weights: {
@@ -10,12 +26,18 @@ export const ROLE_REQUIREMENTS = {
       applications: 0.05,
     },
     skills: {
-      JavaScript: 80,
-      React: 75,
-      'Node.js': 75,
-      MongoDB: 70,
-      DSA: 70,
-      Git: 70,
+      JavaScript: { requiredLevel: 80, core: true },
+      React: { requiredLevel: 75, core: true },
+      'Node.js': { requiredLevel: 75, core: true },
+      MongoDB: { requiredLevel: 70, core: true },
+      DSA: { requiredLevel: 70, core: true },
+      Git: { requiredLevel: 70, core: true },
+      HTML: { requiredLevel: 70, core: false },
+      CSS: { requiredLevel: 70, core: false },
+      'REST APIs': { requiredLevel: 70, core: false },
+      'Express.js': { requiredLevel: 70, core: false },
+      SQL: { requiredLevel: 60, core: false },
+      Python: { requiredLevel: 60, core: false },
     },
   },
   'Frontend Developer': {
@@ -28,12 +50,16 @@ export const ROLE_REQUIREMENTS = {
       projects: 0.10,
     },
     skills: {
-      JavaScript: 85,
-      React: 80,
-      HTML: 80,
-      CSS: 80,
-      Git: 75,
-      DSA: 65,
+      JavaScript: { requiredLevel: 85, core: true },
+      React: { requiredLevel: 80, core: true },
+      HTML: { requiredLevel: 80, core: true },
+      CSS: { requiredLevel: 80, core: true },
+      Git: { requiredLevel: 75, core: true },
+      DSA: { requiredLevel: 65, core: true },
+      'Node.js': { requiredLevel: 60, core: false },
+      'REST APIs': { requiredLevel: 60, core: false },
+      SQL: { requiredLevel: 50, core: false },
+      Python: { requiredLevel: 50, core: false },
     },
   },
   'Backend Developer': {
@@ -46,12 +72,18 @@ export const ROLE_REQUIREMENTS = {
       projects: 0.10,
     },
     skills: {
-      'Node.js': 80,
-      'Express.js': 80,
-      MongoDB: 75,
-      'REST APIs': 80,
-      JavaScript: 75,
-      DSA: 75,
+      'Node.js': { requiredLevel: 80, core: true },
+      'Express.js': { requiredLevel: 80, core: true },
+      MongoDB: { requiredLevel: 75, core: true },
+      'REST APIs': { requiredLevel: 80, core: true },
+      JavaScript: { requiredLevel: 75, core: true },
+      DSA: { requiredLevel: 75, core: true },
+      Git: { requiredLevel: 70, core: true },
+      Python: { requiredLevel: 60, core: false },
+      React: { requiredLevel: 60, core: false },
+      HTML: { requiredLevel: 60, core: false },
+      CSS: { requiredLevel: 60, core: false },
+      SQL: { requiredLevel: 65, core: false },
     },
   },
   'Full Stack Developer': {
@@ -65,12 +97,18 @@ export const ROLE_REQUIREMENTS = {
       applications: 0.05,
     },
     skills: {
-      JavaScript: 80,
-      React: 75,
-      'Node.js': 75,
-      MongoDB: 70,
-      Git: 75,
-      DSA: 70,
+      JavaScript: { requiredLevel: 80, core: true },
+      React: { requiredLevel: 75, core: true },
+      'Node.js': { requiredLevel: 75, core: true },
+      MongoDB: { requiredLevel: 70, core: true },
+      Git: { requiredLevel: 75, core: true },
+      DSA: { requiredLevel: 70, core: true },
+      'REST APIs': { requiredLevel: 70, core: false },
+      'Express.js': { requiredLevel: 70, core: false },
+      HTML: { requiredLevel: 70, core: false },
+      CSS: { requiredLevel: 70, core: false },
+      SQL: { requiredLevel: 65, core: false },
+      Python: { requiredLevel: 60, core: false },
     },
   },
   'Data Analyst': {
@@ -82,10 +120,12 @@ export const ROLE_REQUIREMENTS = {
       applications: 0.05,
     },
     skills: {
-      Python: 80,
-      SQL: 80,
-      DSA: 60,
-      Git: 65,
+      Python: { requiredLevel: 80, core: true },
+      SQL: { requiredLevel: 80, core: true },
+      DSA: { requiredLevel: 60, core: true },
+      Git: { requiredLevel: 65, core: true },
+      JavaScript: { requiredLevel: 60, core: false },
+      MongoDB: { requiredLevel: 60, core: false },
     },
   },
   'Software Developer': {
@@ -96,9 +136,13 @@ export const ROLE_REQUIREMENTS = {
       applications: 0.20,
     },
     skills: {
-      DSA: 80,
-      JavaScript: 75,
-      Git: 70,
+      DSA: { requiredLevel: 80, core: true },
+      JavaScript: { requiredLevel: 75, core: true },
+      Git: { requiredLevel: 70, core: true },
+      Python: { requiredLevel: 65, core: false },
+      SQL: { requiredLevel: 65, core: false },
+      React: { requiredLevel: 60, core: false },
+      'Node.js': { requiredLevel: 60, core: false },
     },
   },
 };
@@ -117,4 +161,20 @@ export const SUPPORTED_SKILLS = [
   'GitHub',
   'DSA',
   'REST APIs',
+  'DevOps',
 ];
+
+export const getSkillRoleConfig = (targetRole, skillName) => {
+  const roleConfig = ROLE_REQUIREMENTS[targetRole] || ROLE_REQUIREMENTS['Backend Developer'];
+  const skillDef = roleConfig?.skills?.[skillName];
+  if (!skillDef) {
+    return { isCore: false, requiredLevel: 60 };
+  }
+  if (typeof skillDef === 'object') {
+    return {
+      isCore: Boolean(skillDef.core),
+      requiredLevel: skillDef.requiredLevel || 60,
+    };
+  }
+  return { isCore: true, requiredLevel: skillDef };
+};
