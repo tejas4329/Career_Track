@@ -1,14 +1,17 @@
 import User from '../models/User.js';
 import generateToken from '../utils/generateToken.js';
+import { seedMissingDomainSkills } from '../config/domains.js';
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
 export const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, confirmPassword, targetRole } = req.body;
+    const { name, email, password, confirmPassword, targetRole, domain: reqDomain } = req.body;
+    const domain = reqDomain === 'data_analyst' ? 'data_analyst' : 'mern';
+    const finalRole = targetRole || (domain === 'data_analyst' ? 'Data Analyst' : 'MERN Developer');
 
-    if (!name || !email || !password || !confirmPassword || !targetRole) {
+    if (!name || !email || !password || !confirmPassword) {
       return res.status(400).json({
         success: false,
         message: 'Please fill in all required fields',
@@ -37,11 +40,15 @@ export const registerUser = async (req, res, next) => {
       });
     }
 
+    const initialSkills = seedMissingDomainSkills([], domain);
+
     const user = await User.create({
       name,
       email: email.toLowerCase(),
       password,
-      targetRole,
+      domain,
+      targetRole: finalRole,
+      skills: initialSkills,
     });
 
     if (user) {
@@ -54,6 +61,7 @@ export const registerUser = async (req, res, next) => {
           _id: user._id,
           name: user.name,
           email: user.email,
+          domain: user.domain,
           targetRole: user.targetRole,
           bio: user.bio,
           githubUrl: user.githubUrl,
@@ -103,6 +111,7 @@ export const loginUser = async (req, res, next) => {
           _id: user._id,
           name: user.name,
           email: user.email,
+          domain: user.domain || 'mern',
           targetRole: user.targetRole,
           bio: user.bio,
           githubUrl: user.githubUrl,

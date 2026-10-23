@@ -7,9 +7,13 @@ import { logActivity } from '../utils/createActivity.js';
 // @access  Private
 export const getDSAProblems = async (req, res, next) => {
   try {
-    const { search, topic, difficulty, status, sort } = req.query;
+    const { search, topic, difficulty, status, sort, type } = req.query;
 
     let query = { userId: req.user._id };
+
+    if (type) {
+      query.type = type;
+    }
 
     if (topic) {
       query.topic = topic;
@@ -57,7 +61,7 @@ export const getDSAProblems = async (req, res, next) => {
 // @access  Private
 export const createDSAProblem = async (req, res, next) => {
   try {
-    const { problemName, platform, problemUrl, topic, difficulty, status, solvedDate, notes } = req.body;
+    const { problemName, platform, problemUrl, topic, difficulty, status, solvedDate, notes, type } = req.body;
 
     if (!problemName || !topic || !difficulty) {
       return res.status(400).json({
@@ -69,6 +73,7 @@ export const createDSAProblem = async (req, res, next) => {
     const problem = await DSAProblem.create({
       userId: req.user._id,
       problemName,
+      type: type || 'dsa',
       platform: platform || 'LeetCode',
       problemUrl: problemUrl || '',
       topic,
@@ -149,10 +154,11 @@ export const updateDSAProblem = async (req, res, next) => {
       });
     }
 
-    const { problemName, platform, problemUrl, topic, difficulty, status, solvedDate, notes } = req.body;
+    const { problemName, platform, problemUrl, topic, difficulty, status, solvedDate, notes, type } = req.body;
     const oldStatus = problem.status;
 
     if (problemName) problem.problemName = problemName;
+    if (type) problem.type = type;
     if (platform) problem.platform = platform;
     if (problemUrl !== undefined) problem.problemUrl = problemUrl;
     if (topic) problem.topic = topic;

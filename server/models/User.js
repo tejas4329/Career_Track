@@ -49,17 +49,14 @@ const userSchema = new mongoose.Schema(
       required: [true, 'Password is required'],
       minlength: [6, 'Password must be at least 6 characters long'],
     },
+    domain: {
+      type: String,
+      enum: ['mern', 'data_analyst'],
+      default: 'mern',
+    },
     targetRole: {
       type: String,
-      required: [true, 'Target role is required'],
-      enum: [
-        'MERN Developer',
-        'Frontend Developer',
-        'Backend Developer',
-        'Full Stack Developer',
-        'Data Analyst',
-        'Software Developer',
-      ],
+      default: 'MERN Developer',
     },
     bio: {
       type: String,

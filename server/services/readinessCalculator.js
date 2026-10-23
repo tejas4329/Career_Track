@@ -1,7 +1,36 @@
+import { DOMAINS, getDomain } from '../config/domains.js';
 import { ROLE_REQUIREMENTS, SKILL_WEIGHTS } from '../config/roleRequirements.js';
 import { calculateSkillLevels } from './skillCalculator.js';
 
 export const calculateSkillsScore = (calculatedSkills = {}, roleOrConfig = 'Backend Developer') => {
+  // 1. If passed a domain key ('mern' or 'data_analyst')
+  if (roleOrConfig === 'mern' || roleOrConfig === 'data_analyst') {
+    const domain = DOMAINS[roleOrConfig];
+    let weightedSum = 0;
+    let totalWeight = 0;
+    domain.skills.forEach((skill) => {
+      const weight = skill.core ? 1.0 : 0.25;
+      const score = calculatedSkills[skill.name]?.calculatedLevel ?? 0;
+      weightedSum += score * weight;
+      totalWeight += weight;
+    });
+    return totalWeight > 0 ? Number((weightedSum / totalWeight).toFixed(2)) : 0;
+  }
+
+  // 2. If passed a domain object with array of skills
+  if (roleOrConfig && typeof roleOrConfig === 'object' && Array.isArray(roleOrConfig.skills)) {
+    let weightedSum = 0;
+    let totalWeight = 0;
+    roleOrConfig.skills.forEach((skill) => {
+      const weight = skill.core ? 1.0 : 0.25;
+      const score = calculatedSkills[skill.name]?.calculatedLevel ?? 0;
+      weightedSum += score * weight;
+      totalWeight += weight;
+    });
+    return totalWeight > 0 ? Number((weightedSum / totalWeight).toFixed(2)) : 0;
+  }
+
+  // 3. Fallback / legacy role config from ROLE_REQUIREMENTS
   let roleConfig = roleOrConfig;
   if (!roleConfig || typeof roleConfig === 'string') {
     roleConfig = ROLE_REQUIREMENTS[roleOrConfig] || ROLE_REQUIREMENTS['Backend Developer'];
@@ -24,24 +53,199 @@ export const calculateSkillsScore = (calculatedSkills = {}, roleOrConfig = 'Back
   return Number((weightedSum / totalWeight).toFixed(2));
 };
 
-export const calculateReadiness = (user, projects = [], dsaProblems = [], applications = []) => {
-  const targetRole = user.targetRole || 'MERN Developer';
+export const calculateReadiness = (user = {}, projects = [], dsaProblems = [], applications = []) => {
+  // If user has an explicit domain ('mern' or 'data_analyst'), use domain-driven engine
+  const hasExplicitDomain = Boolean(user?.domain && DOMAINS[user.domain]);
+
+  if (hasExplicitDomain || user?.targetRole === 'Data Analyst') {
+    const domainKey = user?.domain || (user?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+    const domain = getDomain(domainKey);
+    const targetRole = user?.targetRole || domain.name;
+
+    const calculatedSkills = calculateSkillLevels(user, projects, dsaProblems, user?.certifications || [], domain);
+    const skillsScore = calculateSkillsScore(calculatedSkills, domain);
+
+    const totalSolvedPractice = dsaProblems.filter((p) => p.status === 'Solved').length;
+    const totalProjects = projects.length;
+    const totalApplications = applications.length;
+    const hasCertifications = (user?.certifications || []).length > 0;
+
+    const hasSufficientData =
+      totalSolvedPractice > 0 || totalProjects > 0 || totalApplications > 0 || hasCertifications;
+
+    const practiceTarget =
+      user?.targets?.dsaProblems && typeof user.targets.dsaProblems === 'number' && user.targets.dsaProblems > 0
+        ? user.targets.dsaProblems
+        : domain.practice.targetCount || 150;
+
+    let practiceScore = 0;
+    if (totalSolvedPractice > 0) {
+      practiceScore = Math.min(100, Math.round(Math.min(1, totalSolvedPractice / practiceTarget) * 100));
+    }
+
+    let projectScore = 0;
+    if (totalProjects > 0) {
+      const completedProjects = projects.filter((p) => p.status === 'Completed').length;
+      const inProgressProjects = projects.filter((p) => p.status === 'In Progress').length;
+      const repoLinks = projects.filter((p) => p.githubUrl || p.liveUrl).length;
+      projectScore = Math.min(100, Math.round(completedProjects * 35 + inProgressProjects * 20 + repoLinks * 10));
+    }
+
+    let applicationScore = 0;
+    if (totalApplications > 0) {
+      const interviewCount = applications.filter((a) => a.status === 'Interview' || a.status === 'Selected').length;
+      const oaCount = applications.filter((a) => a.status === 'Online Assessment').length;
+      applicationScore = Math.min(100, Math.round(totalApplications * 10 + oaCount * 15 + interviewCount * 25));
+    }
+
+    const weights = domain.weights || { practice: 0.3, skills: 0.25, projects: 0.35, applications: 0.1 };
+    const practiceWeight = weights.practice ?? 0.30;
+    const skillsWeight = weights.skills ?? 0.25;
+    const projectsWeight = weights.projects ?? 0.35;
+    const applicationsWeight = weights.applications ?? 0.10;
+
+    const totalWeight = practiceWeight + skillsWeight + projectsWeight + applicationsWeight;
+    const weightedSum =
+      practiceScore * practiceWeight +
+      skillsScore * skillsWeight +
+      projectScore * projectsWeight +
+      applicationScore * applicationsWeight;
+
+    const overallReadiness = !hasSufficientData
+      ? 0
+      : Math.min(100, Math.round(weightedSum / (totalWeight || 1)));
+
+    const areaBreakdown = [
+      {
+        key: 'practice',
+        area: domain.practice.label,
+        score: practiceScore,
+        weight: practiceWeight,
+        weightPercentage: `${Math.round(practiceWeight * 100)}%`,
+        contribution: Number((practiceScore * practiceWeight).toFixed(2)),
+        explanation: `${domain.practice.label}: scored on solved exercises vs target (${practiceTarget})`,
+      },
+      {
+        key: 'skills',
+        area: 'Core & Domain Skills',
+        score: Math.round(skillsScore),
+        weight: skillsWeight,
+        weightPercentage: `${Math.round(skillsWeight * 100)}%`,
+        contribution: Number((skillsScore * skillsWeight).toFixed(2)),
+        explanation: `Evaluated across ${domain.name} core skills (full weight) and optional skills (25% weight)`,
+      },
+      {
+        key: 'projects',
+        area: 'Projects & Portfolio',
+        score: projectScore,
+        weight: projectsWeight,
+        weightPercentage: `${Math.round(projectsWeight * 100)}%`,
+        contribution: Number((projectScore * projectsWeight).toFixed(2)),
+        explanation: 'Completed projects, working demos, and repository links',
+      },
+      {
+        key: 'applications',
+        area: 'Job Applications',
+        score: applicationScore,
+        weight: applicationsWeight,
+        weightPercentage: `${Math.round(applicationsWeight * 100)}%`,
+        contribution: Number((applicationScore * applicationsWeight).toFixed(2)),
+        explanation: 'Application pipeline volume, online assessments, and interviews',
+      },
+    ];
+
+    const breakdown = {
+      practice: practiceScore,
+      DSA: practiceScore,
+      projects: projectScore,
+      Projects: projectScore,
+      applications: applicationScore,
+      Applications: applicationScore,
+      skills: Math.round(skillsScore),
+    };
+
+    domain.skills.forEach((skill) => {
+      const calcObj = calculatedSkills[skill.name];
+      breakdown[skill.name] = calcObj ? calcObj.calculatedLevel : 0;
+    });
+
+    const skillGaps = [];
+    const strongSkills = [];
+    const moderateSkills = [];
+    const highPriorityGaps = [];
+
+    domain.skills.forEach((skill) => {
+      const requiredLevel = skill.target;
+      const isCore = Boolean(skill.core);
+      const currentLevel = breakdown[skill.name] !== undefined ? breakdown[skill.name] : (calculatedSkills[skill.name]?.calculatedLevel || 0);
+      const gap = Math.max(0, requiredLevel - currentLevel);
+
+      let priority = 'Strong';
+      if (gap > 20) {
+        priority = 'High Priority';
+        highPriorityGaps.push(skill.name);
+      } else if (gap > 0) {
+        priority = 'Moderate Gap';
+        moderateSkills.push(skill.name);
+      } else {
+        strongSkills.push(skill.name);
+      }
+
+      skillGaps.push({
+        skillName: skill.name,
+        category: skill.category,
+        currentLevel,
+        requiredLevel,
+        gap,
+        priority,
+        isCore,
+        core: isCore,
+      });
+    });
+
+    return {
+      hasSufficientData,
+      overallReadiness,
+      overallScore: overallReadiness,
+      skillsScore: Math.round(skillsScore),
+      domain: domain.key,
+      domainName: domain.name,
+      practiceLabel: domain.practice.label,
+      targetRole,
+      breakdown,
+      calculatedSkills,
+      calculationDetails: {
+        targetRole,
+        domain: domain.name,
+        skillsScore: Math.round(skillsScore),
+        totalWeight: Number(totalWeight.toFixed(2)),
+        weightedSum: Number(weightedSum.toFixed(2)),
+        finalTotal: overallReadiness,
+        areas: areaBreakdown,
+      },
+      skillGaps,
+      summary: {
+        strongSkills,
+        moderateSkills,
+        highPriorityGaps,
+      },
+    };
+  }
+
+  // Legacy role-based calculation path (for ROLE_REQUIREMENTS backward compatibility)
+  const targetRole = user?.targetRole || 'MERN Developer';
   const roleConfig = ROLE_REQUIREMENTS[targetRole] || ROLE_REQUIREMENTS['MERN Developer'];
 
-  // Calculate dynamic skills
-  const calculatedSkills = calculateSkillLevels(user, projects, dsaProblems, user.certifications || []);
+  const calculatedSkills = calculateSkillLevels(user, projects, dsaProblems, user?.certifications || []);
   const skillsScore = calculateSkillsScore(calculatedSkills, roleConfig);
 
-  // 1. Data Sufficiency Check
   const totalSolvedDSA = dsaProblems.filter((p) => p.status === 'Solved').length;
   const totalProjects = projects.length;
   const totalApplications = applications.length;
-  const hasCertifications = (user.certifications || []).length > 0;
+  const hasCertifications = (user?.certifications || []).length > 0;
 
   const hasSufficientData = totalSolvedDSA > 0 || totalProjects > 0 || totalApplications > 0 || hasCertifications;
 
-  // 2. Component Scores (0 - 100)
-  // DSA Score: min(1, solved / target)
   const dsaTarget =
     user?.targets?.dsaProblems && typeof user.targets.dsaProblems === 'number' && user.targets.dsaProblems > 0
       ? user.targets.dsaProblems
@@ -51,17 +255,14 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
     dsaScore = Math.min(100, Math.round(Math.min(1, totalSolvedDSA / dsaTarget) * 100));
   }
 
-  // Projects Score
   let projectScore = 0;
   if (totalProjects > 0) {
     const completedProjects = projects.filter((p) => p.status === 'Completed').length;
     const inProgressProjects = projects.filter((p) => p.status === 'In Progress').length;
     const repoLinks = projects.filter((p) => p.githubUrl || p.liveUrl).length;
-
     projectScore = Math.min(100, Math.round(completedProjects * 35 + inProgressProjects * 20 + repoLinks * 10));
   }
 
-  // Application Score
   let applicationScore = 0;
   if (totalApplications > 0) {
     const interviewCount = applications.filter((a) => a.status === 'Interview' || a.status === 'Selected').length;
@@ -69,7 +270,6 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
     applicationScore = Math.min(100, Math.round(totalApplications * 10 + oaCount * 15 + interviewCount * 25));
   }
 
-  // 3. Weighted Overall Readiness Calculation
   const WEIGHT_KEY_TO_SKILL = {
     javascript: 'JavaScript',
     react: 'React',
@@ -156,7 +356,6 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
     ? 0
     : Math.min(100, Math.round(weightedSum / (totalWeight || 1)));
 
-  // Legacy breakdown dictionary for existing widgets (ensuring DSA uses true dsaScore)
   const breakdown = {
     DSA: dsaScore,
     Projects: projectScore,
@@ -170,7 +369,6 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
     }
   });
 
-  // 4. Skill Gap Analysis
   const skillGaps = [];
   const strongSkills = [];
   const moderateSkills = [];
@@ -207,6 +405,7 @@ export const calculateReadiness = (user, projects = [], dsaProblems = [], applic
   return {
     hasSufficientData,
     overallReadiness,
+    overallScore: overallReadiness,
     skillsScore: Math.round(skillsScore),
     targetRole,
     breakdown,

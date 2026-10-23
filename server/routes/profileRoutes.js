@@ -5,12 +5,16 @@ import {
   addCertification,
   updateCertification,
   deleteCertification,
+  getDomainsConfig,
 } from '../controllers/profileController.js';
 import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-// Protect all profile routes
+// Public domain configuration route
+router.get('/domains', getDomainsConfig);
+
+// Protect all other profile routes
 router.use(protect);
 
 router.route('/')

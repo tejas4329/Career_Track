@@ -755,3 +755,576 @@ export const seedUserData = async (uid) => {
 
   return { success: true };
 };
+
+/**
+ * Seed complete realistic demo data for the Data Analyst demo user
+ * @param {string|mongoose.Types.ObjectId} uid
+ */
+export const seedAnalystData = async (uid) => {
+  const user = await User.findById(uid);
+  if (!user) {
+    throw new Error('Analyst user not found for seeding');
+  }
+
+  user.domain = 'data_analyst';
+  user.targetRole = 'Data Analyst';
+  user.bio =
+    'Final-year CS/Stats student focused on Data Analytics, BI dashboard engineering, and business insights. Experienced with SQL, Excel, Python (pandas), and Power BI.';
+  user.githubUrl = 'https://github.com/demoanalyst';
+  user.linkedinUrl = 'https://linkedin.com/in/demoanalyst';
+  user.resumeUrl = 'https://drive.google.com/file/d/demo-analyst-resume/view';
+  user.targets = { dsaProblems: 100 };
+  user.skills = [
+    { name: 'SQL', rating: 'Advanced' },
+    { name: 'Excel', rating: 'Advanced' },
+    { name: 'Python (pandas)', rating: 'Intermediate' },
+    { name: 'Power BI', rating: 'Intermediate' },
+    { name: 'Statistics', rating: 'Intermediate' },
+    { name: 'Data cleaning', rating: 'Advanced' },
+  ];
+  user.certifications = [
+    {
+      name: 'Google Advanced Data Analytics Certificate',
+      organization: 'Coursera / Google',
+      issueDate: daysAgo(42),
+      credentialUrl: 'https://coursera.org/verify/professional-cert/google-analytics',
+      relatedSkills: ['SQL', 'Python (pandas)', 'Statistics'],
+    },
+    {
+      name: 'Microsoft Power BI Data Analyst Associate (PL-300)',
+      organization: 'Microsoft',
+      issueDate: daysAgo(16),
+      credentialUrl: 'https://learn.microsoft.com/verify/pl-300',
+      relatedSkills: ['Power BI', 'Data cleaning'],
+    },
+  ];
+  await user.save();
+
+  // Clear existing analyst data
+  await Promise.all([
+    DSAProblem.deleteMany({ userId: uid }),
+    Project.deleteMany({ userId: uid }),
+    Application.deleteMany({ userId: uid }),
+    WeeklyGoal.deleteMany({ userId: uid }),
+    Activity.deleteMany({ userId: uid }),
+    ScoreSnapshot.deleteMany({ userId: uid }),
+  ]);
+
+  // Analyst Practice Problems: SQL & Python
+  // Topics: Joins, Aggregation, Window functions, Subqueries, Pandas, Data cleaning
+  const analystProblems = [
+    // ── Window functions (4 solved) ──
+    {
+      problemName: 'Department Top Three Salaries',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/department-top-three-salaries/',
+      topic: 'Window functions',
+      difficulty: 'Hard',
+      status: 'Solved',
+      solvedDate: daysAgo(1),
+      notes: 'DENSE_RANK() OVER (PARTITION BY DepartmentId ORDER BY Salary DESC)',
+    },
+    {
+      problemName: 'Consecutive Numbers Identification',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/consecutive-numbers/',
+      topic: 'Window functions',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(2),
+      notes: 'LEAD() and LAG() windowing over sequential id ordering.',
+    },
+    {
+      problemName: 'Cumulative Salary & 3-Month Rolling Average',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/cumulative-salary-of-an-employee/',
+      topic: 'Window functions',
+      difficulty: 'Hard',
+      status: 'Solved',
+      solvedDate: daysAgo(10),
+      notes: 'SUM() OVER (ORDER BY Month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)',
+    },
+    {
+      problemName: 'Rank Scores Distribution',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/rank-scores/',
+      topic: 'Window functions',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(18),
+      notes: 'DENSE_RANK() ranking without gaps.',
+    },
+
+    // ── Joins (4 solved + 1 attempted) ──
+    {
+      problemName: 'Customer Cohort Cross Joins',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/combine-two-tables/',
+      topic: 'Joins',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(3),
+      notes: 'LEFT JOIN handling unmatched customer records.',
+    },
+    {
+      problemName: 'Self Join Managers with Greater Salary',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/employees-earning-more-than-their-managers/',
+      topic: 'Joins',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(12),
+      notes: 'Self-join on employee.managerId = manager.id.',
+    },
+    {
+      problemName: 'Multi-Table Sales Pipeline Join',
+      platform: 'HackerRank',
+      type: 'sql',
+      problemUrl: 'https://hackerrank.com/challenges/harry-potter-and-wands/',
+      topic: 'Joins',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(20),
+      notes: 'INNER JOIN with correlated conditions.',
+    },
+    {
+      problemName: 'Trips and Users Cancellation Rate',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/trips-and-users/',
+      topic: 'Joins',
+      difficulty: 'Hard',
+      status: 'Solved',
+      solvedDate: daysAgo(28),
+      notes: 'Multi-table join filtering out banned client & driver IDs.',
+    },
+    {
+      problemName: 'Full Outer Join Retention Matrix',
+      platform: 'HackerRank',
+      type: 'sql',
+      problemUrl: 'https://hackerrank.com/challenges/challenges/',
+      topic: 'Joins',
+      difficulty: 'Hard',
+      status: 'Attempted',
+      solvedDate: null,
+      notes: 'Need to refine handling of multiple identical count ties.',
+    },
+
+    // ── Aggregation (4 solved) ──
+    {
+      problemName: 'Daily Active Users & Revenue Summary',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/user-activity-for-the-past-30-days-i/',
+      topic: 'Aggregation',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(4),
+      notes: 'GROUP BY activity_date HAVING date range in 30 days.',
+    },
+    {
+      problemName: 'Monthly Transactions Volume & Amount',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/monthly-transactions-i/',
+      topic: 'Aggregation',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(14),
+      notes: 'CASE WHEN aggregation for approved vs declined transactions.',
+    },
+    {
+      problemName: 'Immediate Food Delivery Rate',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/immediate-food-delivery-ii/',
+      topic: 'Aggregation',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(22),
+      notes: 'Aggregate first order per customer using MIN(order_date).',
+    },
+    {
+      problemName: 'Top Spenders by Merchant Category',
+      platform: 'HackerRank',
+      type: 'sql',
+      problemUrl: 'https://hackerrank.com/challenges/the-report/',
+      topic: 'Aggregation',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(35),
+      notes: 'GROUP BY category ORDER BY SUM(spend) DESC.',
+    },
+
+    // ── Subqueries (3 solved + 1 revisit) ──
+    {
+      problemName: 'Customers Who Never Order',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/customers-who-never-order/',
+      topic: 'Subqueries',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(5),
+      notes: 'WHERE id NOT IN (SELECT customerId FROM Orders).',
+    },
+    {
+      problemName: 'Department Highest Salary',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/department-highest-salary/',
+      topic: 'Subqueries',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(15),
+      notes: 'Correlated subquery matching (departmentId, salary) in MAX group.',
+    },
+    {
+      problemName: 'Second Highest Salary Fallback',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/second-highest-salary/',
+      topic: 'Subqueries',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(24),
+      notes: 'Subquery with LIMIT 1 OFFSET 1 returning NULL if absent.',
+    },
+    {
+      problemName: 'Investments in 2016 Correlated Criteria',
+      platform: 'LeetCode',
+      type: 'sql',
+      problemUrl: 'https://leetcode.com/problems/investments-in-2016/',
+      topic: 'Subqueries',
+      difficulty: 'Medium',
+      status: 'Revisit',
+      solvedDate: null,
+      notes: 'Double subquery with lat/lon uniqueness and TIV_2015 matching.',
+    },
+
+    // ── Pandas (4 solved) ──
+    {
+      problemName: 'Handling Missing Data & Forward Fill',
+      platform: 'LeetCode',
+      type: 'python',
+      problemUrl: 'https://leetcode.com/problems/fill-missing-data/',
+      topic: 'Pandas',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(0),
+      notes: 'df.fillna(method="ffill") and median imputation.',
+    },
+    {
+      problemName: 'DataFrame Reshaping & Pivot Table',
+      platform: 'LeetCode',
+      type: 'python',
+      problemUrl: 'https://leetcode.com/problems/reshape-data-pivot/',
+      topic: 'Pandas',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(7),
+      notes: 'pd.pivot_table(df, values="temp", index="city", columns="month")',
+    },
+    {
+      problemName: 'Filtering & Method Chaining in Pandas',
+      platform: 'LeetCode',
+      type: 'python',
+      problemUrl: 'https://leetcode.com/problems/method-chaining/',
+      topic: 'Pandas',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(19),
+      notes: 'Filter rows with df.query() and sort values.',
+    },
+    {
+      problemName: 'Merge and Concatenate Large DataFrames',
+      platform: 'HackerRank',
+      type: 'python',
+      problemUrl: 'https://hackerrank.com/challenges/pandas-merge/',
+      topic: 'Pandas',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(31),
+      notes: 'pd.merge(on="user_id", how="left") with indicator column.',
+    },
+
+    // ── Data cleaning (3 solved + 1 revisit + 1 attempted) ──
+    {
+      problemName: 'Outlier Trimming using Interquartile Range (IQR)',
+      platform: 'LeetCode',
+      type: 'python',
+      problemUrl: 'https://leetcode.com/problems/clean-data-outliers/',
+      topic: 'Data cleaning',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(6),
+      notes: 'q25, q75 = df.quantile([0.25, 0.75]); filter between bounds.',
+    },
+    {
+      problemName: 'Standardizing Phone Numbers & Text Cleansing',
+      platform: 'HackerRank',
+      type: 'python',
+      problemUrl: 'https://hackerrank.com/challenges/clean-text-data/',
+      topic: 'Data cleaning',
+      difficulty: 'Easy',
+      status: 'Solved',
+      solvedDate: daysAgo(17),
+      notes: 'Regex stripping and lambda formatting.',
+    },
+    {
+      problemName: 'Duplicate Record Deduction across Fuzzy Matches',
+      platform: 'HackerRank',
+      type: 'python',
+      problemUrl: 'https://hackerrank.com/challenges/deduplicate-records/',
+      topic: 'Data cleaning',
+      difficulty: 'Medium',
+      status: 'Solved',
+      solvedDate: daysAgo(29),
+      notes: 'Record deduplication using primary email and composite keys.',
+    },
+    {
+      problemName: 'Timestamp Normalization across Heterogeneous Timezones',
+      platform: 'HackerRank',
+      type: 'python',
+      problemUrl: 'https://hackerrank.com/challenges/timestamp-cleansing/',
+      topic: 'Data cleaning',
+      difficulty: 'Medium',
+      status: 'Revisit',
+      solvedDate: null,
+      notes: 'Need to review pd.to_datetime with errors="coerce" and utc conversion.',
+    },
+    {
+      problemName: 'Multi-Currency Conversion Rate Normalization',
+      platform: 'HackerRank',
+      type: 'python',
+      problemUrl: 'https://hackerrank.com/challenges/currency-normalization/',
+      topic: 'Data cleaning',
+      difficulty: 'Hard',
+      status: 'Attempted',
+      solvedDate: null,
+      notes: 'Currency exchange mapping has missing weekend quotes.',
+    },
+  ];
+
+  await DSAProblem.insertMany(analystProblems.map((p) => ({ ...p, userId: uid })));
+
+  // Analyst Projects
+  // Checklist: data cleaning, visualizations, insights summary, published link
+  const analystProjects = [
+    {
+      name: 'E-Commerce Customer Retention & Churn Analysis',
+      description:
+        'End-to-end analytical project analyzing 50,000+ retail order records. Cleaned raw transaction logs, computed cohort retention rates, modeled churn drivers using logistic regression, and produced actionable commercial recommendations.',
+      technologies: ['Python (pandas)', 'SQL', 'Data cleaning', 'Statistics'],
+      githubUrl: 'https://github.com/demoanalyst/ecommerce-churn-analysis',
+      liveUrl: 'https://demoanalyst-churn.streamlit.app',
+      status: 'Completed',
+    },
+    {
+      name: 'Executive Sales & Gross Margin Power BI Dashboard',
+      description:
+        'Interactive multi-page Power BI dashboard modeling enterprise sales across 12 territories. Built star-schema data models in SQL, designed DAX measures for YoY growth and margins, and published interactive report with row-level security.',
+      technologies: ['Power BI', 'SQL', 'Excel'],
+      githubUrl: 'https://github.com/demoanalyst/sales-bi-dashboard',
+      liveUrl: 'https://app.powerbi.com/view?r=eyJrIjoiZGVtby1zYWxlcy1kYXNoYm9hcmQifQ',
+      status: 'Completed',
+    },
+    {
+      name: 'Healthcare Patient Wait-Time Optimization',
+      description:
+        'Statistical analysis exploring patient intake bottlenecks across 4 emergency departments. Applied hypothesis testing, ANOVA, and time-series moving averages to identify peak staffing shortages.',
+      technologies: ['Python (pandas)', 'Statistics', 'Data cleaning'],
+      githubUrl: 'https://github.com/demoanalyst/patient-wait-optimization',
+      liveUrl: '',
+      status: 'In Progress',
+    },
+  ];
+
+  await Project.insertMany(analystProjects.map((p) => ({ ...p, userId: uid })));
+
+  // Analyst Applications
+  const analystApplications = [
+    {
+      company: 'Amazon',
+      role: 'Business Intelligence Engineer Intern',
+      status: 'Interview',
+      location: 'Bangalore, India (Hybrid)',
+      jobUrl: 'https://amazon.jobs/en/jobs/demo-bie',
+      dateApplied: daysAgo(28),
+      interviewRounds: [
+        {
+          roundName: 'SQL & Data Modeling Screen',
+          date: daysAgo(10),
+          status: 'Completed',
+          notes: 'Tested window functions, aggregate joins, and star schema dimensions.',
+        },
+        {
+          roundName: 'Business Case & Analytics Deep Dive',
+          date: daysFromNow(4),
+          status: 'Upcoming',
+          notes: 'Product metrics, root-cause analysis on drop in seller conversion.',
+        },
+      ],
+    },
+    {
+      company: 'Deloitte',
+      role: 'Analyst — Strategy & Analytics',
+      status: 'Online Assessment',
+      location: 'Hyderabad, India',
+      jobUrl: 'https://deloitte.com/careers/demo-analyst',
+      dateApplied: daysAgo(22),
+      interviewRounds: [
+        {
+          roundName: 'Online Aptitude & SQL Assessment',
+          date: daysFromNow(2),
+          status: 'Upcoming',
+          notes: '60-minute HackerRank test covering SQL queries and business logic.',
+        },
+      ],
+    },
+    {
+      company: 'Spotify',
+      role: 'Product Analytics Intern',
+      status: 'Applied',
+      location: 'Remote',
+      jobUrl: 'https://lifeatspotify.com/jobs/demo-product-analytics',
+      dateApplied: daysAgo(14),
+      interviewRounds: [],
+    },
+    {
+      company: 'McKinsey & Company',
+      role: 'Junior Data Analyst',
+      status: 'Saved',
+      location: 'Gurugram, India',
+      jobUrl: 'https://mckinsey.com/careers/demo-analyst',
+      dateApplied: null,
+      interviewRounds: [],
+    },
+  ];
+
+  await Application.insertMany(analystApplications.map((a) => ({ ...a, userId: uid })));
+
+  // Analyst Weekly Goals
+  const analystGoals = [
+    {
+      title: 'Master 10 SQL practice problems',
+      category: 'DSA',
+      metric: 'problems_solved',
+      target: 10,
+      currentProgress: 7,
+      startDate: daysAgo(4),
+      endDate: daysFromNow(3),
+      weekStart: daysAgo(4),
+      weekEnd: daysFromNow(3),
+      status: 'In Progress',
+    },
+    {
+      title: 'Submit 2 Analytics job applications',
+      category: 'Applications',
+      metric: 'applications_added',
+      target: 2,
+      currentProgress: 1,
+      startDate: daysAgo(4),
+      endDate: daysFromNow(3),
+      weekStart: daysAgo(4),
+      weekEnd: daysFromNow(3),
+      status: 'In Progress',
+    },
+    {
+      title: 'Complete SQL Window Functions deep dive',
+      category: 'Learning',
+      metric: 'custom',
+      target: 5,
+      currentProgress: 5,
+      startDate: daysAgo(11),
+      endDate: daysAgo(4),
+      weekStart: daysAgo(11),
+      weekEnd: daysAgo(4),
+      status: 'Completed',
+      completedAt: daysAgo(4),
+    },
+  ];
+
+  await WeeklyGoal.insertMany(analystGoals.map((g) => ({ ...g, userId: uid })));
+
+  // 8 Weeks of Score Snapshots for Analyst User
+  // Target: starts around 34% 8 weeks ago, climbing to 72% today, with 64% at day 7 ago (+8 this week)
+  const analystSnapshots = [];
+  for (let i = 55; i >= 0; i--) {
+    const t = (55 - i) / 55;
+
+    let dayScore;
+    if (i === 0) {
+      dayScore = 72;
+    } else if (i === 7) {
+      dayScore = 64; // Ensures +8 this week
+    } else {
+      const base = 34 + t * 38;
+      const microVariance = Math.round(Math.sin(i * 1.5) * 1.2);
+      dayScore = Math.min(72, Math.max(30, Math.round(base + microVariance)));
+    }
+
+    const practice = Math.min(100, Math.max(5, Math.round(10 + t * 12 + (i === 0 ? 0 : Math.sin(i * 0.8) * 0.5))));
+    const projects = Math.min(100, Math.max(20, Math.round(25 + t * 60 + (i === 0 ? 0 : Math.cos(i * 0.7) * 1.5))));
+    const applications = Math.min(100, Math.max(5, Math.round(10 + t * 50 + (i === 0 ? 0 : Math.sin(i * 1.1) * 1.5))));
+    const skills = Math.min(100, Math.max(25, Math.round(35 + t * 38 + (i === 0 ? 0 : Math.cos(i * 1.2) * 1.2))));
+
+    analystSnapshots.push({
+      userId: uid,
+      date: daysAgo(i),
+      score: dayScore,
+      breakdown: {
+        dsa: practice,
+        projects,
+        applications,
+        skills,
+      },
+    });
+  }
+
+  await ScoreSnapshot.insertMany(analystSnapshots);
+
+  // Activities
+  const analystActivities = [
+    {
+      type: 'problem',
+      action: 'completed',
+      message: 'Solved Department Top Three Salaries (Hard)',
+      createdAt: daysAgo(1),
+    },
+    {
+      type: 'problem',
+      action: 'completed',
+      message: 'Solved Consecutive Numbers Identification (Medium)',
+      createdAt: daysAgo(2),
+    },
+    {
+      type: 'project',
+      action: 'completed',
+      message: 'Completed Executive Sales & Gross Margin Power BI Dashboard',
+      createdAt: daysAgo(5),
+    },
+    {
+      type: 'round',
+      action: 'completed',
+      message: 'Completed SQL & Data Modeling Screen round at Amazon',
+      createdAt: daysAgo(10),
+    },
+    {
+      type: 'application',
+      action: 'created',
+      message: 'Applied to Spotify for Product Analytics Intern',
+      createdAt: daysAgo(14),
+    },
+  ];
+
+  await Activity.insertMany(analystActivities.map((a) => ({ ...a, userId: uid })));
+
+  return { success: true };
+};

@@ -1,6 +1,12 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import Project from '../models/Project.js';
+import DSAProblem from '../models/DSAProblem.js';
+import Application from '../models/Application.js';
 import { logActivity } from '../utils/createActivity.js';
+import { DOMAINS, seedMissingDomainSkills } from '../config/domains.js';
+import { calculateReadiness } from '../services/readinessCalculator.js';
+import { takeSnapshotForUser } from '../services/snapshotService.js';
 
 // @desc    Get logged in user profile
 // @route   GET /api/profile
@@ -38,10 +44,24 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    const { name, targetRole, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
+    const { name, domain, targetRole, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
+
+    const isDomainChange = domain && ['mern', 'data_analyst'].includes(domain) && user.domain !== domain;
 
     if (name) user.name = name;
-    if (targetRole) user.targetRole = targetRole;
+    if (domain && ['mern', 'data_analyst'].includes(domain)) {
+      user.domain = domain;
+      if (!targetRole || isDomainChange) {
+        user.targetRole = domain === 'data_analyst' ? 'Data Analyst' : 'MERN Developer';
+      }
+      if (isDomainChange) {
+        // Seed missing skills for the new domain while keeping all existing user data
+        user.skills = seedMissingDomainSkills(user.skills, domain);
+      }
+    } else if (targetRole) {
+      user.targetRole = targetRole;
+    }
+
     if (bio !== undefined) user.bio = bio;
     if (githubUrl !== undefined) user.githubUrl = githubUrl;
     if (linkedinUrl !== undefined) user.linkedinUrl = linkedinUrl;
@@ -58,11 +78,21 @@ export const updateProfile = async (req, res, next) => {
 
     const updatedUser = await user.save();
 
+    // Recalculate readiness on domain switch or profile update
+    const [projects, dsaProblems, applications] = await Promise.all([
+      Project.find({ userId: req.user._id }),
+      DSAProblem.find({ userId: req.user._id }),
+      Application.find({ userId: req.user._id }),
+    ]);
+
+    const readiness = calculateReadiness(updatedUser, projects, dsaProblems, applications);
+    await takeSnapshotForUser(req.user._id, { user: updatedUser, projects, dsaProblems, applications, readiness });
+
     await logActivity(
       req.user._id,
       'profile',
       'updated',
-      'Updated profile details'
+      isDomainChange ? `Switched career domain to ${updatedUser.targetRole}` : 'Updated profile details'
     );
 
     return res.json({
@@ -72,6 +102,7 @@ export const updateProfile = async (req, res, next) => {
         _id: updatedUser._id,
         name: updatedUser.name,
         email: updatedUser.email,
+        domain: updatedUser.domain,
         targetRole: updatedUser.targetRole,
         bio: updatedUser.bio,
         githubUrl: updatedUser.githubUrl,
@@ -81,6 +112,7 @@ export const updateProfile = async (req, res, next) => {
         targets: updatedUser.targets,
         certifications: updatedUser.certifications,
         createdAt: updatedUser.createdAt,
+        readiness,
       },
     });
   } catch (error) {
@@ -256,4 +288,14 @@ export const deleteCertification = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+// @desc    Get domain configuration definitions
+// @route   GET /api/profile/domains
+// @access  Public/Private
+export const getDomainsConfig = (req, res) => {
+  return res.json({
+    success: true,
+    data: DOMAINS,
+  });
 };
