@@ -1,15 +1,15 @@
 import User from '../models/User.js';
 import generateToken from '../utils/generateToken.js';
-import { seedMissingDomainSkills } from '../config/domains.js';
+import { seedMissingDomainSkills, getDomain } from '../config/domains.js';
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
 export const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, confirmPassword, targetRole, domain: reqDomain } = req.body;
+    const { name, email, password, confirmPassword, domain: reqDomain } = req.body;
     const domain = reqDomain === 'data_analyst' ? 'data_analyst' : 'mern';
-    const finalRole = targetRole || (domain === 'data_analyst' ? 'Data Analyst' : 'MERN Developer');
+    const finalRole = getDomain(domain).name;
 
     if (!name || !email || !password || !confirmPassword) {
       return res.status(400).json({
@@ -103,6 +103,9 @@ export const loginUser = async (req, res, next) => {
 
     if (user && (await user.matchPassword(password))) {
       const token = generateToken(res, user._id);
+      const domainObj = getDomain(
+        user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
+      );
 
       return res.json({
         success: true,
@@ -111,8 +114,8 @@ export const loginUser = async (req, res, next) => {
           _id: user._id,
           name: user.name,
           email: user.email,
-          domain: user.domain || 'mern',
-          targetRole: user.targetRole,
+          domain: domainObj.key,
+          targetRole: domainObj.name,
           bio: user.bio,
           githubUrl: user.githubUrl,
           linkedinUrl: user.linkedinUrl,
@@ -139,8 +142,11 @@ export const loginUser = async (req, res, next) => {
 // @route   POST /api/auth/logout
 // @access  Public
 export const logoutUser = (req, res) => {
+  const isProd = process.env.NODE_ENV === 'production';
   res.cookie('token', '', {
     httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
     expires: new Date(0),
   });
 
@@ -154,8 +160,16 @@ export const logoutUser = (req, res) => {
 // @route   GET /api/auth/me
 // @access  Private
 export const getMe = async (req, res) => {
+  const userObj = req.user?.toObject ? req.user.toObject() : { ...req.user };
+  const domainObj = getDomain(
+    userObj.domain || (userObj.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
+  );
   return res.json({
     success: true,
-    data: req.user,
+    data: {
+      ...userObj,
+      domain: domainObj.key,
+      targetRole: domainObj.name,
+    },
   });
 };

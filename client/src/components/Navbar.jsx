@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getDomain } from '../config/domains';
 import {
   Compass,
   Code,
@@ -170,7 +171,7 @@ const Navbar = () => {
               <span className="text-sm font-semibold text-slate-100">{user.name}</span>
               <div className="flex items-center gap-1 justify-end text-xs text-indigo-400 font-medium">
                 <Target className="w-3.5 h-3.5" />
-                <span>{user.targetRole}</span>
+                <span>{getDomain(user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')).name}</span>
               </div>
             </Link>
 

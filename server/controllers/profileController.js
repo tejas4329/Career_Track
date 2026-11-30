@@ -4,8 +4,9 @@ import Project from '../models/Project.js';
 import DSAProblem from '../models/DSAProblem.js';
 import Application from '../models/Application.js';
 import { logActivity } from '../utils/createActivity.js';
-import { DOMAINS, seedMissingDomainSkills } from '../config/domains.js';
+import { DOMAINS, getDomain, seedMissingDomainSkills } from '../config/domains.js';
 import { calculateReadiness } from '../services/readinessCalculator.js';
+import { getCatalogReadinessContext } from '../services/catalogService.js';
 import { takeSnapshotForUser } from '../services/snapshotService.js';
 
 // @desc    Get logged in user profile
@@ -21,9 +22,18 @@ export const getProfile = async (req, res, next) => {
       });
     }
 
+    const userObj = user.toObject();
+    const domainObj = getDomain(
+      userObj.domain || (userObj.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
+    );
+
     return res.json({
       success: true,
-      data: user,
+      data: {
+        ...userObj,
+        domain: domainObj.key,
+        targetRole: domainObj.name,
+      },
     });
   } catch (error) {
     next(error);
@@ -44,22 +54,24 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    const { name, domain, targetRole, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
+    const { name, domain, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
 
     const isDomainChange = domain && ['mern', 'data_analyst'].includes(domain) && user.domain !== domain;
 
     if (name) user.name = name;
     if (domain && ['mern', 'data_analyst'].includes(domain)) {
       user.domain = domain;
-      if (!targetRole || isDomainChange) {
-        user.targetRole = domain === 'data_analyst' ? 'Data Analyst' : 'MERN Developer';
-      }
+      user.targetRole = getDomain(domain).name;
       if (isDomainChange) {
         // Seed missing skills for the new domain while keeping all existing user data
         user.skills = seedMissingDomainSkills(user.skills, domain);
       }
-    } else if (targetRole) {
-      user.targetRole = targetRole;
+    } else {
+      const currentDomain = getDomain(
+        user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
+      );
+      user.domain = currentDomain.key;
+      user.targetRole = currentDomain.name;
     }
 
     if (bio !== undefined) user.bio = bio;
@@ -85,7 +97,8 @@ export const updateProfile = async (req, res, next) => {
       Application.find({ userId: req.user._id }),
     ]);
 
-    const readiness = calculateReadiness(updatedUser, projects, dsaProblems, applications);
+    const catalogContext = await getCatalogReadinessContext(updatedUser.domain);
+    const readiness = calculateReadiness(updatedUser, projects, dsaProblems, applications, catalogContext);
     await takeSnapshotForUser(req.user._id, { user: updatedUser, projects, dsaProblems, applications, readiness });
 
     await logActivity(

@@ -8,6 +8,12 @@ const dsaProblemSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    catalogId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CatalogProblem',
+      default: null,
+      index: true,
+    },
     problemName: {
       type: String,
       required: [true, 'Problem name is required'],
@@ -15,8 +21,8 @@ const dsaProblemSchema = new mongoose.Schema(
     },
     platform: {
       type: String,
-      enum: ['LeetCode', 'GeeksforGeeks', 'HackerRank', 'Codeforces', 'CodeChef', 'InterviewBit', 'Other'],
       default: 'LeetCode',
+      trim: true,
     },
     problemUrl: {
       type: String,
@@ -48,6 +54,7 @@ const dsaProblemSchema = new mongoose.Schema(
         'Todo',
         'In Progress',
         'Not Started',
+        'not started',
         'solved',
         'attempted',
         'revisit',
@@ -67,6 +74,11 @@ const dsaProblemSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+dsaProblemSchema.index(
+  { userId: 1, catalogId: 1 },
+  { unique: true, partialFilterExpression: { catalogId: { $type: 'objectId' } } }
 );
 
 const DSAProblem = mongoose.model('DSAProblem', dsaProblemSchema);

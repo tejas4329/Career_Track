@@ -11,7 +11,7 @@ const activitySchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ['problem', 'project', 'application', 'goal', 'skill', 'profile', 'round'],
+      enum: ['problem', 'project', 'application', 'goal', 'skill', 'profile', 'round', 'quiz'],
     },
     action: {
       type: String,

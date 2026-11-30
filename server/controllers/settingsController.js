@@ -1,5 +1,6 @@
 import User from '../models/User.js';
 import { seedUserData } from '../services/seedService.js';
+import { getDomain } from '../config/domains.js';
 
 // @desc    Get user settings
 // @route   GET /api/settings
@@ -7,7 +8,15 @@ import { seedUserData } from '../services/seedService.js';
 export const getSettings = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('-password');
-    return res.json({ success: true, data: user });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    const domainObj = getDomain(user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern'));
+    const userObj = user.toObject();
+    return res.json({
+      success: true,
+      data: { ...userObj, domain: domainObj.key, targetRole: domainObj.name },
+    });
   } catch (error) {
     next(error);
   }
@@ -23,10 +32,12 @@ export const updateSettings = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const { name, targetRole, currentPassword, newPassword } = req.body;
+    const { name, currentPassword, newPassword } = req.body;
 
     if (name) user.name = name;
-    if (targetRole) user.targetRole = targetRole;
+    const domainObj = getDomain(user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern'));
+    user.domain = domainObj.key;
+    user.targetRole = domainObj.name;
 
     if (newPassword) {
       if (!currentPassword) {

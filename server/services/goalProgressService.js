@@ -23,12 +23,18 @@ export const getGoalDateRange = (goal = {}) => {
  * Calculates current progress for a given goal without mutating or storing in DB.
  *
  * @param {Object} goal - The weekly goal object
- * @param {Object} data - { dsaProblems, applications, projects }
+ * @param {Object} data - { dsaProblems, applications, projects, testAttempts, questionProgress }
  * @returns {number} The computed progress
  */
 export const calculateGoalProgress = (
   goal = {},
-  { dsaProblems = [], applications = [], projects = [] } = {}
+  {
+    dsaProblems = [],
+    applications = [],
+    projects = [],
+    testAttempts = [],
+    questionProgress = [],
+  } = {}
 ) => {
   const metric = goal.metric || 'custom';
 
@@ -44,6 +50,19 @@ export const calculateGoalProgress = (
       return dsaProblems.filter((p) => {
         const isSolved = (p.status || '').toLowerCase() === 'solved';
         if (!isSolved) return false;
+        const date = new Date(p.solvedDate || p.createdAt || p.updatedAt);
+        return date >= start && date <= end;
+      }).length;
+    }
+
+    case 'sheet_topic_solved': {
+      // Catalog sheet problems matching goal.topic solved in date range
+      const targetTopic = (goal.topic || '').trim().toLowerCase();
+      return dsaProblems.filter((p) => {
+        const isSolved = (p.status || '').toLowerCase() === 'solved';
+        if (!isSolved) return false;
+        if (!p.catalogId) return false;
+        if (targetTopic && (p.topic || '').trim().toLowerCase() !== targetTopic) return false;
         const date = new Date(p.solvedDate || p.createdAt || p.updatedAt);
         return date >= start && date <= end;
       }).length;
@@ -83,6 +102,48 @@ export const calculateGoalProgress = (
         });
       });
       return count;
+    }
+
+    case 'mock_tests_completed': {
+      return testAttempts.filter((attempt) => {
+        if (attempt.type !== 'mock_test') return false;
+        const completed =
+          attempt.status === 'submitted' ||
+          attempt.status === 'expired' ||
+          Boolean(attempt.submittedAt);
+        if (!completed) return false;
+        const date = new Date(attempt.submittedAt || attempt.updatedAt || attempt.startedAt);
+        return date >= start && date <= end;
+      }).length;
+    }
+
+    case 'questions_answered': {
+      const answeredIds = new Set();
+
+      questionProgress.forEach((p) => {
+        if ((p.attempts || 0) <= 0 || !p.lastAttemptAt) return;
+        const date = new Date(p.lastAttemptAt);
+        if (date >= start && date <= end && p.questionId) {
+          answeredIds.add(String(p.questionId));
+        }
+      });
+
+      testAttempts.forEach((attempt) => {
+        const attemptFallbackDate = attempt.submittedAt || attempt.startedAt;
+        (attempt.answers || []).forEach((ans) => {
+          const hasAnswer =
+            (ans.selectedIndex !== null && ans.selectedIndex !== undefined) ||
+            (typeof ans.textAnswer === 'string' && ans.textAnswer.trim().length > 0) ||
+            (ans.selfRatedConfidence !== null && ans.selfRatedConfidence !== undefined);
+          if (!hasAnswer) return;
+          const date = new Date(ans.answeredAt || attemptFallbackDate);
+          if (date >= start && date <= end && ans.questionId) {
+            answeredIds.add(String(ans.questionId));
+          }
+        });
+      });
+
+      return answeredIds.size;
     }
 
     default:

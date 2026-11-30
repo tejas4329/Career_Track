@@ -7,9 +7,16 @@ import { logActivity } from '../utils/createActivity.js';
 // @access  Private
 export const getDSAProblems = async (req, res, next) => {
   try {
-    const { search, topic, difficulty, status, sort, type } = req.query;
+    const { search, topic, difficulty, status, sort, type, customOnly } = req.query;
 
-    let query = { userId: req.user._id };
+    const query = { userId: req.user._id };
+    const andConditions = [];
+
+    if (customOnly === 'true') {
+      andConditions.push({
+        $or: [{ catalogId: null }, { catalogId: { $exists: false } }],
+      });
+    }
 
     if (type) {
       query.type = type;
@@ -28,11 +35,17 @@ export const getDSAProblems = async (req, res, next) => {
     }
 
     if (search) {
-      query.$or = [
-        { problemName: { $regex: search, $options: 'i' } },
-        { notes: { $regex: search, $options: 'i' } },
-        { platform: { $regex: search, $options: 'i' } },
-      ];
+      andConditions.push({
+        $or: [
+          { problemName: { $regex: search, $options: 'i' } },
+          { notes: { $regex: search, $options: 'i' } },
+          { platform: { $regex: search, $options: 'i' } },
+        ],
+      });
+    }
+
+    if (andConditions.length > 0) {
+      query.$and = andConditions;
     }
 
     let sortOption = { createdAt: -1 };

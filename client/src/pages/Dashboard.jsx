@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import API from '../api/axios';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StatusBadge from '../components/common/StatusBadge';
 import { SkeletonCard, SkeletonStatCard } from '../components/common/Skeleton';
+import { getDomain } from '../config/domains';
+import { useToast } from '../context/ToastContext';
 import {
   Compass,
   Target,
@@ -32,10 +34,14 @@ import {
   Info,
   ArrowUp,
   ArrowDown,
+  GraduationCap,
   Minus,
+  Zap,
 } from 'lucide-react';
 
 const Dashboard = () => {
+  const navigate = useNavigate();
+  const { error: showToastError } = useToast();
   const [dashboardData, setDashboardData] = useState(null);
   const [heatmapData, setHeatmapData] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -43,6 +49,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isCalculationModalOpen, setIsCalculationModalOpen] = useState(false);
+  const [startingDailyFive, setStartingDailyFive] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -101,6 +108,34 @@ const Dashboard = () => {
     fetchActivities();
   }, []);
 
+  const readinessHistory = dashboardData?.readinessHistory || [];
+
+  const sparklineData = React.useMemo(() => {
+    if (!readinessHistory || readinessHistory.length < 2) return null;
+    const scores = readinessHistory.map((s) => s.score);
+    const min = Math.min(...scores);
+    const max = Math.max(...scores);
+    const range = max - min || 1;
+    const width = 64;
+    const height = 20;
+
+    const points = scores.map((val, idx) => {
+      const x = (idx / (scores.length - 1)) * width;
+      const y = height - ((val - min) / range) * (height - 6) - 3;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    const lastScore = scores[scores.length - 1];
+    const lastX = width;
+    const lastY = height - ((lastScore - min) / range) * (height - 6) - 3;
+
+    return {
+      pointsStr: points.join(' '),
+      lastX,
+      lastY,
+    };
+  }, [readinessHistory]);
+
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -151,35 +186,9 @@ const Dashboard = () => {
     projectSummary,
     applicationSummary,
     weeklyGoals,
-    readinessHistory = [],
+    interviewSummary = null,
     readinessWeeklyChange = null,
   } = dashboardData;
-
-  const sparklineData = React.useMemo(() => {
-    if (!readinessHistory || readinessHistory.length < 2) return null;
-    const scores = readinessHistory.map((s) => s.score);
-    const min = Math.min(...scores);
-    const max = Math.max(...scores);
-    const range = max - min || 1;
-    const width = 64;
-    const height = 20;
-
-    const points = scores.map((val, idx) => {
-      const x = (idx / (scores.length - 1)) * width;
-      const y = height - ((val - min) / range) * (height - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-
-    const lastScore = scores[scores.length - 1];
-    const lastX = width;
-    const lastY = height - ((lastScore - min) / range) * (height - 6) - 3;
-
-    return {
-      pointsStr: points.join(' '),
-      lastX,
-      lastY,
-    };
-  }, [readinessHistory]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -208,6 +217,7 @@ const Dashboard = () => {
     skill:       { icon: Star,         bg: 'bg-sky-50 border-sky-100',        color: 'text-sky-600' },
     profile:     { icon: User,         bg: 'bg-rose-50 border-rose-100',      color: 'text-rose-500' },
     round:       { icon: CalendarClock,bg: 'bg-teal-50 border-teal-100',      color: 'text-teal-600' },
+    quiz:        { icon: GraduationCap,bg: 'bg-indigo-50 border-indigo-100',  color: 'text-indigo-600' },
   };
 
   const getActivityIcon = (type) => {
@@ -220,8 +230,38 @@ const Dashboard = () => {
     );
   };
 
-  // Readiness breakdown array
-  const breakdownEntries = readiness?.breakdown ? Object.entries(readiness.breakdown) : [];
+  const activeDomainKey =
+    readiness?.domain ||
+    user?.domain ||
+    (user?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+  const activeDomain = getDomain(activeDomainKey);
+  const roleLabel = readiness?.domainName || activeDomain.name;
+
+  // Readiness breakdown array: render each readiness area once using the domain's display label
+  const areaRows = readiness?.calculationDetails?.areas || [];
+  const breakdownEntries =
+    areaRows.length > 0
+      ? areaRows.map((row) => [
+          row.key === 'practice' ? activeDomain.practice?.label || row.area : row.area,
+          row.score ?? 0,
+        ])
+      : readiness?.breakdown
+      ? [
+          [
+            activeDomain.practice?.label || 'DSA',
+            readiness.breakdown.practice ?? readiness.breakdown.DSA ?? 0,
+          ],
+          ['Core & Domain Skills', readiness.breakdown.skills ?? readiness.skillsScore ?? 0],
+          [
+            'Projects & Portfolio',
+            readiness.breakdown.projects ?? readiness.breakdown.Projects ?? 0,
+          ],
+          [
+            'Job Applications',
+            readiness.breakdown.applications ?? readiness.breakdown.Applications ?? 0,
+          ],
+        ]
+      : [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -232,7 +272,7 @@ const Dashboard = () => {
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Target Role: <strong className="text-slate-800">{user?.targetRole || 'Software Developer'}</strong></span>
+              <span>Target Role: <strong className="text-slate-800">{roleLabel}</strong></span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
               {getGreeting()}, {user?.name || 'Student'} 👋
@@ -287,7 +327,7 @@ const Dashboard = () => {
                       : 'Building Foundation'}
                   </span>
                   <span className="text-xs text-slate-500 font-medium">
-                    Weighted for {user?.targetRole || 'Target Role'}
+                    Weighted for {roleLabel}
                   </span>
                   <button
                     type="button"
@@ -547,29 +587,119 @@ const Dashboard = () => {
         </div>
 
         {/* Weekly Goals Summary */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                Weekly Goals
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center">
-                <Target className="w-4 h-4" />
+        {(() => {
+          const totalGoals = weeklyGoals?.length || 0;
+          const doneGoals = (weeklyGoals || []).filter(
+            (g) => g.status === 'Completed' || (g.currentProgress || 0) >= (g.target || 1)
+          ).length;
+          const unfinished = (weeklyGoals || []).filter(
+            (g) => g.status !== 'Completed' && (g.currentProgress || 0) < (g.target || 1)
+          );
+          const nextUnfinished =
+            unfinished.find((g) => g.kind === 'task') || unfinished[0] || null;
+
+          return (
+            <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Weekly Goals
+                  </span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center">
+                    <Target className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-bold text-slate-900 tracking-tight">
+                  {doneGoals} / {totalGoals}{' '}
+                  <span className="text-xs font-normal text-slate-500">done</span>
+                </div>
+              </div>
+              <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+                <span className="text-slate-600 truncate max-w-[165px]" title={nextUnfinished?.title || ''}>
+                  {totalGoals === 0
+                    ? 'No goals active'
+                    : nextUnfinished
+                    ? `Next: ${nextUnfinished.title}`
+                    : 'All goals completed!'}
+                </span>
+                <Link to="/goals" className="text-indigo-600 font-semibold hover:underline shrink-0">
+                  Manage →
+                </Link>
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900 tracking-tight">
-              {weeklyGoals?.length || 0}{' '}
-              <span className="text-xs font-normal text-slate-500">active targets</span>
+          );
+        })()}
+      </div>
+
+      {/* Interview Prep Highlight Card */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
+            <GraduationCap className="w-5 h-5 text-indigo-600" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Interview prep</h2>
+              {interviewSummary?.needsRevisionCount > 0 && (
+                <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                  {interviewSummary.needsRevisionCount} need revision
+                </span>
+              )}
             </div>
+            {interviewSummary?.weakestTopics?.length > 0 ? (
+              <p className="text-xs text-slate-500 mt-0.5">
+                Weakest topic:{' '}
+                <span className="font-semibold text-slate-700">
+                  {interviewSummary.weakestTopics[0].topic}
+                </span>
+                {interviewSummary.weakestTopics[0].accuracy !== null
+                  ? ` (${interviewSummary.weakestTopics[0].accuracy}% accuracy)`
+                  : ' (not practiced yet)'}
+                {interviewSummary.averageQuizScore !== null
+                  ? ` · Avg quiz score ${interviewSummary.averageQuizScore}%`
+                  : ''}
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500 mt-0.5">
+                Build confidence with topic quizzes and spaced revision flashcards.
+              </p>
+            )}
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span className="text-slate-600 truncate max-w-[150px]">
-              {weeklyGoals && weeklyGoals.length > 0 ? weeklyGoals[0]?.title : 'No goals active'}
-            </span>
-            <Link to="/goals" className="text-indigo-600 font-semibold hover:underline shrink-0">
-              Manage →
-            </Link>
-          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <button
+            type="button"
+            disabled={startingDailyFive}
+            onClick={async () => {
+              setStartingDailyFive(true);
+              try {
+                const res = await API.post('/mocks/daily-five');
+                const attemptId = res.data?.data?.attemptId;
+                navigate(attemptId ? `/interview?tab=mocks&mockId=${attemptId}` : '/interview?tab=mocks');
+              } catch (err) {
+                showToastError(err.response?.data?.message || 'Could not start Daily 5');
+              } finally {
+                setStartingDailyFive(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 transition-colors cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-600" />
+            {startingDailyFive ? 'Starting...' : 'Daily 5'}
+          </button>
+
+          <Link
+            to={
+              interviewSummary?.weakestTopics?.[0]?.topic
+                ? `/interview?tab=quizzes&topic=${encodeURIComponent(interviewSummary.weakestTopics[0].topic)}`
+                : '/interview?tab=quizzes'
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+          >
+            Take a quick quiz
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </div>
 
@@ -955,11 +1085,11 @@ const Dashboard = () => {
                       Target Role:
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-xs shadow-2xs">
-                      {readiness?.calculationDetails?.targetRole || user?.targetRole || 'Software Developer'}
+                      {roleLabel}
                     </span>
                   </div>
                   <p className="text-indigo-900/80">
-                    <strong>Weights depend on your target role:</strong> Different placement roles prioritize different competencies. For example, Backend roles prioritize server frameworks, databases, and APIs, while Software Developer roles assign higher weight to DSA and core problem solving.
+                    <strong>Weights depend on your domain:</strong> Different career tracks prioritize different competencies. For example, {roleLabel === 'Data Analyst' ? 'Data Analyst tracks emphasize SQL/Python practice, analytics projects, and data tooling' : 'MERN Developer tracks emphasize full-stack projects, DSA fundamentals, and Node.js/React/Express.js skills'}.
                   </p>
                 </div>
               </div>

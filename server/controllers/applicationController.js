@@ -256,7 +256,7 @@ export const addInterviewRound = async (req, res, next) => {
       });
     }
 
-    const { roundName, date, status, notes } = req.body;
+    const { roundName, roundType, date, status, notes } = req.body;
 
     if (!roundName) {
       return res.status(400).json({
@@ -267,6 +267,7 @@ export const addInterviewRound = async (req, res, next) => {
 
     const newRound = {
       roundName,
+      roundType: roundType || 'Technical',
       date: date || Date.now(),
       status: status || 'Upcoming',
       notes: notes || '',
@@ -323,9 +324,10 @@ export const updateInterviewRound = async (req, res, next) => {
       });
     }
 
-    const { roundName, date, status, notes } = req.body;
+    const { roundName, roundType, date, status, notes } = req.body;
 
     if (roundName) round.roundName = roundName;
+    if (roundType) round.roundType = roundType;
     if (date) round.date = date;
     if (status) round.status = status;
     if (notes !== undefined) round.notes = notes;

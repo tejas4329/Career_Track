@@ -9,7 +9,13 @@
     "dev": "nodemon server.js",
     "test": "node --test services/*.test.js",
     "seed": "node seed.js",
-    "seed:demo": "node seed.js"
+    "seed:demo": "node seed.js",
+    "seed:catalog": "node scripts/seedCatalog.js",
+    "seed:jobs": "node scripts/seedJobs.js",
+    "seed:goals": "node scripts/seedGoals.js",
+    "seed:questions": "node scripts/seedQuestions.js",
+    "debug:jobs": "node scripts/debugJobs.js",
+    "migrate:catalog": "node scripts/migrateCatalogLinks.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

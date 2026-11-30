@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { getDomain } from '../config/domains';
 import {
   Compass,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
+  GraduationCap,
 } from 'lucide-react';
 
 const navSections = [
@@ -29,6 +31,7 @@ const navSections = [
       { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
       { name: 'DSA Practice', path: '/dsa', icon: Code2 },
       { name: 'Projects', path: '/projects', icon: FolderGit2 },
+      { name: 'Jobs (Discover)', path: '/jobs', icon: Compass },
       { name: 'Applications', path: '/applications', icon: Briefcase },
     ],
   },
@@ -37,6 +40,7 @@ const navSections = [
     items: [
       { name: 'Skills & Evidence', path: '/skills', icon: Sparkles },
       { name: 'Weekly Goals', path: '/goals', icon: Target },
+      { name: 'Interview Prep', path: '/interview', icon: GraduationCap },
     ],
   },
   {
@@ -320,43 +324,48 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen, onOpenCommandPalette }) => {
           )}
 
           {/* User profile card */}
-          {user && (
-            <div className={`flex items-center rounded-xl bg-white border border-slate-200/70 shadow-xs ${
-              collapsed ? 'flex-col p-1.5 gap-1.5' : 'justify-between p-2'
-            }`}>
-              <NavLink
-                to="/account"
-                onClick={closeMobile}
-                title={`${user.name || 'Student'} (${user.targetRole || 'Software Developer'})`}
-                className={`flex items-center gap-2.5 min-w-0 hover:opacity-80 transition-opacity ${
-                  collapsed ? 'justify-center' : 'flex-1'
-                }`}
-              >
-                <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-semibold text-xs flex items-center justify-center shrink-0 shadow-xs">
-                  {getInitials(user.name)}
-                </div>
-                {!collapsed && (
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-slate-800 truncate leading-tight">
-                      {user.name || 'Student'}
-                    </div>
-                    <div className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
-                      {user.targetRole || 'Software Developer'}
-                    </div>
+          {user && (() => {
+            const domainRoleLabel = getDomain(
+              user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
+            ).name;
+            return (
+              <div className={`flex items-center rounded-xl bg-white border border-slate-200/70 shadow-xs ${
+                collapsed ? 'flex-col p-1.5 gap-1.5' : 'justify-between p-2'
+              }`}>
+                <NavLink
+                  to="/account"
+                  onClick={closeMobile}
+                  title={`${user.name || 'Student'} (${domainRoleLabel})`}
+                  className={`flex items-center gap-2.5 min-w-0 hover:opacity-80 transition-opacity ${
+                    collapsed ? 'justify-center' : 'flex-1'
+                  }`}
+                >
+                  <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-semibold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                    {getInitials(user.name)}
                   </div>
-                )}
-              </NavLink>
+                  {!collapsed && (
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-slate-800 truncate leading-tight">
+                        {user.name || 'Student'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
+                        {domainRoleLabel}
+                      </div>
+                    </div>
+                  )}
+                </NavLink>
 
-              <button
-                onClick={handleLogout}
-                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                title="Sign Out"
-                aria-label="Sign out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+                <button
+                  onClick={handleLogout}
+                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                  title="Sign Out"
+                  aria-label="Sign out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })()}
         </div>
       </div>
     );

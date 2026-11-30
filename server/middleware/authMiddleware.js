@@ -4,14 +4,14 @@ import User from '../models/User.js';
 export const protect = async (req, res, next) => {
   let token;
 
-  // Read token from HTTP-only cookie first, fallback to Authorization header
-  if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  } else if (
+  // Read Bearer token from Authorization header first (primary), fallback to HTTP-only cookie
+  if (
     req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
+    req.headers.authorization.startsWith('Bearer ')
   ) {
-    token = req.headers.authorization.split(' ')[1];
+    token = req.headers.authorization.split(' ')[1]?.trim();
+  } else if (req.cookies && req.cookies.token) {
+    token = req.cookies.token;
   }
 
   if (!token) {

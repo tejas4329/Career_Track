@@ -26,7 +26,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-import { DOMAIN_OPTIONS } from '../config/domains';
+import { DOMAIN_OPTIONS, getDomain } from '../config/domains';
 
 const TABS = [
   { id: 'profile',  label: 'Profile',  icon: UserIcon },
@@ -89,7 +89,7 @@ const Account = () => {
       if (res.data.success) {
         const d = res.data.data;
         const resolvedDomain = d.domain || (d.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
-        const resolvedRole = d.targetRole || (resolvedDomain === 'data_analyst' ? 'Data Analyst' : 'MERN Developer');
+        const resolvedRole = getDomain(resolvedDomain).name;
         setProfile(d);
         setFormData({
           name:        d.name        || '',
@@ -337,7 +337,7 @@ const Account = () => {
               </h2>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                 <span className="font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                  {profile?.targetRole || 'Software Developer'}
+                  {getDomain(profile?.domain || (profile?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')).name}
                 </span>
                 <span className="flex items-center gap-1">
                   <Mail className="w-3.5 h-3.5 text-slate-500" />

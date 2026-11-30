@@ -1,0 +1,102 @@
+[
+  {
+    "company": "Example Corp",
+    "slug": "example-corp-junior-mern-developer",
+    "title": "Junior MERN Stack Developer",
+    "domain": "mern",
+    "location": "Bengaluru, India",
+    "level": "Junior",
+    "skills": ["JavaScript", "React", "Node.js", "MongoDB", "Express.js"],
+    "url": "https://example.com/careers/junior-mern-developer",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp",
+    "slug": "example-corp-fullstack-js-intern",
+    "title": "Full Stack JavaScript Intern",
+    "domain": "mern",
+    "location": "Remote, India",
+    "level": "Intern",
+    "skills": ["JavaScript", "React", "Node.js", "REST APIs", "Git"],
+    "url": "https://example.com/careers/fullstack-js-intern",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp Labs",
+    "slug": "example-corp-labs-new-grad-swe",
+    "title": "Software Engineer — New Grad",
+    "domain": "mern",
+    "location": "Hyderabad, India",
+    "level": "New Grad",
+    "skills": ["JavaScript", "React", "Node.js", "MongoDB", "REST APIs"],
+    "url": "https://example.com/careers/new-grad-swe",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp Cloud",
+    "slug": "example-corp-cloud-associate-backend-dev",
+    "title": "Associate Backend Developer (Node.js)",
+    "domain": "mern",
+    "location": "Pune, India",
+    "level": "Associate",
+    "skills": ["Node.js", "Express.js", "MongoDB", "REST APIs", "SQL"],
+    "url": "https://example.com/careers/associate-backend-node",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp Digital",
+    "slug": "example-corp-digital-frontend-react-entry",
+    "title": "Entry Level React Developer",
+    "domain": "mern",
+    "location": "Remote",
+    "level": "Entry Level",
+    "skills": ["JavaScript", "React", "HTML", "CSS", "Git"],
+    "url": "https://example.com/careers/entry-react-developer",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp Analytics",
+    "slug": "example-corp-analytics-junior-data-analyst",
+    "title": "Junior Data Analyst",
+    "domain": "data_analyst",
+    "location": "Bengaluru, India",
+    "level": "Junior",
+    "skills": ["SQL", "Excel", "Python (pandas)", "Power BI"],
+    "url": "https://example.com/careers/junior-data-analyst",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp Insights",
+    "slug": "example-corp-insights-data-analytics-intern",
+    "title": "Data Analytics Intern",
+    "domain": "data_analyst",
+    "location": "Remote, India",
+    "level": "Intern",
+    "skills": ["SQL", "Python (pandas)", "Data cleaning", "Excel"],
+    "url": "https://example.com/careers/data-analytics-intern",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp Retail",
+    "slug": "example-corp-retail-associate-bi-analyst",
+    "title": "Associate Business Intelligence Analyst",
+    "domain": "data_analyst",
+    "location": "Gurugram, India",
+    "level": "Associate",
+    "skills": ["SQL", "Power BI", "Statistics", "Excel"],
+    "url": "https://example.com/careers/associate-bi-analyst",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  },
+  {
+    "company": "Example Corp FinTech",
+    "slug": "example-corp-fintech-product-analyst-new-grad",
+    "title": "Product Data Analyst — New Grad",
+    "domain": "data_analyst",
+    "location": "Hyderabad, India",
+    "level": "New Grad",
+    "skills": ["SQL", "Python (pandas)", "Statistics", "Data cleaning"],
+    "url": "https://example.com/careers/product-data-analyst-new-grad",
+    "notes": "Placeholder catalog entry — replace with a verified careers URL."
+  }
+]
+

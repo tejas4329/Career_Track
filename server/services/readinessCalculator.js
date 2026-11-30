@@ -53,14 +53,95 @@ export const calculateSkillsScore = (calculatedSkills = {}, roleOrConfig = 'Back
   return Number((weightedSum / totalWeight).toFixed(2));
 };
 
-export const calculateReadiness = (user = {}, projects = [], dsaProblems = [], applications = []) => {
+export const calculatePracticeScore = (
+  user = {},
+  domain = {},
+  dsaProblems = [],
+  catalogContext = null
+) => {
+  const solvedProblems = dsaProblems.filter((p) => p.status === 'Solved');
+  const totalSolvedPractice = solvedProblems.length;
+
+  const hasCatalog =
+    catalogContext &&
+    typeof catalogContext.totalProblems === 'number' &&
+    catalogContext.totalProblems > 0;
+
+  if (hasCatalog) {
+    const activeCatalogIds = new Set(
+      (catalogContext.catalogIds || []).map((id) => String(id))
+    );
+    const solvedCatalogIds = new Set();
+    let customSolvedCount = 0;
+
+    for (const p of solvedProblems) {
+      if (p.catalogId) {
+        const cid = String(p.catalogId);
+        if (activeCatalogIds.size === 0 || activeCatalogIds.has(cid)) {
+          solvedCatalogIds.add(cid);
+        }
+      } else {
+        customSolvedCount++;
+      }
+    }
+
+    const completedCatalogCount = solvedCatalogIds.size;
+    const totalCatalog = catalogContext.totalProblems;
+    const rawTotal = completedCatalogCount + customSolvedCount;
+    const score =
+      rawTotal > 0
+        ? Math.min(100, Math.round(Math.min(1, rawTotal / totalCatalog) * 100))
+        : 0;
+
+    return {
+      score,
+      mode: 'catalog',
+      sheet: catalogContext.sheet || domain?.practice?.catalogSheet || null,
+      totalCatalog,
+      completedCatalogCount,
+      customSolvedCount,
+      explanation: `${domain?.practice?.label || 'DSA'}: ${completedCatalogCount}/${totalCatalog} catalog problems solved${
+        customSolvedCount > 0 ? ` (+${customSolvedCount} custom)` : ''
+      }, capped at 100%`,
+    };
+  }
+
+  const practiceTarget =
+    user?.targets?.dsaProblems &&
+    typeof user.targets.dsaProblems === 'number' &&
+    user.targets.dsaProblems > 0
+      ? user.targets.dsaProblems
+      : domain?.practice?.targetCount || 150;
+
+  const score =
+    totalSolvedPractice > 0
+      ? Math.min(100, Math.round(Math.min(1, totalSolvedPractice / practiceTarget) * 100))
+      : 0;
+
+  return {
+    score,
+    mode: 'target',
+    sheet: null,
+    target: practiceTarget,
+    totalSolvedPractice,
+    explanation: `${domain?.practice?.label || 'DSA'}: scored on solved exercises vs target (${practiceTarget})`,
+  };
+};
+
+export const calculateReadiness = (
+  user = {},
+  projects = [],
+  dsaProblems = [],
+  applications = [],
+  catalogContext = null
+) => {
   // If user has an explicit domain ('mern' or 'data_analyst'), use domain-driven engine
   const hasExplicitDomain = Boolean(user?.domain && DOMAINS[user.domain]);
 
   if (hasExplicitDomain || user?.targetRole === 'Data Analyst') {
     const domainKey = user?.domain || (user?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
     const domain = getDomain(domainKey);
-    const targetRole = user?.targetRole || domain.name;
+    const targetRole = domain.name;
 
     const calculatedSkills = calculateSkillLevels(user, projects, dsaProblems, user?.certifications || [], domain);
     const skillsScore = calculateSkillsScore(calculatedSkills, domain);
@@ -73,15 +154,8 @@ export const calculateReadiness = (user = {}, projects = [], dsaProblems = [], a
     const hasSufficientData =
       totalSolvedPractice > 0 || totalProjects > 0 || totalApplications > 0 || hasCertifications;
 
-    const practiceTarget =
-      user?.targets?.dsaProblems && typeof user.targets.dsaProblems === 'number' && user.targets.dsaProblems > 0
-        ? user.targets.dsaProblems
-        : domain.practice.targetCount || 150;
-
-    let practiceScore = 0;
-    if (totalSolvedPractice > 0) {
-      practiceScore = Math.min(100, Math.round(Math.min(1, totalSolvedPractice / practiceTarget) * 100));
-    }
+    const practiceDetails = calculatePracticeScore(user, domain, dsaProblems, catalogContext);
+    const practiceScore = practiceDetails.score;
 
     let projectScore = 0;
     if (totalProjects > 0) {
@@ -123,7 +197,7 @@ export const calculateReadiness = (user = {}, projects = [], dsaProblems = [], a
         weight: practiceWeight,
         weightPercentage: `${Math.round(practiceWeight * 100)}%`,
         contribution: Number((practiceScore * practiceWeight).toFixed(2)),
-        explanation: `${domain.practice.label}: scored on solved exercises vs target (${practiceTarget})`,
+        explanation: practiceDetails.explanation,
       },
       {
         key: 'skills',
@@ -156,18 +230,10 @@ export const calculateReadiness = (user = {}, projects = [], dsaProblems = [], a
 
     const breakdown = {
       practice: practiceScore,
-      DSA: practiceScore,
-      projects: projectScore,
-      Projects: projectScore,
-      applications: applicationScore,
-      Applications: applicationScore,
       skills: Math.round(skillsScore),
+      projects: projectScore,
+      applications: applicationScore,
     };
-
-    domain.skills.forEach((skill) => {
-      const calcObj = calculatedSkills[skill.name];
-      breakdown[skill.name] = calcObj ? calcObj.calculatedLevel : 0;
-    });
 
     const skillGaps = [];
     const strongSkills = [];
@@ -177,7 +243,7 @@ export const calculateReadiness = (user = {}, projects = [], dsaProblems = [], a
     domain.skills.forEach((skill) => {
       const requiredLevel = skill.target;
       const isCore = Boolean(skill.core);
-      const currentLevel = breakdown[skill.name] !== undefined ? breakdown[skill.name] : (calculatedSkills[skill.name]?.calculatedLevel || 0);
+      const currentLevel = calculatedSkills[skill.name]?.calculatedLevel || 0;
       const gap = Math.max(0, requiredLevel - currentLevel);
 
       let priority = 'Strong';

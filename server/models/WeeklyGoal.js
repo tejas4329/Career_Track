@@ -26,9 +26,51 @@ const weeklyGoalSchema = new mongoose.Schema(
         'applications_added',
         'projects_completed',
         'rounds_completed',
+        'sheet_topic_solved',
+        'mock_tests_completed',
+        'questions_answered',
         'custom',
       ],
       default: 'custom',
+    },
+    templateKey: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true,
+    },
+    kind: {
+      type: String,
+      enum: ['auto', 'task', 'custom'],
+      default: 'custom',
+    },
+    topic: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    description: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    proofUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    carriedOver: {
+      type: Boolean,
+      default: false,
+    },
+    estimatedMinutes: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    focusSkills: {
+      type: [String],
+      default: [],
     },
     target: {
       type: Number,

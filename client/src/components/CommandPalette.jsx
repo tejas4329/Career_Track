@@ -12,6 +12,7 @@ import {
   Target,
   BarChart3,
   UserCircle2,
+  Compass,
   Plus,
   Sun,
   Moon,
@@ -20,6 +21,7 @@ import {
   Command,
   CornerDownLeft,
   X,
+  GraduationCap,
 } from 'lucide-react';
 
 const CommandPalette = ({ isOpen, setIsOpen }) => {
@@ -113,6 +115,16 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
       perform: () => navigate('/projects'),
     },
     {
+      id: 'page-jobs',
+      category: 'Pages',
+      title: 'Jobs (Discover)',
+      subtitle: 'Browse curated entry-level roles matched to your skills',
+      icon: Compass,
+      badge: 'Page',
+      keywords: ['jobs', 'discover', 'curated', 'openings', 'careers'],
+      perform: () => navigate('/jobs'),
+    },
+    {
       id: 'page-applications',
       category: 'Pages',
       title: 'Job Applications',
@@ -141,6 +153,16 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
       badge: 'Page',
       keywords: ['goals', 'targets', 'habits', 'milestones'],
       perform: () => navigate('/goals'),
+    },
+    {
+      id: 'page-interview',
+      category: 'Pages',
+      title: 'Interview Prep',
+      subtitle: 'Question bank, topic quizzes, and accuracy progress',
+      icon: GraduationCap,
+      badge: 'Page',
+      keywords: ['interview', 'prep', 'questions', 'quiz', 'revision'],
+      perform: () => navigate('/interview'),
     },
     {
       id: 'page-analytics',

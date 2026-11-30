@@ -3,6 +3,7 @@ import DSAProblem from '../models/DSAProblem.js';
 import Project from '../models/Project.js';
 import Application from '../models/Application.js';
 import { calculateReadiness } from '../services/readinessCalculator.js';
+import { getCatalogReadinessContext } from '../services/catalogService.js';
 import { takeSnapshotForUser, getScoreHistory } from '../services/snapshotService.js';
 
 // @desc    Get current placement readiness and ensure today's snapshot exists
@@ -23,7 +24,9 @@ export const getReadiness = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const readiness = calculateReadiness(user, projects, dsaProblems, applications);
+    const domainKey = user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+    const catalogContext = await getCatalogReadinessContext(domainKey);
+    const readiness = calculateReadiness(user, projects, dsaProblems, applications, catalogContext);
 
     // Save/upsert snapshot if today's does not exist yet
     await takeSnapshotForUser(userId, { user, projects, dsaProblems, applications, readiness });

@@ -1,0 +1,130 @@
+[
+  {
+    "key": "mern-js-sample-1",
+    "domain": "mern",
+    "topic": "JavaScript",
+    "difficulty": "easy",
+    "type": "mcq",
+    "prompt": "[Sample] Which JavaScript array method creates a new array by transforming every element without mutating the original array?",
+    "options": ["Array.prototype.forEach", "Array.prototype.map", "Array.prototype.splice", "Array.prototype.push"],
+    "correctIndex": 1,
+    "modelAnswer": "",
+    "explanation": "map() returns a new array of the same length with the callback's return values, leaving the original array unchanged.",
+    "tags": ["sample", "arrays"],
+    "active": true
+  },
+  {
+    "key": "mern-js-sample-2",
+    "domain": "mern",
+    "topic": "JavaScript",
+    "difficulty": "medium",
+    "type": "explain",
+    "prompt": "[Sample] Explain the difference between microtasks and macrotasks in the JavaScript event loop.",
+    "options": [],
+    "correctIndex": null,
+    "modelAnswer": "After the call stack clears, the event loop drains the entire microtask queue (e.g., Promise callbacks and queueMicrotask) before picking the next macrotask (e.g., setTimeout, setInterval, or I/O callbacks).",
+    "explanation": "Understanding microtask priority explains why resolved Promise .then() callbacks run before setTimeout(..., 0).",
+    "tags": ["sample", "event-loop"],
+    "active": true
+  },
+  {
+    "key": "mern-react-sample-1",
+    "domain": "mern",
+    "topic": "React",
+    "difficulty": "easy",
+    "type": "mcq",
+    "prompt": "[Sample] Why should list items in React be given a stable, unique key prop?",
+    "options": [
+      "So CSS modules automatically style each row",
+      "So React can match elements across renders and avoid unnecessary DOM updates",
+      "Because JSX throws a syntax error without a key",
+      "To expose component state to parent components"
+    ],
+    "correctIndex": 1,
+    "modelAnswer": "",
+    "explanation": "Keys help React's reconciliation algorithm identify which items were added, moved, or removed between renders.",
+    "tags": ["sample", "rendering"],
+    "active": true
+  },
+  {
+    "key": "mern-react-sample-2",
+    "domain": "mern",
+    "topic": "React",
+    "difficulty": "medium",
+    "type": "explain",
+    "prompt": "[Sample] When should you return a cleanup function from useEffect in React?",
+    "options": [],
+    "correctIndex": null,
+    "modelAnswer": "Return a cleanup function whenever an effect sets up a subscription, timer, event listener, or in-flight request that should be cancelled before the effect re-runs or when the component unmounts.",
+    "explanation": "Cleanup prevents memory leaks and stale callbacks updating unmounted components.",
+    "tags": ["sample", "hooks"],
+    "active": true
+  },
+  {
+    "key": "mern-node-sample-1",
+    "domain": "mern",
+    "topic": "Node.js",
+    "difficulty": "easy",
+    "type": "mcq",
+    "prompt": "[Sample] In Node.js, why are asynchronous non-blocking I/O APIs preferred inside HTTP request handlers?",
+    "options": [
+      "They allow the single JavaScript thread to serve other requests while waiting for I/O",
+      "They automatically encrypt all database queries",
+      "They bypass TCP port binding",
+      "They convert JSON payloads into binary streams"
+    ],
+    "correctIndex": 0,
+    "modelAnswer": "",
+    "explanation": "Synchronous blocking calls stall the event loop and prevent other concurrent requests from progressing.",
+    "tags": ["sample", "async"],
+    "active": true
+  },
+  {
+    "key": "mern-express-sample-1",
+    "domain": "mern",
+    "topic": "Express",
+    "difficulty": "easy",
+    "type": "mcq",
+    "prompt": "[Sample] How do you define a custom error-handling middleware in Express?",
+    "options": [
+      "A middleware with two parameters: (req, res)",
+      "A middleware with three parameters: (req, res, next)",
+      "A middleware with four parameters: (err, req, res, next)",
+      "Calling app.catch() before any route"
+    ],
+    "correctIndex": 2,
+    "modelAnswer": "",
+    "explanation": "Express identifies error-handling middleware specifically by its four-argument signature (err, req, res, next).",
+    "tags": ["sample", "middleware"],
+    "active": true
+  },
+  {
+    "key": "mern-mongo-sample-1",
+    "domain": "mern",
+    "topic": "MongoDB",
+    "difficulty": "medium",
+    "type": "explain",
+    "prompt": "[Sample] How does adding an index in MongoDB affect read performance versus write performance?",
+    "options": [],
+    "correctIndex": null,
+    "modelAnswer": "Indexes speed up read queries that filter or sort on indexed fields by avoiding full collection scans, at the cost of extra disk/memory overhead and slightly slower writes because indexes must be updated on insert, update, and delete.",
+    "explanation": "Choose indexes that match your most frequent query patterns rather than indexing every field.",
+    "tags": ["sample", "indexing"],
+    "active": true
+  },
+  {
+    "key": "mern-rest-sample-1",
+    "domain": "mern",
+    "topic": "REST",
+    "difficulty": "easy",
+    "type": "mcq",
+    "prompt": "[Sample] Which HTTP status code is most appropriate when a POST request creates a new resource?",
+    "options": ["200 OK", "201 Created", "204 No Content", "409 Conflict"],
+    "correctIndex": 1,
+    "modelAnswer": "",
+    "explanation": "201 Created indicates the request succeeded and resulted in one or more new resources being created.",
+    "tags": ["sample", "http"],
+    "active": true
+  }
+]
+

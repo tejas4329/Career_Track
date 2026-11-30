@@ -11,9 +11,11 @@ import Dashboard from './pages/Dashboard';
 import DSA from './pages/DSA';
 import Projects from './pages/Projects';
 import Applications from './pages/Applications';
+import Jobs from './pages/Jobs';
 import Account from './pages/Account';
 import Skills from './pages/Skills';
 import Goals from './pages/Goals';
+import InterviewPrep from './pages/InterviewPrep';
 import Analytics from './pages/Analytics';
 
 const HomeRedirect = () => {
@@ -41,8 +43,10 @@ function App() {
                   <Route path="/dsa"          element={<DSA />} />
                   <Route path="/projects"     element={<Projects />} />
                   <Route path="/applications" element={<Applications />} />
+                  <Route path="/jobs"         element={<Jobs />} />
                   <Route path="/skills"       element={<Skills />} />
                   <Route path="/goals"        element={<Goals />} />
+                  <Route path="/interview"    element={<InterviewPrep />} />
                   <Route path="/analytics"    element={<Analytics />} />
                   <Route path="/account"      element={<Account />} />
 

@@ -3,11 +3,16 @@ import DSAProblem from '../models/DSAProblem.js';
 import Project from '../models/Project.js';
 import Application from '../models/Application.js';
 import WeeklyGoal from '../models/WeeklyGoal.js';
+import TestAttempt from '../models/TestAttempt.js';
+import QuestionProgress from '../models/QuestionProgress.js';
 
 import { calculateReadiness } from '../services/readinessCalculator.js';
+import { getCatalogReadinessContext } from '../services/catalogService.js';
 import { generateSuggestions } from '../services/suggestionEngine.js';
 import { calculateGoalProgress, getGoalDateRange } from '../services/goalProgressService.js';
 import { takeSnapshotForUser, getScoreHistory, calculateWeeklyChange } from '../services/snapshotService.js';
+import { fetchUserInterviewSummary } from '../services/interviewService.js';
+import { getDomain } from '../config/domains.js';
 
 // @desc    Get aggregated dashboard data for authenticated user
 // @route   GET /api/dashboard
@@ -17,39 +22,59 @@ export const getDashboardData = async (req, res, next) => {
     const userId = req.user._id;
 
     // Fetch user records in parallel
-    const [user, dsaProblems, projects, applications, weeklyGoals] = await Promise.all([
+    const [user, dsaProblems, projects, applications, weeklyGoals, testAttempts, questionProgress] = await Promise.all([
       User.findById(userId).select('-password'),
       DSAProblem.find({ userId }).sort({ createdAt: -1 }),
       Project.find({ userId }).sort({ createdAt: -1 }),
       Application.find({ userId }).sort({ dateApplied: -1 }),
       WeeklyGoal.find({ userId }).sort({ createdAt: -1 }),
+      TestAttempt.find({ userId }).lean(),
+      QuestionProgress.find({ userId }).lean(),
     ]);
 
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    const domainKey = user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+    const domain = getDomain(domainKey);
+    const [catalogContext, interviewSummary] = await Promise.all([
+      getCatalogReadinessContext(domainKey),
+      fetchUserInterviewSummary(userId, domainKey),
+    ]);
+
     // Process weekly goals with computed progress on read
     const now = new Date();
+    const todayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const processedWeeklyGoals = weeklyGoals.map((g) => {
       const gObj = g.toObject({ virtuals: true });
+      if (!gObj.kind) {
+        gObj.kind = gObj.metric && gObj.metric !== 'custom' ? 'auto' : 'custom';
+      }
+      const { end } = getGoalDateRange(g);
+      const endTs = end ? Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()) : null;
       if (g.metric && g.metric !== 'custom') {
-        const prog = calculateGoalProgress(g, { dsaProblems, applications, projects });
-        gObj.currentProgress = prog;
-        const { end } = getGoalDateRange(g);
-        if (prog >= g.target) {
-          gObj.status = 'Completed';
-        } else if (end < now) {
-          gObj.status = 'Expired';
-        } else {
-          gObj.status = 'In Progress';
-        }
+        gObj.currentProgress = calculateGoalProgress(g, {
+          dsaProblems,
+          applications,
+          projects,
+          testAttempts,
+          questionProgress,
+        });
+      }
+      const prog = gObj.currentProgress || 0;
+      if (prog >= g.target || gObj.status === 'Completed') {
+        gObj.status = 'Completed';
+      } else if (endTs !== null && endTs < todayStart) {
+        gObj.status = 'Expired';
+      } else {
+        gObj.status = 'In Progress';
       }
       return gObj;
     });
 
     // 1. Calculate Readiness & Skill Gaps
-    const readiness = calculateReadiness(user, projects, dsaProblems, applications);
+    const readiness = calculateReadiness(user, projects, dsaProblems, applications, catalogContext);
 
     // Save snapshot if today's snapshot does not exist yet (upsert)
     await takeSnapshotForUser(userId, { user, projects, dsaProblems, applications, readiness });
@@ -59,13 +84,24 @@ export const getDashboardData = async (req, res, next) => {
     // 2. Generate Suggestions
     const suggestions = generateSuggestions(user, dsaProblems, projects, applications, processedWeeklyGoals, readiness);
 
-    // 3. Aggregate Upcoming Interview Rounds from Applications
+    // 3. Aggregate Upcoming Interview Rounds from Applications (only date >= today)
     const upcomingInterviews = [];
     applications.forEach((appItem) => {
       const rounds = appItem.rounds || appItem.interviewRounds || [];
       if (rounds.length > 0) {
         rounds.forEach((round) => {
-          if (round.status === 'Upcoming') {
+          const statusLower = (round.status || '').toLowerCase();
+          const roundDate = round.date ? new Date(round.date) : null;
+          const roundTs =
+            roundDate && !Number.isNaN(roundDate.getTime())
+              ? Date.UTC(roundDate.getUTCFullYear(), roundDate.getUTCMonth(), roundDate.getUTCDate())
+              : null;
+
+          if (
+            (statusLower === 'upcoming' || statusLower === 'scheduled') &&
+            roundTs !== null &&
+            roundTs >= todayStart
+          ) {
             upcomingInterviews.push({
               applicationId: appItem._id,
               company: appItem.company,
@@ -122,7 +158,8 @@ export const getDashboardData = async (req, res, next) => {
           _id: user._id,
           name: user.name,
           email: user.email,
-          targetRole: user.targetRole,
+          domain: domain.key,
+          targetRole: domain.name,
           bio: user.bio,
           githubUrl: user.githubUrl,
           linkedinUrl: user.linkedinUrl,
@@ -135,7 +172,7 @@ export const getDashboardData = async (req, res, next) => {
         dsaSummary: {
           total: dsaProblems.length,
           solved: dsaSolvedCount,
-          target: user.targets?.dsaProblems || 150,
+          target: catalogContext?.totalProblems || user.targets?.dsaProblems || domain.practice?.targetCount || 150,
           easy: dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Easy').length,
           medium: dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Medium').length,
           hard: dsaProblems.filter((p) => p.status === 'Solved' && p.difficulty === 'Hard').length,
@@ -144,6 +181,7 @@ export const getDashboardData = async (req, res, next) => {
         projectSummary,
         applicationSummary,
         weeklyGoals: processedWeeklyGoals,
+        interviewSummary,
         readinessHistory: recentSnapshots,
         readinessWeeklyChange: weeklyChange,
       },

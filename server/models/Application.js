@@ -7,6 +7,11 @@ const interviewRoundSchema = new mongoose.Schema(
       required: [true, 'Round name is required'],
       trim: true,
     },
+    roundType: {
+      type: String,
+      enum: ['Technical', 'OA', 'System Design', 'HR', 'Behavioral', 'Other'],
+      default: 'Technical',
+    },
     date: {
       type: Date,
       default: Date.now,
@@ -62,6 +67,28 @@ const applicationSchema = new mongoose.Schema(
       enum: ['Saved', 'Applied', 'Online Assessment', 'Interview', 'Selected', 'Rejected', 'Withdrawn'],
       default: 'Applied',
     },
+    source: {
+      type: String,
+      enum: ['manual', 'catalog', 'live'],
+      default: 'manual',
+    },
+    catalogJobId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CatalogJob',
+      default: null,
+      index: true,
+    },
+    liveJobId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'LiveJob',
+      default: null,
+      index: true,
+    },
+    externalJobKey: {
+      type: String,
+      default: null,
+      trim: true,
+    },
     notes: {
       type: String,
       default: '',
@@ -84,6 +111,16 @@ applicationSchema.virtual('rounds').get(function () {
 }).set(function (val) {
   this.interviewRounds = val;
 });
+
+applicationSchema.index(
+  { userId: 1, catalogJobId: 1 },
+  { unique: true, partialFilterExpression: { catalogJobId: { $type: 'objectId' } } }
+);
+
+applicationSchema.index(
+  { userId: 1, externalJobKey: 1 },
+  { unique: true, partialFilterExpression: { externalJobKey: { $type: 'string' } } }
+);
 
 const Application = mongoose.model('Application', applicationSchema);
 export default Application;

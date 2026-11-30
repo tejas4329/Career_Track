@@ -6,6 +6,8 @@ import connectDB from './config/db.js';
 
 import authRoutes from './routes/authRoutes.js';
 import dsaRoutes from './routes/dsaRoutes.js';
+import catalogRoutes from './routes/catalogRoutes.js';
+import jobRoutes from './routes/jobRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
 import applicationRoutes from './routes/applicationRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
@@ -16,8 +18,14 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 import readinessRoutes from './routes/readinessRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import questionRoutes from './routes/questionRoutes.js';
+import quizRoutes from './routes/quizRoutes.js';
+import interviewRoutes from './routes/interviewRoutes.js';
+import mockRoutes from './routes/mockRoutes.js';
 
 import { initSnapshotCron } from './services/snapshotService.js';
+import { initDemoResetCron } from './services/seedService.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 import path from 'path';
@@ -34,21 +42,31 @@ connectDB();
 
 const app = express();
 
-// Allowed origins for CORS
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  process.env.CLIENT_URL,
-].filter(Boolean);
+const normalizeOrigin = (url) =>
+  typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
+const isProduction = process.env.NODE_ENV === 'production';
 
-// Enable CORS with credentials support
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
+
+// Allowed origins for CORS
+const clientOrigin = normalizeOrigin(process.env.CLIENT_URL);
+const allowedOrigins = isProduction
+  ? [clientOrigin].filter(Boolean)
+  : [clientOrigin, 'http://localhost:5173'].filter(Boolean);
+
+// Enable strict CORS with credentials support
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin) {
         return callback(null, true);
       }
-      return callback(null, true);
+      if (allowedOrigins.includes(normalizeOrigin(origin))) {
+        return callback(null, true);
+      }
+      return callback(null, false);
     },
     credentials: true,
   })
@@ -63,12 +81,14 @@ app.use(cookieParser());
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
-  res.json({ success: true, message: 'CareerTrack API running smoothly' });
+  res.json({ status: 'ok', success: true, message: 'CareerTrack API running smoothly' });
 });
 
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/dsa', dsaRoutes);
+app.use('/api/catalog', catalogRoutes);
+app.use('/api/jobs', jobRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/profile', profileRoutes);
@@ -79,9 +99,17 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/readiness', readinessRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/questions', questionRoutes);
+app.use('/api/quizzes', quizRoutes);
+app.use('/api/interview', interviewRoutes);
+app.use('/api/mocks', mockRoutes);
 
 // Initialize daily snapshot scheduler (00:05 everyday)
 initSnapshotCron();
+
+// Initialize daily demo user reset job (00:00 UTC everyday)
+initDemoResetCron();
 
 // Custom Error Handling Middlewares
 app.use(notFound);

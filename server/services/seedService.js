@@ -1,3 +1,4 @@
+import cron from 'node-cron';
 import User from '../models/User.js';
 import DSAProblem from '../models/DSAProblem.js';
 import Project from '../models/Project.js';
@@ -5,20 +6,88 @@ import Application from '../models/Application.js';
 import WeeklyGoal from '../models/WeeklyGoal.js';
 import Activity from '../models/Activity.js';
 import ScoreSnapshot from '../models/ScoreSnapshot.js';
+import CatalogProblem from '../models/CatalogProblem.js';
+import { findCatalogMatchForProblem } from './catalogService.js';
 
-/** Return a Date that is `n` days before now (truncated to midnight UTC) */
+/** Return a Date that is `n` days before today (truncated to midnight UTC) */
 export const daysAgo = (n) => {
   const d = new Date();
   d.setUTCHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - n);
+  d.setUTCDate(d.getUTCDate() - n);
   return d;
 };
 
-/** Return a Date `n` days from now */
+/** Return a Date `n` days from today (truncated to midnight UTC) */
 export const daysFromNow = (n) => {
   const d = new Date();
-  d.setDate(d.getDate() + n);
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + n);
   return d;
+};
+
+/**
+ * Build 8 weeks (56 days) of readiness snapshot history rising from ~35 to 63.
+ */
+export const buildReadinessHistorySnapshots = (
+  uid,
+  {
+    startScore = 35,
+    endScore = 63,
+    weekAgoScore = 58,
+    phaseShift = 0,
+    practiceStart = 8,
+    practiceGain = 11,
+    skillsStart = 32,
+    skillsGain = 28,
+  } = {}
+) => {
+  const scoreSnapshots = [];
+  for (let i = 55; i >= 0; i--) {
+    const t = (55 - i) / 55; // 0 (8 weeks ago) to 1 (today)
+
+    let dayScore;
+    if (i === 55) {
+      dayScore = startScore;
+    } else if (i === 0) {
+      dayScore = endScore;
+    } else if (i === 7) {
+      dayScore = weekAgoScore;
+    } else {
+      const base = startScore + t * (endScore - startScore);
+      const microVariance = Math.round(Math.sin(i * 1.6 + phaseShift) * 1.2);
+      dayScore = Math.min(endScore, Math.max(startScore - 1, Math.round(base + microVariance)));
+    }
+
+    const dsa = Math.min(
+      100,
+      Math.max(5, Math.round(practiceStart + t * practiceGain + (i === 0 ? 0 : Math.sin(i * 0.9 + phaseShift) * 0.5)))
+    );
+    const projects = Math.min(
+      100,
+      Math.max(20, Math.round(25 + t * 50 + (i === 0 ? 0 : Math.cos(i * 0.8 + phaseShift) * 1.5)))
+    );
+    const applications = Math.min(
+      100,
+      Math.max(5, Math.round(10 + t * 44 + (i === 0 ? 0 : Math.sin(i * 1.2 + phaseShift) * 1.5)))
+    );
+    const skills = Math.min(
+      100,
+      Math.max(25, Math.round(skillsStart + t * skillsGain + (i === 0 ? 0 : Math.cos(i * 1.1 + phaseShift) * 1.2)))
+    );
+
+    scoreSnapshots.push({
+      userId: uid,
+      date: daysAgo(i),
+      score: dayScore,
+      breakdown: {
+        dsa,
+        projects,
+        applications,
+        skills,
+      },
+    });
+  }
+  return scoreSnapshots;
 };
 
 /**
@@ -32,7 +101,8 @@ export const seedUserData = async (uid) => {
     throw new Error('User not found for seeding');
   }
 
-  user.targetRole = 'Backend Developer';
+  user.domain = 'mern';
+  user.targetRole = 'MERN Developer';
   user.bio =
     'Final-year B.Tech CS student preparing for SWE campus placements. Focused on DSA, system design, and full-stack development.';
   user.githubUrl = 'https://github.com/demostudent';
@@ -388,7 +458,16 @@ export const seedUserData = async (uid) => {
     },
   ];
 
-  await DSAProblem.insertMany(problems.map((p) => ({ ...p, userId: uid })));
+  const mernCatalog = await CatalogProblem.find({ domain: 'mern' }).lean();
+  const problemsToInsert = problems.map((p) => {
+    const match = mernCatalog.length > 0 ? findCatalogMatchForProblem(p, mernCatalog, 'mern') : null;
+    return {
+      ...p,
+      userId: uid,
+      catalogId: match?._id || null,
+    };
+  });
+  await DSAProblem.insertMany(problemsToInsert);
 
   // 4. Projects (4)
   await Project.insertMany([
@@ -481,7 +560,7 @@ export const seedUserData = async (uid) => {
       interviewRounds: [
         {
           roundName: 'Coding Assessment',
-          date: daysFromNow(2),
+          date: daysFromNow(6),
           status: 'Upcoming',
           notes: '3 DSA problems on HackerRank — 90 mins.',
         },
@@ -540,8 +619,7 @@ export const seedUserData = async (uid) => {
     },
   ]);
 
-  // 6. Weekly Goals (3)
-  const nextWeek = daysFromNow(7);
+  // 6. Weekly Goals (3), ending 3 to 7 days ahead
   await WeeklyGoal.insertMany([
     {
       userId: uid,
@@ -550,10 +628,10 @@ export const seedUserData = async (uid) => {
       metric: 'problems_solved',
       target: 10,
       currentProgress: 6,
-      startDate: daysAgo(0),
-      endDate: nextWeek,
-      weekStart: daysAgo(0),
-      weekEnd: nextWeek,
+      startDate: daysAgo(2),
+      endDate: daysFromNow(5),
+      weekStart: daysAgo(2),
+      weekEnd: daysFromNow(5),
       status: 'In Progress',
     },
     {
@@ -563,10 +641,10 @@ export const seedUserData = async (uid) => {
       metric: 'applications_added',
       target: 5,
       currentProgress: 5,
-      startDate: daysAgo(0),
-      endDate: nextWeek,
-      weekStart: daysAgo(0),
-      weekEnd: nextWeek,
+      startDate: daysAgo(1),
+      endDate: daysFromNow(6),
+      weekStart: daysAgo(1),
+      weekEnd: daysFromNow(6),
       status: 'Completed',
       completedAt: daysAgo(0),
     },
@@ -578,9 +656,9 @@ export const seedUserData = async (uid) => {
       target: 1,
       currentProgress: 0,
       startDate: daysAgo(0),
-      endDate: nextWeek,
+      endDate: daysFromNow(7),
       weekStart: daysAgo(0),
-      weekEnd: nextWeek,
+      weekEnd: daysFromNow(7),
       status: 'In Progress',
     },
   ]);
@@ -717,39 +795,17 @@ export const seedUserData = async (uid) => {
 
   await Activity.insertMany(activityDocs.map((a) => ({ ...a, userId: uid })));
 
-  // 7. Score Snapshots: 8 weeks (56 days) of realistic upward-trending history
-  const scoreSnapshots = [];
-  for (let i = 55; i >= 0; i--) {
-    const t = (55 - i) / 55; // 0 (8 wks ago) to 1 (today)
-
-    let dayScore;
-    if (i === 0) {
-      dayScore = 72;
-    } else if (i === 7) {
-      dayScore = 64; // Ensures +8 this week
-    } else {
-      const base = 32 + t * 40;
-      const microVariance = Math.round(Math.sin(i * 1.7) * 1.2);
-      dayScore = Math.min(72, Math.max(30, Math.round(base + microVariance)));
-    }
-
-    const dsa = Math.min(100, Math.max(5, Math.round(6 + t * 11 + (i === 0 ? 0 : Math.sin(i * 0.9) * 0.5))));
-    const projects = Math.min(100, Math.max(20, Math.round(25 + t * 60 + (i === 0 ? 0 : Math.cos(i * 0.8) * 1.5))));
-    const applications = Math.min(100, Math.max(5, Math.round(10 + t * 50 + (i === 0 ? 0 : Math.sin(i * 1.2) * 1.5))));
-    const skills = Math.min(100, Math.max(25, Math.round(32 + t * 38 + (i === 0 ? 0 : Math.cos(i * 1.1) * 1.2))));
-
-    scoreSnapshots.push({
-      userId: uid,
-      date: daysAgo(i),
-      score: dayScore,
-      breakdown: {
-        dsa,
-        projects,
-        applications,
-        skills,
-      },
-    });
-  }
+  // 7. Score Snapshots: 8 weeks (56 days) rising from ~35 to 63
+  const scoreSnapshots = buildReadinessHistorySnapshots(uid, {
+    startScore: 35,
+    endScore: 63,
+    weekAgoScore: 58,
+    phaseShift: 0,
+    practiceStart: 6,
+    practiceGain: 11,
+    skillsStart: 32,
+    skillsGain: 28,
+  });
 
   await ScoreSnapshot.insertMany(scoreSnapshots);
 
@@ -1112,7 +1168,17 @@ export const seedAnalystData = async (uid) => {
     },
   ];
 
-  await DSAProblem.insertMany(analystProblems.map((p) => ({ ...p, userId: uid })));
+  const analystCatalog = await CatalogProblem.find({ domain: 'data_analyst' }).lean();
+  const analystProblemsToInsert = analystProblems.map((p) => {
+    const match =
+      analystCatalog.length > 0 ? findCatalogMatchForProblem(p, analystCatalog, 'data_analyst') : null;
+    return {
+      ...p,
+      userId: uid,
+      catalogId: match?._id || null,
+    };
+  });
+  await DSAProblem.insertMany(analystProblemsToInsert);
 
   // Analyst Projects
   // Checklist: data cleaning, visualizations, insights summary, published link
@@ -1182,7 +1248,7 @@ export const seedAnalystData = async (uid) => {
       interviewRounds: [
         {
           roundName: 'Online Aptitude & SQL Assessment',
-          date: daysFromNow(2),
+          date: daysFromNow(7),
           status: 'Upcoming',
           notes: '60-minute HackerRank test covering SQL queries and business logic.',
         },
@@ -1230,10 +1296,10 @@ export const seedAnalystData = async (uid) => {
       metric: 'applications_added',
       target: 2,
       currentProgress: 1,
-      startDate: daysAgo(4),
-      endDate: daysFromNow(3),
-      weekStart: daysAgo(4),
-      weekEnd: daysFromNow(3),
+      startDate: daysAgo(2),
+      endDate: daysFromNow(5),
+      weekStart: daysAgo(2),
+      weekEnd: daysFromNow(5),
       status: 'In Progress',
     },
     {
@@ -1253,40 +1319,17 @@ export const seedAnalystData = async (uid) => {
 
   await WeeklyGoal.insertMany(analystGoals.map((g) => ({ ...g, userId: uid })));
 
-  // 8 Weeks of Score Snapshots for Analyst User
-  // Target: starts around 34% 8 weeks ago, climbing to 72% today, with 64% at day 7 ago (+8 this week)
-  const analystSnapshots = [];
-  for (let i = 55; i >= 0; i--) {
-    const t = (55 - i) / 55;
-
-    let dayScore;
-    if (i === 0) {
-      dayScore = 72;
-    } else if (i === 7) {
-      dayScore = 64; // Ensures +8 this week
-    } else {
-      const base = 34 + t * 38;
-      const microVariance = Math.round(Math.sin(i * 1.5) * 1.2);
-      dayScore = Math.min(72, Math.max(30, Math.round(base + microVariance)));
-    }
-
-    const practice = Math.min(100, Math.max(5, Math.round(10 + t * 12 + (i === 0 ? 0 : Math.sin(i * 0.8) * 0.5))));
-    const projects = Math.min(100, Math.max(20, Math.round(25 + t * 60 + (i === 0 ? 0 : Math.cos(i * 0.7) * 1.5))));
-    const applications = Math.min(100, Math.max(5, Math.round(10 + t * 50 + (i === 0 ? 0 : Math.sin(i * 1.1) * 1.5))));
-    const skills = Math.min(100, Math.max(25, Math.round(35 + t * 38 + (i === 0 ? 0 : Math.cos(i * 1.2) * 1.2))));
-
-    analystSnapshots.push({
-      userId: uid,
-      date: daysAgo(i),
-      score: dayScore,
-      breakdown: {
-        dsa: practice,
-        projects,
-        applications,
-        skills,
-      },
-    });
-  }
+  // 8 Weeks of Score Snapshots for Analyst User rising from ~35 to 63
+  const analystSnapshots = buildReadinessHistorySnapshots(uid, {
+    startScore: 35,
+    endScore: 63,
+    weekAgoScore: 59,
+    phaseShift: 0.7,
+    practiceStart: 10,
+    practiceGain: 12,
+    skillsStart: 35,
+    skillsGain: 28,
+  });
 
   await ScoreSnapshot.insertMany(analystSnapshots);
 
@@ -1327,4 +1370,63 @@ export const seedAnalystData = async (uid) => {
   await Activity.insertMany(analystActivities.map((a) => ({ ...a, userId: uid })));
 
   return { success: true };
+};
+
+export const DEMO_EMAIL = 'demo@careertrack.dev';
+export const ANALYST_DEMO_EMAIL = 'analyst@careertrack.dev';
+
+/**
+ * Safely upsert and seed ONLY the two demo accounts (`demo@careertrack.dev` and
+ * `analyst@careertrack.dev`). Never modifies or deletes data belonging to real users.
+ */
+export const resetDemoUsers = async () => {
+  let demoUser = await User.findOne({ email: DEMO_EMAIL });
+  if (!demoUser) {
+    demoUser = new User({
+      name: 'Demo Student',
+      email: DEMO_EMAIL,
+      password: 'Demo@123',
+      domain: 'mern',
+      targetRole: 'MERN Developer',
+      targets: { dsaProblems: 150 },
+    });
+    await demoUser.save();
+  }
+  await seedUserData(demoUser._id);
+
+  let analystUser = await User.findOne({ email: ANALYST_DEMO_EMAIL });
+  if (!analystUser) {
+    analystUser = new User({
+      name: 'Demo Analyst',
+      email: ANALYST_DEMO_EMAIL,
+      password: 'Demo@123',
+      domain: 'data_analyst',
+      targetRole: 'Data Analyst',
+      targets: { dsaProblems: 100 },
+    });
+    await analystUser.save();
+  }
+  await seedAnalystData(analystUser._id);
+
+  return [DEMO_EMAIL, ANALYST_DEMO_EMAIL];
+};
+
+/**
+ * Initialize daily background cron job (00:00 UTC) to reset the demo user(s).
+ */
+export const initDemoResetCron = () => {
+  cron.schedule(
+    '0 0 * * *',
+    async () => {
+      console.log('[Cron]: Running daily demo user reset...');
+      try {
+        const resetEmails = await resetDemoUsers();
+        console.log(`[Cron]: Demo user reset finished for: ${resetEmails.join(', ') || 'none found'}`);
+      } catch (error) {
+        console.error('[Cron]: Error during daily demo user reset:', error.message);
+      }
+    },
+    { timezone: 'UTC' }
+  );
+  console.log('[Cron]: Daily demo user reset scheduler initialized (00:00 UTC).');
 };

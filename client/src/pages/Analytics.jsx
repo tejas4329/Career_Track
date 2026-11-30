@@ -29,6 +29,7 @@ import {
   Clock,
   Percent,
   TrendingUp,
+  X,
 } from 'lucide-react';
 
 const Analytics = () => {
@@ -38,6 +39,9 @@ const Analytics = () => {
   const [trendDays, setTrendDays] = useState(30);
   const [readinessHistory, setReadinessHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [headsUpDismissed, setHeadsUpDismissed] = useState(false);
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
 
   const fetchAnalytics = async () => {
     try {
@@ -161,8 +165,6 @@ const Analytics = () => {
     dsaDifficultyData.reduce((acc, d) => acc + d.value, 0) +
     projectTechData.reduce((acc, p) => acc + p.count, 0);
 
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
 
   const tooltipStyle = {
     backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
@@ -174,18 +176,39 @@ const Analytics = () => {
     padding: '8px 12px',
   };
 
-  const formattedTrendData = readinessHistory.map((s) => {
-    const d = new Date(s.date);
-    const dateLabel = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    return {
-      ...s,
-      dateLabel,
-      dsa: s.breakdown?.dsa ?? 0,
-      projects: s.breakdown?.projects ?? 0,
-      applications: s.breakdown?.applications ?? 0,
-      skills: s.breakdown?.skills ?? 0,
-    };
-  });
+  const formattedTrendData = readinessHistory
+    .map((s) => {
+      const d = new Date(s.date);
+      const dateLabel = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return {
+        ...s,
+        timestamp: d.getTime(),
+        dateLabel,
+        dsa: s.breakdown?.dsa ?? 0,
+        projects: s.breakdown?.projects ?? 0,
+        applications: s.breakdown?.applications ?? 0,
+        skills: s.breakdown?.skills ?? 0,
+      };
+    })
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  const trendYDomain = (() => {
+    if (formattedTrendData.length === 0) return [0, 100];
+    const scores = formattedTrendData.map((d) => Number(d.score ?? 0));
+    const minScore = Math.min(...scores);
+    const maxScore = Math.max(...scores);
+    const span = maxScore - minScore;
+    const pad = Math.max(4, Math.ceil(span * 0.2));
+    let yMin = Math.max(0, Math.floor((minScore - pad) / 5) * 5);
+    let yMax = Math.min(100, Math.ceil((maxScore + pad) / 5) * 5);
+    if (yMax - yMin < 10) {
+      yMin = Math.max(0, minScore - 5);
+      yMax = Math.min(100, maxScore + 5);
+    }
+    return [yMin, yMax];
+  })();
+
+  const headsUpReasons = (staleNotices || []).slice(0, 3);
 
   const CustomTrendTooltip = ({ active, payload }) => {
     if (!active || !payload || !payload.length) return null;
@@ -266,21 +289,31 @@ const Analytics = () => {
         />
       ) : (
         <>
-          {/* Stale Activity Warnings */}
-          {staleNotices && staleNotices.length > 0 && (
-            <div className="space-y-3">
-              {staleNotices.map((notice, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-800 text-sm flex items-start gap-3"
-                >
-                  <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold">{notice.area}: </span>
-                    <span>{notice.message}</span>
-                  </div>
+          {/* Stale Activity Heads Up Card */}
+          {!headsUpDismissed && headsUpReasons.length > 0 && (
+            <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-900 text-sm flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1.5">
+                  <p className="font-bold text-amber-900">Heads up</p>
+                  <ul className="list-disc pl-4 space-y-1 text-xs sm:text-sm text-amber-800">
+                    {headsUpReasons.map((notice, idx) => (
+                      <li key={notice.id || idx}>
+                        <span className="font-semibold">{notice.category || notice.area}: </span>
+                        <span>{notice.message}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setHeadsUpDismissed(true)}
+                aria-label="Dismiss heads up notice"
+                className="p-1 text-amber-700 hover:text-amber-900 hover:bg-amber-100/80 rounded-lg transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
           )}
 
@@ -376,14 +409,20 @@ const Analytics = () => {
                   <LineChart data={formattedTrendData} margin={{ top: 10, right: 20, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#1E293B' : '#F1F5F9'} />
                     <XAxis
-                      dataKey="dateLabel"
+                      dataKey="timestamp"
+                      type="number"
+                      scale="time"
+                      domain={['dataMin', 'dataMax']}
+                      tickFormatter={(ts) =>
+                        new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                      }
                       stroke={isDark ? '#94A3B8' : '#64748B'}
                       fontSize={11}
                       tickLine={false}
-                      interval="preserveStartEnd"
+                      minTickGap={24}
                     />
                     <YAxis
-                      domain={[0, 100]}
+                      domain={trendYDomain}
                       stroke={isDark ? '#94A3B8' : '#64748B'}
                       fontSize={11}
                       tickLine={false}

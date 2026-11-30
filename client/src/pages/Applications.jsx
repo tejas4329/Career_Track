@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import API from '../api/axios';
 import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
@@ -7,6 +7,8 @@ import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { getDomain } from '../config/domains';
 import {
   Briefcase,
   Plus,
@@ -20,6 +22,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Play,
 } from 'lucide-react';
 
 const APPLICATION_STATUSES = [
@@ -33,6 +36,7 @@ const APPLICATION_STATUSES = [
 ];
 
 const ROUND_STATUSES = ['Upcoming', 'Completed', 'Cancelled', 'Passed', 'Failed'];
+const ROUND_TYPES = ['Technical', 'OA', 'System Design', 'HR', 'Behavioral', 'Other'];
 
 const PIPELINE_STAGES = [
   { key: 'Saved', label: 'Saved' },
@@ -45,7 +49,11 @@ const PIPELINE_STAGES = [
 
 const Applications = () => {
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const domainCfg = getDomain(user?.domain);
   const [applications, setApplications] = useState([]);
+  const [preppingRoundId, setPreppingRoundId] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Filters & Search
@@ -85,6 +93,7 @@ const Applications = () => {
   // Form State for Interview Round
   const [roundFormData, setRoundFormData] = useState({
     roundName: '',
+    roundType: 'Technical',
     date: new Date().toISOString().split('T')[0],
     status: 'Upcoming',
     notes: '',
@@ -233,6 +242,7 @@ const Applications = () => {
     setRoundFormErrors({});
     setRoundFormData({
       roundName: '',
+      roundType: 'Technical',
       date: new Date().toISOString().split('T')[0],
       status: 'Upcoming',
       notes: '',
@@ -246,6 +256,7 @@ const Applications = () => {
     setRoundFormErrors({});
     setRoundFormData({
       roundName: round.roundName,
+      roundType: round.roundType || 'Technical',
       date: round.date ? new Date(round.date).toISOString().split('T')[0] : '',
       status: round.status,
       notes: round.notes || '',
@@ -454,6 +465,17 @@ const Applications = () => {
                         {app.company}
                       </h3>
                       <StatusBadge status={app.status} />
+                      {(app.source === 'catalog' || Boolean(app.catalogJobId)) && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          From catalog
+                        </span>
+                      )}
+                      {(app.source === 'live' || Boolean(app.liveJobId)) && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>Live</span>
+                        </span>
+                      )}
                       {app.jobUrl && (
                         <a
                           href={app.jobUrl}
@@ -555,49 +577,125 @@ const Applications = () => {
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {rounds.map((round) => (
-                          <div
-                            key={round._id}
-                            className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs flex flex-col justify-between space-y-2"
-                          >
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between">
-                                <span className="font-bold text-slate-900 text-sm">
-                                  {round.roundName}
-                                </span>
-                                <StatusBadge status={round.status} />
+                        {rounds.map((round) => {
+                          const statusLower = (round.status || '').toLowerCase();
+                          const roundDate = round.date ? new Date(round.date) : null;
+                          const roundDay =
+                            roundDate && !Number.isNaN(roundDate.getTime())
+                              ? Date.UTC(
+                                  roundDate.getUTCFullYear(),
+                                  roundDate.getUTCMonth(),
+                                  roundDate.getUTCDate()
+                                )
+                              : null;
+                          const nowDate = new Date();
+                          const todayDay = Date.UTC(
+                            nowDate.getUTCFullYear(),
+                            nowDate.getUTCMonth(),
+                            nowDate.getUTCDate()
+                          );
+                          const isNeedsUpdate =
+                            (statusLower === 'upcoming' || statusLower === 'scheduled') &&
+                            roundDay !== null &&
+                            roundDay < todayDay;
+
+                          return (
+                            <div
+                              key={round._id}
+                              className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs flex flex-col justify-between space-y-2"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="font-bold text-slate-900 text-sm truncate">
+                                      {round.roundName}
+                                    </span>
+                                    {round.roundType && (
+                                      <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                        {round.roundType}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <StatusBadge status={isNeedsUpdate ? 'Needs update' : round.status} />
+                                </div>
+
+                                <div className="text-xs text-slate-600 flex items-center gap-1">
+                                  <Calendar className="w-3 h-3 text-slate-500" />
+                                  <span>Date: {new Date(round.date).toLocaleDateString()}</span>
+                                </div>
+
+                                {round.notes && (
+                                  <p className="text-xs text-slate-600 pt-0.5">{round.notes}</p>
+                                )}
                               </div>
 
-                              <div className="text-xs text-slate-600 flex items-center gap-1">
-                                <Calendar className="w-3 h-3 text-slate-500" />
-                                <span>Date: {new Date(round.date).toLocaleDateString()}</span>
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                {(statusLower === 'upcoming' || statusLower === 'scheduled') &&
+                                (round.roundType === 'Technical' ||
+                                  round.roundType === 'OA' ||
+                                  (!round.roundType &&
+                                    /\b(technical|tech|oa|online assessment|coding|sql)\b/i.test(
+                                      round.roundName || ''
+                                    ))) ? (
+                                  <button
+                                    type="button"
+                                    disabled={preppingRoundId === round._id}
+                                    onClick={async () => {
+                                      setPreppingRoundId(round._id);
+                                      try {
+                                        const res = await API.post('/mocks', {
+                                          preset: 'quick_10',
+                                          topics: domainCfg.questionTopics || [],
+                                          sourceLabel: `${app.company} · ${round.roundName}`,
+                                        });
+                                        const attemptId = res.data?.data?.attemptId;
+                                        navigate(
+                                          attemptId
+                                            ? `/interview?tab=mocks&mockId=${attemptId}`
+                                            : '/interview?tab=mocks'
+                                        );
+                                      } catch (err) {
+                                        showToast(
+                                          err.response?.data?.message || 'Could not start mock prep',
+                                          'error'
+                                        );
+                                      } finally {
+                                        setPreppingRoundId(null);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 disabled:opacity-50 transition-colors cursor-pointer"
+                                  >
+                                    <Play className="w-3 h-3" />
+                                    {preppingRoundId === round._id
+                                      ? 'Starting...'
+                                      : 'Prep for this round'}
+                                  </button>
+                                ) : (
+                                  <span />
+                                )}
+
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    onClick={() => handleOpenEditRoundModal(app._id, round)}
+                                    className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                    title="Edit round"
+                                    aria-label={`Edit ${round.roundName}`}
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={() => setDeleteRoundConfirm({ appId: app._id, roundId: round._id })}
+                                    className="p-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                                    title="Delete round"
+                                    aria-label={`Delete ${round.roundName}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </div>
-
-                              {round.notes && (
-                                <p className="text-xs text-slate-600 pt-0.5">{round.notes}</p>
-                              )}
                             </div>
-
-                            <div className="flex items-center justify-end gap-1 pt-2 border-t border-slate-100">
-                              <button
-                                onClick={() => handleOpenEditRoundModal(app._id, round)}
-                                className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                                title="Edit round"
-                                aria-label={`Edit ${round.roundName}`}
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => setDeleteRoundConfirm({ appId: app._id, roundId: round._id })}
-                                className="p-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-                                title="Delete round"
-                                aria-label={`Delete ${round.roundName}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -850,7 +948,22 @@ const Applications = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Round Type
+                  </label>
+                  <select
+                    value={roundFormData.roundType}
+                    onChange={(e) => setRoundFormData({ ...roundFormData, roundType: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                  >
+                    {ROUND_TYPES.map((rt) => (
+                      <option key={rt} value={rt}>{rt}</option>
+                    ))}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                     Date

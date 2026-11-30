@@ -4,6 +4,8 @@ import PageHeader from '../components/common/PageHeader';
 import EmptyState from '../components/common/EmptyState';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { getDomain } from '../config/domains';
 import {
   Code2,
   Sparkles,
@@ -106,6 +108,7 @@ const getSkillCategory = (skillName) => {
 
 const Skills = () => {
   const { showToast } = useToast();
+  const { user } = useAuth();
   const [skills, setSkills] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // 'all' | 'needsAttention' | 'coreOnly'
@@ -131,7 +134,7 @@ const Skills = () => {
 
   useEffect(() => {
     fetchSkills();
-  }, []);
+  }, [user?.domain]);
 
   const handleSelfRatingSubmit = async (e) => {
     e.preventDefault();
@@ -156,7 +159,15 @@ const Skills = () => {
     }
   };
 
-  const skillList = skills ? Object.values(skills) : [];
+  const activeDomainKey = user?.domain || (user?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+  const activeDomain = getDomain(activeDomainKey);
+  const domainSkillNames = new Set((activeDomain?.skills || []).map((s) => s.name.toLowerCase()));
+
+  const rawSkillList = skills ? Object.values(skills) : [];
+  const skillList =
+    domainSkillNames.size > 0
+      ? rawSkillList.filter((s) => domainSkillNames.has((s.name || '').toLowerCase()))
+      : rawSkillList;
   const needsAttentionCount = skillList.filter((s) => (s.calculatedLevel ?? 0) < 40).length;
   const coreCount = skillList.filter((s) => s.isCore).length;
 

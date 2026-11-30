@@ -1,5 +1,6 @@
 import { SUPPORTED_SKILLS as LEGACY_SUPPORTED_SKILLS, IMPLIED_SKILLS, getSkillRoleConfig } from '../config/roleRequirements.js';
-import { getDomain } from '../config/domains.js';
+import { DOMAINS, getDomain } from '../config/domains.js';
+import { normalizeSkillName, getSkillAliases } from '../config/skillAliases.js';
 
 export const SUPPORTED_SKILLS = [
   ...LEGACY_SUPPORTED_SKILLS,
@@ -11,31 +12,35 @@ export const SUPPORTED_SKILLS = [
 ];
 
 // Helper to check if a project directly matches a skill
-const matchesDirectSkill = (proj, lowerSkill) => {
+const matchesDirectSkill = (proj, skillName) => {
+  const canonicalLower = normalizeSkillName(skillName).toLowerCase();
+  const lowerSkill = skillName.toLowerCase();
+  const aliases = getSkillAliases(skillName);
+
   const techMatch =
     proj.technologies &&
     proj.technologies.some((t) => {
       const lowerT = t.toLowerCase().trim();
-      if (lowerT === lowerSkill) return true;
-      if (lowerSkill === 'express.js' && lowerT === 'express') return true;
-      if (lowerSkill === 'express' && lowerT === 'express.js') return true;
+      const normalizedT = normalizeSkillName(t).toLowerCase();
+      if (normalizedT === canonicalLower || lowerT === lowerSkill) return true;
+      if (aliases.includes(lowerT)) return true;
       if (lowerSkill === 'react' && lowerT === 'react.js') return true;
-      if (lowerSkill === 'node.js' && lowerT === 'nodejs') return true;
       if (lowerSkill === 'python (pandas)' && (lowerT === 'pandas' || lowerT === 'python (pandas)' || lowerT === 'python')) return true;
       if (lowerSkill === 'power bi' && (lowerT === 'powerbi' || lowerT === 'power bi' || lowerT === 'tableau')) return true;
       if (lowerSkill === 'excel' && (lowerT === 'excel' || lowerT === 'sheets' || lowerT === 'spreadsheets' || lowerT === 'vlookup')) return true;
       if (lowerSkill === 'statistics' && (lowerT === 'stats' || lowerT === 'statistics' || lowerT === 'probability')) return true;
       if (lowerSkill === 'data cleaning' && (lowerT === 'data cleaning' || lowerT === 'cleaning' || lowerT === 'etl' || lowerT === 'wrangling')) return true;
-      if (lowerSkill === 'sql' && (lowerT === 'sql' || lowerT === 'postgres' || lowerT === 'postgresql' || lowerT === 'mysql')) return true;
+      if (lowerSkill === 'sql' && (normalizedT === 'postgresql' || lowerT === 'sql' || lowerT === 'mysql')) return true;
       if (lowerSkill === 'git' && lowerT.includes('github')) return false;
       if (lowerT === 'git' && lowerSkill.includes('github')) return false;
       return (
-        (lowerT.length > 3 && lowerSkill.includes(lowerT)) ||
-        (lowerSkill.length > 3 && lowerT.includes(lowerSkill))
+        (lowerT.length > 3 && canonicalLower.includes(lowerT)) ||
+        (canonicalLower.length > 3 && lowerT.includes(canonicalLower))
       );
     });
 
-  const descMatch = proj.description && proj.description.toLowerCase().includes(lowerSkill);
+  const lowerDesc = proj.description ? proj.description.toLowerCase() : '';
+  const descMatch = lowerDesc && aliases.some((alias) => lowerDesc.includes(alias));
   return Boolean(techMatch || descMatch);
 };
 
@@ -46,21 +51,25 @@ const matchesImpliedSource = (proj, source) => {
   }
 
   const lowerSource = source.toLowerCase().trim();
+  const normSource = normalizeSkillName(source).toLowerCase();
+  const sourceAliases = getSkillAliases(source);
+
   const techMatch =
     proj.technologies &&
     proj.technologies.some((t) => {
       const lowerT = t.toLowerCase().trim();
-      if (lowerT === lowerSource) return true;
-      if (lowerSource === 'express' && (lowerT === 'express.js' || lowerT === 'express')) return true;
-      if (lowerSource === 'express.js' && (lowerT === 'express' || lowerT === 'express.js')) return true;
+      const normalizedT = normalizeSkillName(t).toLowerCase();
+      if (normalizedT === normSource || lowerT === lowerSource) return true;
+      if (sourceAliases.includes(lowerT)) return true;
       if (lowerSource === 'tailwind css' && (lowerT === 'tailwind' || lowerT === 'tailwindcss')) return true;
       return (
-        (lowerT.length > 3 && lowerSource.includes(lowerT)) ||
-        (lowerSource.length > 3 && lowerT.includes(lowerSource))
+        (lowerT.length > 3 && normSource.includes(lowerT)) ||
+        (normSource.length > 3 && lowerT.includes(normSource))
       );
     });
 
-  const descMatch = proj.description && proj.description.toLowerCase().includes(lowerSource);
+  const lowerDesc = proj.description ? proj.description.toLowerCase() : '';
+  const descMatch = lowerDesc && sourceAliases.some((alias) => lowerDesc.includes(alias));
   return Boolean(techMatch || descMatch);
 };
 
@@ -72,28 +81,47 @@ export const calculateSkillLevels = (
   domainOrKey = null
 ) => {
   const skillResults = {};
-  const targetRole = user?.targetRole || 'Backend Developer';
+  const hasExplicitDomain = Boolean(
+    domainOrKey ||
+      (user?.domain && DOMAINS[user.domain]) ||
+      user?.targetRole === 'MERN Developer' ||
+      user?.targetRole === 'Data Analyst'
+  );
 
   const domainKey =
-    domainOrKey?.key || (typeof domainOrKey === 'string' ? domainOrKey : user?.domain) ||
+    domainOrKey?.key ||
+    (typeof domainOrKey === 'string' ? domainOrKey : user?.domain) ||
     (user?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
   const domain = getDomain(domainKey);
+  const targetRole = hasExplicitDomain ? domain.name : user?.targetRole || 'Backend Developer';
 
-  // Focus evaluation on the domain's skills plus any explicit skills in user profile
-  const domainSkillNames = domain?.skills?.map((s) => s.name) || [];
-  const userSkillNames = (user?.skills || []).map((s) => (typeof s === 'string' ? s : s?.name)).filter(Boolean);
-  const skillsToProcess = Array.from(new Set([...SUPPORTED_SKILLS, ...domainSkillNames, ...userSkillNames]));
+  // In domain mode, evaluate strictly the selected domain's skills; keep legacy list only for legacy callers
+  const domainSkillNames = (domain?.skills || []).map((s) => normalizeSkillName(s.name));
+  const userSkillNames = (user?.skills || [])
+    .map((s) => normalizeSkillName(typeof s === 'string' ? s : s?.name))
+    .filter(Boolean);
+  const skillsToProcess = hasExplicitDomain
+    ? Array.from(new Set(domainSkillNames))
+    : Array.from(new Set([...LEGACY_SUPPORTED_SKILLS, ...userSkillNames]));
 
   skillsToProcess.forEach((skillName) => {
     let evidencePoints = 0;
     const evidenceList = [];
     const lowerSkill = skillName.toLowerCase();
+    const canonicalLower = normalizeSkillName(skillName).toLowerCase();
+    const skillAliases = getSkillAliases(skillName);
 
-    // 1. Projects Evidence (Direct & Implied)
+    // 1. Projects Evidence (Direct & Implied), deduplicating alias implying sources
     const implyingSources = [];
+    const seenSourceNorms = new Set();
     Object.entries(IMPLIED_SKILLS).forEach(([source, impliedList]) => {
-      if (impliedList.some((s) => s.toLowerCase() === lowerSkill)) {
-        implyingSources.push(source);
+      const matchesTarget = impliedList.some((s) => normalizeSkillName(s).toLowerCase() === canonicalLower);
+      if (matchesTarget) {
+        const normSource = normalizeSkillName(source).toLowerCase();
+        if (!seenSourceNorms.has(normSource)) {
+          seenSourceNorms.add(normSource);
+          implyingSources.push(source);
+        }
       }
     });
 
@@ -107,7 +135,7 @@ export const calculateSkillLevels = (
     });
 
     projects.forEach((proj) => {
-      const isDirect = matchesDirectSkill(proj, lowerSkill);
+      const isDirect = matchesDirectSkill(proj, skillName);
       let isImplied = false;
 
       implyingSources.forEach((src) => {
@@ -194,8 +222,19 @@ export const calculateSkillLevels = (
     const certList = certifications || user?.certifications || [];
     let certMatchCount = 0;
     certList.forEach((cert) => {
-      const nameMatch = cert.name && cert.name.toLowerCase().includes(lowerSkill);
-      const skillMatch = cert.relatedSkills && cert.relatedSkills.some((s) => s.toLowerCase().includes(lowerSkill));
+      const lowerCertName = cert.name ? cert.name.toLowerCase() : '';
+      const nameMatch = lowerCertName && skillAliases.some((alias) => lowerCertName.includes(alias));
+      const skillMatch =
+        cert.relatedSkills &&
+        cert.relatedSkills.some((s) => {
+          const lowerRel = s.toLowerCase().trim();
+          const normRel = normalizeSkillName(s).toLowerCase();
+          return (
+            normRel === canonicalLower ||
+            skillAliases.includes(lowerRel) ||
+            lowerRel.includes(canonicalLower)
+          );
+        });
       if (nameMatch || skillMatch) {
         certMatchCount++;
       }
@@ -207,10 +246,11 @@ export const calculateSkillLevels = (
       evidenceList.push(`Verified in ${certMatchCount} certification(s)`);
     }
 
-    // 4. Optional Self Rating Evidence
-    const selfRatingObj = (user?.skills || []).find(
-      (s) => typeof s === 'object' && s.name && s.name.toLowerCase() === lowerSkill
-    );
+    // 4. Optional Self Rating Evidence (prefer exact canonical entry, fallback to normalized alias)
+    const userSkillEntries = (user?.skills || []).filter((s) => typeof s === 'object' && s.name);
+    const selfRatingObj =
+      userSkillEntries.find((s) => s.name.toLowerCase() === lowerSkill) ||
+      userSkillEntries.find((s) => normalizeSkillName(s.name).toLowerCase() === canonicalLower);
     const selfRatingString = typeof selfRatingObj === 'object' ? selfRatingObj.rating : null;
 
     if (selfRatingString) {
@@ -226,10 +266,13 @@ export const calculateSkillLevels = (
       evidenceList.push('No project or certification proof logged yet');
     }
 
+    const dedupedEvidence = Array.from(new Set(evidenceList));
     const calculatedLevel = Math.min(100, Math.round(evidencePoints));
 
     // Determine isCore and requiredLevel from domain if present, else fallback
-    const domainSkill = domain?.skills?.find((s) => s.name?.toLowerCase() === lowerSkill);
+    const domainSkill = domain?.skills?.find(
+      (s) => normalizeSkillName(s.name).toLowerCase() === canonicalLower
+    );
     let isCore, requiredLevel;
     if (domainSkill) {
       isCore = Boolean(domainSkill.core);
@@ -244,7 +287,7 @@ export const calculateSkillLevels = (
       name: skillName,
       calculatedLevel,
       selfRating: selfRatingString || 'Not Set',
-      evidence: evidenceList,
+      evidence: dedupedEvidence,
       isCore,
       core: isCore,
       requiredLevel,

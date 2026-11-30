@@ -5,6 +5,7 @@ import DSAProblem from '../models/DSAProblem.js';
 import Project from '../models/Project.js';
 import Application from '../models/Application.js';
 import { calculateReadiness } from './readinessCalculator.js';
+import { getCatalogReadinessContext } from './catalogService.js';
 
 /**
  * Capture or ensure today's readiness score snapshot for a user (upsert if not exists).
@@ -42,15 +43,17 @@ export const takeSnapshotForUser = async (userId, providedData = {}) => {
       throw new Error(`User not found for snapshot: ${userId}`);
     }
 
-    readiness = calculateReadiness(user, projects, dsaProblems, applications);
+    const domainKey = user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+    const catalogContext = await getCatalogReadinessContext(domainKey);
+    readiness = calculateReadiness(user, projects, dsaProblems, applications, catalogContext);
   }
 
   const score = Math.min(100, Math.max(0, Math.round(readiness.overallReadiness || 0)));
   const breakdown = {
-    dsa: Math.min(100, Math.max(0, Math.round(readiness.breakdown?.DSA ?? 0))),
-    projects: Math.min(100, Math.max(0, Math.round(readiness.breakdown?.Projects ?? 0))),
-    applications: Math.min(100, Math.max(0, Math.round(readiness.breakdown?.Applications ?? 0))),
-    skills: Math.min(100, Math.max(0, Math.round(readiness.skillsScore ?? 0))),
+    dsa: Math.min(100, Math.max(0, Math.round(readiness.breakdown?.practice ?? readiness.breakdown?.DSA ?? 0))),
+    projects: Math.min(100, Math.max(0, Math.round(readiness.breakdown?.projects ?? readiness.breakdown?.Projects ?? 0))),
+    applications: Math.min(100, Math.max(0, Math.round(readiness.breakdown?.applications ?? readiness.breakdown?.Applications ?? 0))),
+    skills: Math.min(100, Math.max(0, Math.round(readiness.skillsScore ?? readiness.breakdown?.skills ?? 0))),
   };
 
   try {

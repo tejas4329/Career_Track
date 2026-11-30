@@ -11,6 +11,8 @@ export const DOMAINS = {
     practice: {
       label: 'DSA',
       targetCount: 150,
+      catalogSheet: 'core75',
+      catalogSheetLabel: 'Core 75',
       topics: [
         'Arrays',
         'Strings',
@@ -36,7 +38,7 @@ export const DOMAINS = {
       { name: 'Git', category: 'Tools', target: 70, core: true, keywords: ['git', 'github'] },
       { name: 'HTML', category: 'Frontend', target: 70, core: false, keywords: ['html'] },
       { name: 'CSS', category: 'Frontend', target: 70, core: false, keywords: ['css', 'tailwind'] },
-      { name: 'Express.js', category: 'Backend', target: 70, core: false, keywords: ['express'] },
+      { name: 'Express.js', category: 'Backend', target: 70, core: true, keywords: ['express'] },
       { name: 'SQL', category: 'Database', target: 60, core: false, keywords: ['sql'] },
       { name: 'Python', category: 'Language', target: 60, core: false, keywords: ['python'] },
     ],
@@ -48,6 +50,7 @@ export const DOMAINS = {
       'Database Modeling & Indexing',
       'DSA & Problem Solving',
     ],
+    questionTopics: ['JavaScript', 'React', 'Node.js', 'Express', 'MongoDB', 'REST'],
   },
   data_analyst: {
     key: 'data_analyst',
@@ -61,6 +64,8 @@ export const DOMAINS = {
     practice: {
       label: 'SQL and Python practice',
       targetCount: 100,
+      catalogSheet: 'sql30',
+      catalogSheetLabel: 'SQL 30',
       topics: [
         'Joins',
         'Aggregation',
@@ -90,6 +95,7 @@ export const DOMAINS = {
       'Dashboard Design & Storytelling',
       'Business Metrics & KPIs',
     ],
+    questionTopics: ['SQL', 'Statistics', 'Excel', 'Python-pandas', 'Metrics'],
   },
 };
 

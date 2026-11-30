@@ -1,3 +1,7 @@
+import { SKILL_ALIASES, normalizeSkillName, getSkillAliases } from './skillAliases.js';
+
+export { SKILL_ALIASES, normalizeSkillName, getSkillAliases };
+
 export const DOMAINS = {
   mern: {
     key: 'mern',
@@ -11,6 +15,8 @@ export const DOMAINS = {
     practice: {
       label: 'DSA',
       targetCount: 150,
+      catalogSheet: 'core75',
+      catalogSheetLabel: 'Core 75',
       topics: [
         'Arrays',
         'Strings',
@@ -33,7 +39,7 @@ export const DOMAINS = {
       { name: 'Git', category: 'Tools', target: 70, core: true, keywords: ['git', 'github'] },
       { name: 'HTML', category: 'Frontend', target: 70, core: false, keywords: ['html'] },
       { name: 'CSS', category: 'Frontend', target: 70, core: false, keywords: ['css', 'tailwind'] },
-      { name: 'Express.js', category: 'Backend', target: 70, core: false, keywords: ['express'] },
+      { name: 'Express.js', category: 'Backend', target: 70, core: true, keywords: ['express'] },
       { name: 'SQL', category: 'Database', target: 60, core: false, keywords: ['sql'] },
       { name: 'Python', category: 'Language', target: 60, core: false, keywords: ['python'] },
     ],
@@ -45,6 +51,7 @@ export const DOMAINS = {
       'Database Modeling & Indexing',
       'DSA & Problem Solving',
     ],
+    questionTopics: ['JavaScript', 'React', 'Node.js', 'Express', 'MongoDB', 'REST'],
     suggestionRules: [
       {
         id: 'mern-react-low',
@@ -96,6 +103,8 @@ export const DOMAINS = {
     practice: {
       label: 'SQL and Python practice',
       targetCount: 100,
+      catalogSheet: 'sql30',
+      catalogSheetLabel: 'SQL 30',
       topics: [
         'Joins',
         'Aggregation',
@@ -121,6 +130,7 @@ export const DOMAINS = {
       'Dashboard Design & Storytelling',
       'Business Metrics & KPIs',
     ],
+    questionTopics: ['SQL', 'Statistics', 'Excel', 'Python-pandas', 'Metrics'],
     suggestionRules: [
       {
         id: 'da-sql-low',
@@ -194,18 +204,21 @@ export const getDomainList = () => {
 export const seedMissingDomainSkills = (currentSkills = [], domainKey = 'mern') => {
   const domain = getDomain(domainKey);
   const existingNames = new Set(
-    (currentSkills || []).map((s) => (typeof s === 'string' ? s.toLowerCase() : s?.name?.toLowerCase()))
+    (currentSkills || [])
+      .map((s) => normalizeSkillName(typeof s === 'string' ? s : s?.name).toLowerCase())
+      .filter(Boolean)
   );
 
   const merged = Array.isArray(currentSkills) ? [...currentSkills] : [];
 
   domain.skills.forEach((skill) => {
-    if (!existingNames.has(skill.name.toLowerCase())) {
+    const normalizedLower = normalizeSkillName(skill.name).toLowerCase();
+    if (!existingNames.has(normalizedLower)) {
       merged.push({
         name: skill.name,
         rating: 'Beginner',
       });
-      existingNames.add(skill.name.toLowerCase());
+      existingNames.add(normalizedLower);
     }
   });
 

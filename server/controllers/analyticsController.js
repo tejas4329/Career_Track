@@ -3,6 +3,7 @@ import DSAProblem from '../models/DSAProblem.js';
 import Project from '../models/Project.js';
 import User from '../models/User.js';
 import { detectStaleData } from '../services/staleDetector.js';
+import { normalizeSkillName } from '../config/skillAliases.js';
 
 // @desc    Get detailed placement analytics & conversion metrics
 // @route   GET /api/analytics
@@ -69,12 +70,17 @@ export const getAnalytics = async (req, res, next) => {
       topicDistribution,
     };
 
-    // 3. Project Technology Distribution
+    // 3. Project Technology Distribution (normalize aliases and deduplicate per project)
     const techDistribution = {};
     projects.forEach((proj) => {
       if (proj.technologies && Array.isArray(proj.technologies)) {
+        const seenForProject = new Set();
         proj.technologies.forEach((tech) => {
-          techDistribution[tech] = (techDistribution[tech] || 0) + 1;
+          const normalized = normalizeSkillName(tech);
+          if (normalized && !seenForProject.has(normalized.toLowerCase())) {
+            seenForProject.add(normalized.toLowerCase());
+            techDistribution[normalized] = (techDistribution[normalized] || 0) + 1;
+          }
         });
       }
     });

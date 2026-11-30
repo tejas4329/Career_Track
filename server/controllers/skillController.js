@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import Project from '../models/Project.js';
 import DSAProblem from '../models/DSAProblem.js';
 import { calculateSkillLevels } from '../services/skillCalculator.js';
+import { getDomain, normalizeSkillName } from '../config/domains.js';
 
 // @desc    Get dynamic skill evidence & ratings for authenticated user
 // @route   GET /api/skills
@@ -20,7 +21,15 @@ export const getSkills = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const calculatedSkills = calculateSkillLevels(user, projects, dsaProblems, user.certifications || []);
+    const domainKey = user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+    const domain = getDomain(domainKey);
+    const calculatedSkills = calculateSkillLevels(
+      user,
+      projects,
+      dsaProblems,
+      user.certifications || [],
+      domain
+    );
 
     return res.json({
       success: true,
@@ -51,23 +60,22 @@ export const updateSelfRating = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    // Update or push skill self-rating
-    const existingIndex = (user.skills || []).findIndex(
-      (s) => typeof s === 'object' && s.name && s.name.toLowerCase() === skillName.toLowerCase()
-    );
+    const normalizedName = normalizeSkillName(skillName);
+    const normalizedLower = normalizedName.toLowerCase();
 
-    if (existingIndex !== -1) {
-      user.skills[existingIndex] = { name: skillName, rating };
-    } else {
-      user.skills.push({ name: skillName, rating });
-    }
+    // Update or push normalized skill self-rating, removing duplicate aliases if present
+    const filteredSkills = (user.skills || []).filter(
+      (s) => !(typeof s === 'object' && s.name && normalizeSkillName(s.name).toLowerCase() === normalizedLower)
+    );
+    filteredSkills.push({ name: normalizedName, rating });
+    user.skills = filteredSkills;
 
     user.markModified('skills');
     await user.save();
 
     return res.json({
       success: true,
-      message: `Self rating for ${skillName} updated to ${rating}`,
+      message: `Self rating for ${normalizedName} updated to ${rating}`,
     });
   } catch (error) {
     next(error);
