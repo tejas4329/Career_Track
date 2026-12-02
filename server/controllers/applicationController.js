@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import Application from '../models/Application.js';
 import { logActivity } from '../utils/createActivity.js';
+import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.js';
+
+const escapeRegex = (s = '') => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // @desc    Get all applications for the authenticated user
 // @route   GET /api/applications
@@ -16,11 +19,12 @@ export const getApplications = async (req, res, next) => {
     }
 
     if (search) {
+      const safeSearch = escapeRegex(search);
       query.$or = [
-        { company: { $regex: search, $options: 'i' } },
-        { role: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
-        { notes: { $regex: search, $options: 'i' } },
+        { company: { $regex: safeSearch, $options: 'i' } },
+        { role: { $regex: safeSearch, $options: 'i' } },
+        { location: { $regex: safeSearch, $options: 'i' } },
+        { notes: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
@@ -55,6 +59,16 @@ export const createApplication = async (req, res, next) => {
         success: false,
         message: 'Company name and job role are required fields',
       });
+    }
+
+    const limitErr = await checkUserResourceLimit(
+      Application,
+      req.user._id,
+      USER_RESOURCE_LIMITS.applications,
+      'job applications'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
     }
 
     const initialStatus = status || 'Applied';
@@ -253,6 +267,13 @@ export const addInterviewRound = async (req, res, next) => {
       return res.status(404).json({
         success: false,
         message: 'Application not found or unauthorized',
+      });
+    }
+
+    if ((application.interviewRounds || []).length >= USER_RESOURCE_LIMITS.roundsPerApplication) {
+      return res.status(400).json({
+        success: false,
+        message: `Limit reached: you can store up to ${USER_RESOURCE_LIMITS.roundsPerApplication} rounds per application.`,
       });
     }
 

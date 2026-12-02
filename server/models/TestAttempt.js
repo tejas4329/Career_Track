@@ -170,6 +170,7 @@ const testAttemptSchema = new mongoose.Schema(
 );
 
 testAttemptSchema.index({ userId: 1, domain: 1, submittedAt: -1 });
+testAttemptSchema.index({ userId: 1, type: 1, status: 1 });
 
 const TestAttempt = mongoose.model('TestAttempt', testAttemptSchema);
 export default TestAttempt;

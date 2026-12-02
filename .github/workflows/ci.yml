@@ -1,0 +1,64 @@
+name: CareerTrack CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  server-tests:
+    name: Server Unit & Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm --prefix server ci
+
+      - name: Verify server syntax
+        run: node --check server/server.js
+
+      - name: Run server unit tests
+        run: npm --prefix server test
+
+      - name: Run Jest + Supertest integration tests
+        run: npm --prefix server run test:integration
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-secret-minimum-32-characters-long
+          CLIENT_URL: http://localhost:5173
+
+  client-build:
+    name: Client Lint & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        run: npm --prefix client ci
+
+      - name: Run oxlint
+        run: npm --prefix client run lint
+
+      - name: Build client production bundle
+        run: npm --prefix client run build
+

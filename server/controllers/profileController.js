@@ -8,6 +8,7 @@ import { DOMAINS, getDomain, seedMissingDomainSkills } from '../config/domains.j
 import { calculateReadiness } from '../services/readinessCalculator.js';
 import { getCatalogReadinessContext } from '../services/catalogService.js';
 import { takeSnapshotForUser } from '../services/snapshotService.js';
+import { USER_RESOURCE_LIMITS, isDemoEmail } from '../config/limits.js';
 
 // @desc    Get logged in user profile
 // @route   GET /api/profile
@@ -54,7 +55,30 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    const { name, domain, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
+    const { name, email, domain, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
+
+    if (
+      isDemoEmail(user.email) &&
+      email &&
+      email.trim().toLowerCase() !== user.email.toLowerCase()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Email and password changes are disabled for demo accounts.',
+      });
+    }
+
+    if (email && email.trim().toLowerCase() !== user.email.toLowerCase()) {
+      const normalized = email.trim().toLowerCase();
+      const existing = await User.findOne({ email: normalized, _id: { $ne: user._id } }).lean();
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: 'Another account already uses this email address',
+        });
+      }
+      user.email = normalized;
+    }
 
     const isDomainChange = domain && ['mern', 'data_analyst'].includes(domain) && user.domain !== domain;
 
@@ -148,6 +172,13 @@ export const addCertification = async (req, res, next) => {
       return res.status(404).json({
         success: false,
         message: 'User profile not found',
+      });
+    }
+
+    if ((user.certifications || []).length >= USER_RESOURCE_LIMITS.certifications) {
+      return res.status(400).json({
+        success: false,
+        message: `Limit reached: you can store up to ${USER_RESOURCE_LIMITS.certifications} certifications. Delete older ones to add more.`,
       });
     }
 

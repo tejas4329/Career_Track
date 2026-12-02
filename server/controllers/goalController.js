@@ -14,6 +14,7 @@ import {
   computeWeeklySummary,
   generateWeeklyPlan,
 } from '../services/goalPlanService.js';
+import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.js';
 
 // @desc    Get all weekly goals for authenticated user
 // @route   GET /api/goals
@@ -125,6 +126,16 @@ export const createGoal = async (req, res, next) => {
         success: false,
         message: 'Goal title, target quantity, and deadline are required',
       });
+    }
+
+    const limitErr = await checkUserResourceLimit(
+      WeeklyGoal,
+      req.user._id,
+      USER_RESOURCE_LIMITS.goals,
+      'weekly goals'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
     }
 
     const finalStart = startDate || weekStart || new Date();
@@ -287,6 +298,16 @@ export const repeatGoal = async (req, res, next) => {
       });
     }
 
+    const limitErr = await checkUserResourceLimit(
+      WeeklyGoal,
+      req.user._id,
+      USER_RESOURCE_LIMITS.goals,
+      'weekly goals'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
+    }
+
     const prevEnd = new Date(goal.endDate || goal.weekEnd || Date.now());
     let nextStart = prevEnd;
     // If previous end is already in the past, start today
@@ -408,6 +429,16 @@ export const getGoalPlan = async (req, res, next) => {
 // @access  Private
 export const acceptGoalPlan = async (req, res, next) => {
   try {
+    const limitErr = await checkUserResourceLimit(
+      WeeklyGoal,
+      req.user._id,
+      USER_RESOURCE_LIMITS.goals,
+      'weekly goals'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
+    }
+
     const { items, templateKeys, targets, week } = req.body || {};
     const userDomain =
       req.user.domain ||

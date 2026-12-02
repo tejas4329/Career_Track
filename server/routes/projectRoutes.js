@@ -7,19 +7,25 @@ import {
   deleteProject,
 } from '../controllers/projectController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { validate } from '../middleware/validate.js';
+import {
+  idParamSchema,
+  projectQuerySchema,
+  createProjectBodySchema,
+  updateProjectBodySchema,
+} from '../validators/schemas.js';
 
 const router = express.Router();
 
-// Apply protect middleware to all Project routes
 router.use(protect);
 
 router.route('/')
-  .get(getProjects)
-  .post(createProject);
+  .get(validate({ query: projectQuerySchema }), getProjects)
+  .post(validate({ body: createProjectBodySchema }), createProject);
 
 router.route('/:id')
-  .get(getProjectById)
-  .put(updateProject)
-  .delete(deleteProject);
+  .get(validate({ params: idParamSchema }), getProjectById)
+  .put(validate({ params: idParamSchema, body: updateProjectBodySchema }), updateProject)
+  .delete(validate({ params: idParamSchema }), deleteProject);
 
 export default router;

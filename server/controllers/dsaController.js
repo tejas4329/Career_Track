@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import DSAProblem from '../models/DSAProblem.js';
 import { logActivity } from '../utils/createActivity.js';
+import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.js';
+
+const escapeRegex = (s = '') => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // @desc    Get all DSA problems for the authenticated user
 // @route   GET /api/dsa
@@ -35,11 +38,12 @@ export const getDSAProblems = async (req, res, next) => {
     }
 
     if (search) {
+      const safeSearch = escapeRegex(search);
       andConditions.push({
         $or: [
-          { problemName: { $regex: search, $options: 'i' } },
-          { notes: { $regex: search, $options: 'i' } },
-          { platform: { $regex: search, $options: 'i' } },
+          { problemName: { $regex: safeSearch, $options: 'i' } },
+          { notes: { $regex: safeSearch, $options: 'i' } },
+          { platform: { $regex: safeSearch, $options: 'i' } },
         ],
       });
     }
@@ -81,6 +85,16 @@ export const createDSAProblem = async (req, res, next) => {
         success: false,
         message: 'Problem name, topic, and difficulty are required fields',
       });
+    }
+
+    const limitErr = await checkUserResourceLimit(
+      DSAProblem,
+      req.user._id,
+      USER_RESOURCE_LIMITS.dsaProblems,
+      'DSA/SQL problems'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
     }
 
     const problem = await DSAProblem.create({

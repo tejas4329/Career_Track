@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import API from '../api/axios';
 import PageHeader from '../components/common/PageHeader';
 import EmptyState from '../components/common/EmptyState';
+import NetworkErrorState from '../components/common/NetworkErrorState';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -111,6 +112,7 @@ const Skills = () => {
   const { user } = useAuth();
   const [skills, setSkills] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState('all'); // 'all' | 'needsAttention' | 'coreOnly'
 
   // Rating Modal
@@ -121,12 +123,15 @@ const Skills = () => {
   const fetchSkills = async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const res = await API.get('/skills');
       if (res.data.success) {
         setSkills(res.data.data);
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to fetch skill evidence', 'error');
+      const msg = err.response?.data?.message || 'Failed to fetch skill evidence';
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -270,6 +275,8 @@ const Skills = () => {
           <SkeletonCard />
           <SkeletonCard />
         </div>
+      ) : loadError ? (
+        <NetworkErrorState title="Could not load skill evidence" message={loadError} onRetry={fetchSkills} />
       ) : skillList.length === 0 ? (
         <EmptyState
           icon={Code2}

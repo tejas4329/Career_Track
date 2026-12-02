@@ -1,0 +1,586 @@
+import { jest } from '@jest/globals';
+import request from 'supertest';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { createApp } from '../../server.js';
+
+import User from '../../models/User.js';
+import CatalogProblem from '../../models/CatalogProblem.js';
+import CatalogJob from '../../models/CatalogJob.js';
+import LiveJob from '../../models/LiveJob.js';
+import GoalTemplate from '../../models/GoalTemplate.js';
+import Question from '../../models/Question.js';
+import QuestionProgress from '../../models/QuestionProgress.js';
+import TestAttempt from '../../models/TestAttempt.js';
+import DSAProblem from '../../models/DSAProblem.js';
+import Application from '../../models/Application.js';
+import WeeklyGoal from '../../models/WeeklyGoal.js';
+
+jest.setTimeout(60000);
+
+let mongoServer;
+let app;
+
+let userAToken;
+let userAId;
+let userBToken;
+let userBId;
+let demoToken;
+
+let seededCatalogProblem;
+let seededCatalogJob;
+let seededLiveJob;
+let seededQuestions = [];
+
+async function seedStaticFixtures() {
+  seededCatalogProblem = await CatalogProblem.create({
+    title: 'Two Sum',
+    slug: 'two-sum',
+    topic: 'Arrays',
+    difficulty: 'easy',
+    platform: 'LeetCode',
+    url: 'https://leetcode.com/problems/two-sum/',
+    sheet: 'core75',
+    domain: 'mern',
+    order: 1,
+  });
+
+  seededCatalogJob = await CatalogJob.create({
+    company: 'Example Corp',
+    slug: 'example-corp-sde-1',
+    title: 'Junior MERN Developer',
+    domain: 'mern',
+    location: 'Remote',
+    level: 'Junior',
+    skills: ['JavaScript', 'React', 'Node.js'],
+    url: 'https://example.com/jobs/mern-1',
+    order: 1,
+  });
+
+  seededLiveJob = await LiveJob.create({
+    externalId: 'live-101',
+    source: 'greenhouse',
+    company: 'Example Live Co',
+    title: 'Graduate Software Engineer',
+    location: 'Remote',
+    url: 'https://example.com/live/101',
+    domain: 'mern',
+    domains: ['mern'],
+    fetchedAt: new Date(),
+  });
+
+  await GoalTemplate.create([
+    {
+      key: 'mern-auto-problems',
+      domain: 'mern',
+      title: 'Solve 5 DSA problems',
+      kind: 'auto',
+      metric: 'problems_solved',
+      target: 5,
+      minTarget: 3,
+      maxTarget: 15,
+      focusSkills: ['JavaScript'],
+      active: true,
+    },
+    {
+      key: 'mern-task-node',
+      domain: 'mern',
+      title: 'Build Express middleware practice',
+      kind: 'task',
+      metric: null,
+      target: 1,
+      focusSkills: ['Node.js'],
+      estimatedMinutes: 45,
+      active: true,
+    },
+  ]);
+
+  seededQuestions = await Question.create([
+    {
+      key: 'mern-js-int-1',
+      domain: 'mern',
+      topic: 'JavaScript',
+      difficulty: 'easy',
+      type: 'mcq',
+      prompt: 'Which array method returns a new array without mutating the original?',
+      options: ['map', 'splice', 'sort'],
+      correctIndex: 0,
+      explanation: 'Array.prototype.map returns a fresh array.',
+      active: true,
+    },
+    {
+      key: 'mern-react-int-2',
+      domain: 'mern',
+      topic: 'React',
+      difficulty: 'medium',
+      type: 'mcq',
+      prompt: 'Which hook runs side effects after commit?',
+      options: ['useMemo', 'useEffect', 'useRef'],
+      correctIndex: 1,
+      explanation: 'useEffect runs after React commits DOM updates.',
+      active: true,
+    },
+    {
+      key: 'mern-node-int-3',
+      domain: 'mern',
+      topic: 'Node.js',
+      difficulty: 'hard',
+      type: 'mcq',
+      prompt: 'Which phase executes setImmediate callbacks?',
+      options: ['check phase', 'timers phase', 'idle phase'],
+      correctIndex: 0,
+      explanation: 'setImmediate runs during the check phase of the event loop.',
+      active: true,
+    },
+  ]);
+}
+
+beforeAll(async () => {
+  mongoServer = await MongoMemoryServer.create();
+  const uri = mongoServer.getUri();
+  process.env.MONGO_URI = uri;
+  await mongoose.connect(uri);
+  app = createApp();
+  await seedStaticFixtures();
+
+  // Register User A & User B
+  const resA = await request(app).post('/api/auth/register').send({
+    name: 'Alice Dev',
+    email: 'alice@example.com',
+    password: 'Password123!',
+    confirmPassword: 'Password123!',
+    domain: 'mern',
+  });
+  userAToken = resA.body.data.token;
+  userAId = resA.body.data._id;
+
+  const resB = await request(app).post('/api/auth/register').send({
+    name: 'Bob Dev',
+    email: 'bob@example.com',
+    password: 'Password123!',
+    confirmPassword: 'Password123!',
+    domain: 'mern',
+  });
+  userBToken = resB.body.data.token;
+  userBId = resB.body.data._id;
+
+  // Create Demo User for demo lock test
+  await User.create({
+    name: 'Demo User',
+    email: 'demo@careertrack.dev',
+    password: 'DemoPassword123!',
+    domain: 'mern',
+    targetRole: 'MERN Developer',
+  });
+  const demoLogin = await request(app).post('/api/auth/login').send({
+    email: 'demo@careertrack.dev',
+    password: 'DemoPassword123!',
+  });
+  demoToken = demoLogin.body.data.token;
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  if (mongoServer) {
+    await mongoServer.stop();
+  }
+});
+
+describe('Health, Auth & Protected Routes', () => {
+  test('GET /api/health verifies active database connection', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.db).toBe('connected');
+  });
+
+  test('Protected routes reject unauthenticated requests with 401', async () => {
+    const protectedEndpoints = [
+      ['get', '/api/auth/me'],
+      ['get', '/api/dashboard'],
+      ['get', '/api/dsa'],
+      ['get', '/api/catalog'],
+      ['get', '/api/projects'],
+      ['get', '/api/applications'],
+      ['get', '/api/goals'],
+      ['get', '/api/skills'],
+      ['get', '/api/readiness'],
+      ['get', '/api/analytics'],
+      ['get', '/api/questions'],
+      ['post', '/api/mocks'],
+      ['get', '/api/me/export'],
+      ['delete', '/api/me'],
+    ];
+
+    for (const [method, url] of protectedEndpoints) {
+      const res = await request(app)[method](url);
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    }
+  });
+
+  test('Auth login, /auth/me, and demo email/password lock work correctly', async () => {
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.email).toBe('alice@example.com');
+
+    // Demo account cannot change password or email
+    const pwBlock = await request(app)
+      .put('/api/settings')
+      .set('Authorization', `Bearer ${demoToken}`)
+      .send({ currentPassword: 'DemoPassword123!', newPassword: 'NewPassword123!' });
+    expect(pwBlock.status).toBe(403);
+
+    const emailBlock = await request(app)
+      .put('/api/profile')
+      .set('Authorization', `Bearer ${demoToken}`)
+      .send({ email: 'hijacked@example.com' });
+    expect(emailBlock.status).toBe(403);
+
+    // Demo account cannot be deleted
+    const delDemo = await request(app)
+      .delete('/api/me')
+      .set('Authorization', `Bearer ${demoToken}`)
+      .send({ password: 'DemoPassword123!' });
+    expect(delDemo.status).toBe(403);
+  });
+});
+
+describe('Zod Validation Error Shape', () => {
+  test('Returns standardized { success: false, message, errors: [{ field, message }] } on invalid payloads', async () => {
+    const badDsa = await request(app)
+      .post('/api/dsa')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ problemName: '', difficulty: 'Impossible' });
+    expect(badDsa.status).toBe(400);
+    expect(badDsa.body.success).toBe(false);
+    expect(Array.isArray(badDsa.body.errors)).toBe(true);
+    expect(badDsa.body.errors[0]).toHaveProperty('field');
+    expect(badDsa.body.errors[0]).toHaveProperty('message');
+
+    const badSkill = await request(app)
+      .post('/api/skills/self-rating')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ skillName: 'React', rating: 'Grandmaster' });
+    expect(badSkill.status).toBe(400);
+    expect(badSkill.body.errors[0].field).toBe('rating');
+
+    const badParam = await request(app)
+      .get('/api/applications/not-an-object-id')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(badParam.status).toBe(400);
+    expect(badParam.body.errors[0].field).toBe('id');
+  });
+});
+
+describe('User Isolation Across Resources', () => {
+  test('User B cannot read, modify, or delete User A problems, projects, applications, goals, or mock tests', async () => {
+    // 1. DSA Problem
+    const dsaRes = await request(app)
+      .post('/api/dsa')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        problemName: 'Binary Search',
+        topic: 'Binary Search',
+        difficulty: 'Easy',
+        status: 'Solved',
+      });
+    expect(dsaRes.status).toBe(201);
+    const problemId = dsaRes.body.data._id;
+
+    expect(
+      (await request(app).get(`/api/dsa/${problemId}`).set('Authorization', `Bearer ${userBToken}`)).status
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .put(`/api/dsa/${problemId}`)
+          .set('Authorization', `Bearer ${userBToken}`)
+          .send({ status: 'Attempted' })
+      ).status
+    ).toBe(404);
+    expect(
+      (await request(app).delete(`/api/dsa/${problemId}`).set('Authorization', `Bearer ${userBToken}`)).status
+    ).toBe(404);
+
+    // 2. Project
+    const projRes = await request(app)
+      .post('/api/projects')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        name: 'CareerTrack Portfolio',
+        description: 'Full-stack MERN tracker',
+        technologies: ['React', 'Node.js', 'MongoDB'],
+        status: 'Completed',
+        githubUrl: 'https://github.com/example/careertrack',
+      });
+    expect(projRes.status).toBe(201);
+    const projectId = projRes.body.data._id;
+    expect(
+      (await request(app).get(`/api/projects/${projectId}`).set('Authorization', `Bearer ${userBToken}`)).status
+    ).toBe(404);
+
+    // 3. Application + embedded Round isolation
+    const appRes = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ company: 'Acme', role: 'SDE 1', status: 'Applied' });
+    expect(appRes.status).toBe(201);
+    const appId = appRes.body.data._id;
+    expect(
+      (await request(app).get(`/api/applications/${appId}`).set('Authorization', `Bearer ${userBToken}`)).status
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .post(`/api/applications/${appId}/rounds`)
+          .set('Authorization', `Bearer ${userBToken}`)
+          .send({ roundName: 'Technical 1' })
+      ).status
+    ).toBe(404);
+
+    // 4. Weekly Goal
+    const goalRes = await request(app)
+      .post('/api/goals')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        title: 'Solve 5 problems',
+        target: 5,
+        metric: 'problems_solved',
+        endDate: new Date(Date.now() + 7 * 86400000).toISOString(),
+      });
+    expect(goalRes.status).toBe(201);
+    const goalId = goalRes.body.data._id;
+    expect(
+      (
+        await request(app)
+          .post(`/api/goals/${goalId}/complete`)
+          .set('Authorization', `Bearer ${userBToken}`)
+          .send({ completed: true })
+      ).status
+    ).toBe(404);
+    expect(
+      (await request(app).delete(`/api/goals/${goalId}`).set('Authorization', `Bearer ${userBToken}`)).status
+    ).toBe(404);
+
+    // User B list endpoints stay isolated
+    const bDsaList = await request(app).get('/api/dsa').set('Authorization', `Bearer ${userBToken}`);
+    expect(bDsaList.body.data.length).toBe(0);
+  });
+});
+
+describe('Readiness Calculation, Goal Plan Rules & Job Save Idempotency', () => {
+  test('GET /api/readiness computes weighted readiness from user activity', async () => {
+    // Mark seeded catalog problem solved for User A
+    const patchCat = await request(app)
+      .patch(`/api/catalog/${seededCatalogProblem._id}/progress`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ status: 'Solved' });
+    expect(patchCat.status).toBe(200);
+
+    const readyA = await request(app)
+      .get('/api/readiness')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(readyA.status).toBe(200);
+    expect(readyA.body.data.overallReadiness).toBeGreaterThan(0);
+
+    // User B with zero progress has lower readiness
+    const readyB = await request(app)
+      .get('/api/readiness')
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(readyB.status).toBe(200);
+    expect(readyB.body.data.overallReadiness).toBeLessThan(readyA.body.data.overallReadiness);
+  });
+
+  test('Goal plan rules suggest items and acceptWeeklyPlan is idempotent', async () => {
+    const planRes = await request(app)
+      .get('/api/goals/plan?week=current')
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(planRes.status).toBe(200);
+    expect(Array.isArray(planRes.body.data.items)).toBe(true);
+    expect(planRes.body.data.items.length).toBeGreaterThan(0);
+
+    const firstAccept = await request(app)
+      .post('/api/goals/plan/accept')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ templateKeys: ['mern-auto-problems', 'mern-task-node'], week: 'current' });
+    expect(firstAccept.status).toBe(201);
+    expect(firstAccept.body.createdCount).toBe(2);
+
+    const secondAccept = await request(app)
+      .post('/api/goals/plan/accept')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ templateKeys: ['mern-auto-problems', 'mern-task-node'], week: 'current' });
+    expect(secondAccept.status).toBe(200);
+    expect(secondAccept.body.createdCount).toBe(0);
+  });
+
+  test('Catalog & Live job save endpoints are idempotent and prevent duplicate saved applications', async () => {
+    const saveCat1 = await request(app)
+      .post(`/api/jobs/catalog/${seededCatalogJob._id}/save`)
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(saveCat1.status).toBe(201);
+    expect(saveCat1.body.alreadySaved).toBe(false);
+
+    const saveCat2 = await request(app)
+      .post(`/api/jobs/catalog/${seededCatalogJob._id}/save`)
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(saveCat2.status).toBe(200);
+    expect(saveCat2.body.alreadySaved).toBe(true);
+    expect(saveCat2.body.data._id).toBe(saveCat1.body.data._id);
+
+    const saveLive1 = await request(app)
+      .post(`/api/jobs/live/${seededLiveJob._id}/save`)
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(saveLive1.status).toBe(201);
+
+    const saveLive2 = await request(app)
+      .post(`/api/jobs/live/${seededLiveJob._id}/save`)
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(saveLive2.status).toBe(200);
+    expect(saveLive2.body.alreadySaved).toBe(true);
+  });
+});
+
+describe('Quizzes, Timed Mocks, Negative Marking & Deadline Enforcement', () => {
+  test('Topic quiz hides answers before submit, grades on server, and schedules wrong items for revision', async () => {
+    const startRes = await request(app)
+      .post('/api/quizzes')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ topic: 'JavaScript', count: 1, difficulty: 'easy' });
+    expect(startRes.status).toBe(201);
+    expect(startRes.body.data.questions[0].correctIndex).toBeNull();
+
+    const attemptId = startRes.body.data.attemptId;
+    const qId = startRes.body.data.questions[0]._id;
+
+    // Submit wrong option (1 instead of 0) — verify User B cannot submit User A's quiz
+    const submitOther = await request(app)
+      .post(`/api/quizzes/${attemptId}/submit`)
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ answers: [{ questionId: qId, selectedIndex: 0 }] });
+    expect(submitOther.status).toBe(404);
+
+    const submitRes = await request(app)
+      .post(`/api/quizzes/${attemptId}/submit`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ answers: [{ questionId: qId, selectedIndex: 1 }] });
+    expect(submitRes.status).toBe(200);
+    expect(submitRes.body.data.score).toBe(0);
+    expect(submitRes.body.data.results[0].correctIndex).toBe(0);
+
+    const progress = await QuestionProgress.findOne({ userId: userAId, questionId: qId }).lean();
+    expect(progress.status).toBe('needs revision');
+    expect(progress.nextReviewDate).toBeTruthy();
+
+    // User B's Question Bank progress remains untouched and answers stay hidden
+    const qListB = await request(app)
+      .get('/api/questions')
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(qListB.status).toBe(200);
+    const bQuestion = qListB.body.data.find((q) => String(q._id) === String(qId));
+    expect(bQuestion.progress.status).toBe('not_started');
+    expect(bQuestion.correctIndex).toBeNull();
+  });
+
+  test('Mock test supports negative marking, resume state, user isolation, and strict deadline enforcement', async () => {
+    // 1. Start mock with negative marking (-0.25)
+    const startMock = await request(app)
+      .post('/api/mocks')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        preset: 'quick_10',
+        negativeMarking: true,
+        negativePenalty: 0.25,
+      });
+    expect(startMock.status).toBe(201);
+    const mockId = startMock.body.data.attemptId;
+    const qs = startMock.body.data.questions;
+    expect(qs.length).toBe(3);
+    expect(qs.every((q) => q.correctIndex === null)).toBe(true);
+
+    // 2. Autosave Q0 (correct: 0) and Q1 (wrong: 0 instead of 1), flag Q2
+    const patch0 = await request(app)
+      .patch(`/api/mocks/${mockId}/answer`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ questionId: qs[0]._id, selectedIndex: qs[0].key === 'mern-react-int-2' ? 1 : 0 });
+    expect(patch0.status).toBe(200);
+
+    const patch1 = await request(app)
+      .patch(`/api/mocks/${mockId}/answer`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ questionId: qs[1]._id, selectedIndex: 2, flagged: true });
+    expect(patch1.status).toBe(200);
+
+    // 3. Resume state works for owner, blocked for User B
+    const stateA = await request(app)
+      .get(`/api/mocks/${mockId}/state`)
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(stateA.status).toBe(200);
+    expect(stateA.body.data.remainingSeconds).toBeGreaterThan(0);
+
+    const stateB = await request(app)
+      .get(`/api/mocks/${mockId}/state`)
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(stateB.status).toBe(404);
+
+    // 4. Simulate expired deadline in DB -> subsequent PATCH is rejected & submit marks 'expired' using saved answers only
+    await TestAttempt.updateOne({ _id: mockId }, { $set: { deadline: new Date(Date.now() - 5000) } });
+
+    const latePatch = await request(app)
+      .patch(`/api/mocks/${mockId}/answer`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ questionId: qs[2]._id, selectedIndex: 0 });
+    expect(latePatch.status).toBe(400);
+    expect(latePatch.body.expired).toBe(true);
+
+    const expiredSubmit = await request(app)
+      .post(`/api/mocks/${mockId}/submit`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        answers: qs.map((q) => ({ questionId: q._id, selectedIndex: 0 })), // late payload ignored!
+      });
+    expect(expiredSubmit.status).toBe(200);
+    expect(expiredSubmit.body.data.status).toBe('expired');
+    // Pre-deadline saved: 1 correct (+1), 1 wrong (-0.25), 1 unanswered (0) => rawScore 0.75 / 3 => score 25%
+    expect(expiredSubmit.body.data.correctCount).toBe(1);
+    expect(expiredSubmit.body.data.rawScore).toBe(0.75);
+    expect(expiredSubmit.body.data.score).toBe(25);
+  });
+});
+
+describe('Account Data Export & Deletion (/api/me)', () => {
+  test('GET /api/me/export returns full JSON and DELETE /api/me deletes user + all collections with password confirmation', async () => {
+    const exportRes = await request(app)
+      .get('/api/me/export')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.headers['content-disposition']).toContain('careertrack-export.json');
+    expect(exportRes.body.data.user.email).toBe('alice@example.com');
+    expect(exportRes.body.data.dsaProblems.length).toBeGreaterThan(0);
+
+    // Wrong password rejected
+    const badDel = await request(app)
+      .delete('/api/me')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ password: 'WrongPassword!' });
+    expect(badDel.status).toBe(401);
+
+    // Correct password removes user and all owned data
+    const goodDel = await request(app)
+      .delete('/api/me')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ password: 'Password123!' });
+    expect(goodDel.status).toBe(200);
+
+    expect(await User.findById(userAId)).toBeNull();
+    expect(await DSAProblem.countDocuments({ userId: userAId })).toBe(0);
+    expect(await Application.countDocuments({ userId: userAId })).toBe(0);
+    expect(await WeeklyGoal.countDocuments({ userId: userAId })).toBe(0);
+    expect(await TestAttempt.countDocuments({ userId: userAId })).toBe(0);
+    expect(await QuestionProgress.countDocuments({ userId: userAId })).toBe(0);
+  });
+});
+

@@ -8,6 +8,13 @@ import {
   getDomainsConfig,
 } from '../controllers/profileController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { validate } from '../middleware/validate.js';
+import {
+  updateProfileBodySchema,
+  createCertBodySchema,
+  updateCertBodySchema,
+  certParamsSchema,
+} from '../validators/schemas.js';
 
 const router = express.Router();
 
@@ -19,14 +26,14 @@ router.use(protect);
 
 router.route('/')
   .get(getProfile)
-  .put(updateProfile);
+  .put(validate({ body: updateProfileBodySchema }), updateProfile);
 
 // Embedded Certifications
 router.route('/certifications')
-  .post(addCertification);
+  .post(validate({ body: createCertBodySchema }), addCertification);
 
 router.route('/certifications/:certId')
-  .put(updateCertification)
-  .delete(deleteCertification);
+  .put(validate({ params: certParamsSchema, body: updateCertBodySchema }), updateCertification)
+  .delete(validate({ params: certParamsSchema }), deleteCertification);
 
 export default router;

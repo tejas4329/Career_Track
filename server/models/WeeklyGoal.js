@@ -119,5 +119,11 @@ weeklyGoalSchema.pre('save', function (next) {
   next();
 });
 
+weeklyGoalSchema.index(
+  { userId: 1, templateKey: 1, weekStart: 1 },
+  { unique: true, partialFilterExpression: { templateKey: { $type: 'string' } } }
+);
+weeklyGoalSchema.index({ userId: 1, createdAt: -1 });
+
 const WeeklyGoal = mongoose.model('WeeklyGoal', weeklyGoalSchema);
 export default WeeklyGoal;

@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import { seedUserData } from '../services/seedService.js';
 import { getDomain } from '../config/domains.js';
+import { isDemoEmail } from '../config/limits.js';
 
 // @desc    Get user settings
 // @route   GET /api/settings
@@ -32,7 +33,29 @@ export const updateSettings = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const { name, currentPassword, newPassword } = req.body;
+    const { name, email, currentPassword, newPassword } = req.body;
+
+    if (
+      isDemoEmail(user.email) &&
+      (newPassword || (email && email.trim().toLowerCase() !== user.email.toLowerCase()))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Email and password changes are disabled for demo accounts.',
+      });
+    }
+
+    if (email && email.trim().toLowerCase() !== user.email.toLowerCase()) {
+      const normalized = email.trim().toLowerCase();
+      const taken = await User.findOne({ email: normalized, _id: { $ne: user._id } }).lean();
+      if (taken) {
+        return res.status(409).json({
+          success: false,
+          message: 'Another account already uses this email address',
+        });
+      }
+      user.email = normalized;
+    }
 
     if (name) user.name = name;
     const domainObj = getDomain(user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern'));

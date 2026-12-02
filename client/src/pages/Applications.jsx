@@ -5,6 +5,7 @@ import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
 import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import NetworkErrorState from '../components/common/NetworkErrorState';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -55,6 +56,7 @@ const Applications = () => {
   const [applications, setApplications] = useState([]);
   const [preppingRoundId, setPreppingRoundId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Filters & Search
   const [search, setSearch] = useState('');
@@ -102,6 +104,7 @@ const Applications = () => {
   const fetchApplications = async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const params = new URLSearchParams();
       if (search) params.append('search', search);
       if (selectedStatus) params.append('status', selectedStatus);
@@ -112,7 +115,9 @@ const Applications = () => {
         setApplications(res.data.data);
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to fetch applications', 'error');
+      const msg = err.response?.data?.message || 'Failed to fetch applications';
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -426,6 +431,8 @@ const Applications = () => {
           <SkeletonCard />
           <SkeletonCard />
         </div>
+      ) : loadError ? (
+        <NetworkErrorState title="Could not load applications" message={loadError} onRetry={fetchApplications} />
       ) : applications.length === 0 ? (
         <EmptyState
           icon={Briefcase}

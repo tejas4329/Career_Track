@@ -5,6 +5,7 @@ import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
 import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import NetworkErrorState from '../components/common/NetworkErrorState';
 import { SkeletonCard, SkeletonStatCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
 import {
@@ -24,6 +25,7 @@ const Projects = () => {
   const { showToast } = useToast();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Search & Filter
   const [search, setSearch] = useState('');
@@ -51,6 +53,7 @@ const Projects = () => {
   const fetchProjects = async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const params = new URLSearchParams();
       if (search) params.append('search', search);
       if (selectedStatus) params.append('status', selectedStatus);
@@ -60,7 +63,9 @@ const Projects = () => {
         setProjects(res.data.data);
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to fetch projects', 'error');
+      const msg = err.response?.data?.message || 'Failed to fetch projects';
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -275,6 +280,8 @@ const Projects = () => {
           <SkeletonCard />
           <SkeletonCard />
         </div>
+      ) : loadError ? (
+        <NetworkErrorState title="Could not load projects" message={loadError} onRetry={fetchProjects} />
       ) : projects.length === 0 ? (
         <EmptyState
           icon={FolderGit2}

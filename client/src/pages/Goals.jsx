@@ -3,6 +3,7 @@ import API from '../api/axios';
 import PageHeader from '../components/common/PageHeader';
 import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import NetworkErrorState from '../components/common/NetworkErrorState';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -66,6 +67,7 @@ const Goals = () => {
   const [goals, setGoals] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Weekly Plan state
   const [planData, setPlanData] = useState(null);
@@ -135,6 +137,7 @@ const Goals = () => {
   const fetchGoalsAndSummary = async ({ reloadPlanIfEmpty = true } = {}) => {
     try {
       setLoading(true);
+      setLoadError('');
       const [goalsRes, summaryRes] = await Promise.all([
         API.get('/goals'),
         API.get('/goals/summary?week=current'),
@@ -154,7 +157,9 @@ const Goals = () => {
         }
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to fetch weekly goals');
+      const msg = err.response?.data?.message || 'Failed to fetch weekly goals';
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -812,6 +817,8 @@ const Goals = () => {
           <SkeletonCard />
           <SkeletonCard />
         </div>
+      ) : loadError ? (
+        <NetworkErrorState title="Could not load weekly goals" message={loadError} onRetry={() => fetchGoalsAndSummary({ reloadPlanIfEmpty: false })} />
       ) : goals.length === 0 ? (
         <EmptyState
           icon={Target}

@@ -4,6 +4,7 @@ import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from '../components/common/PageHeader';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import NetworkErrorState from '../components/common/NetworkErrorState';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
 import {
@@ -24,6 +25,8 @@ import {
   LogOut,
   ShieldCheck,
   RotateCcw,
+  Download,
+  AlertTriangle,
 } from 'lucide-react';
 
 import { DOMAIN_OPTIONS, getDomain } from '../config/domains';
@@ -69,6 +72,14 @@ const Account = () => {
   const [isResetDemoConfirmOpen, setIsResetDemoConfirmOpen] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
 
+  // Load error, Export Data, and Account Deletion state
+  const [loadError, setLoadError] = useState('');
+  const [exportingData, setExportingData] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletePasswordError, setDeletePasswordError] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
   // Certifications
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [editingCert, setEditingCert] = useState(null);
@@ -80,11 +91,15 @@ const Account = () => {
     credentialUrl: '', relatedSkills: '',
   });
 
-  const isDemoUser = authUser?.email === 'demo@careertrack.dev' || profile?.email === 'demo@careertrack.dev';
+  const demoEmails = ['demo@careertrack.dev', 'analyst@careertrack.dev'];
+  const isDemoUser =
+    demoEmails.includes((authUser?.email || '').toLowerCase()) ||
+    demoEmails.includes((profile?.email || '').toLowerCase());
 
   const fetchProfile = async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const res = await API.get('/profile');
       if (res.data.success) {
         const d = res.data.data;
@@ -104,7 +119,9 @@ const Account = () => {
         });
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to fetch profile', 'error');
+      const msg = err.response?.data?.message || 'Failed to fetch profile';
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -298,6 +315,51 @@ const Account = () => {
     navigate('/login');
   };
 
+  const handleExportData = async () => {
+    try {
+      setExportingData(true);
+      const res = await API.get('/me/export', { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'careertrack-export.json');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast('Account data exported as JSON!', 'success');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to export account data', 'error');
+    } finally {
+      setExportingData(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e) => {
+    e.preventDefault();
+    if (!deletePassword) {
+      setDeletePasswordError('Enter your password to confirm deletion');
+      return;
+    }
+
+    try {
+      setDeletingAccount(true);
+      setDeletePasswordError('');
+      await API.delete('/me', { data: { password: deletePassword } });
+      localStorage.removeItem('careertrack_token');
+      await logout();
+      showToast('Account permanently deleted.', 'success');
+      navigate('/');
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to delete account';
+      setDeletePasswordError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   const getInitials = (name) => {
     if (!name) return 'CT';
     const parts = name.trim().split(' ');
@@ -312,6 +374,15 @@ const Account = () => {
         <PageHeader title="Account" subtitle="Manage your profile, links, certifications, and security settings." />
         <SkeletonCard />
         <SkeletonCard />
+      </div>
+    );
+  }
+
+  if (loadError && !profile) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <PageHeader title="Account" subtitle="Manage your profile, links, certifications, and security settings." />
+        <NetworkErrorState title="Could not load your account" message={loadError} onRetry={fetchProfile} />
       </div>
     );
   }
@@ -721,14 +792,37 @@ const Account = () => {
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  disabled={passLoading}
+                  disabled={passLoading || isDemoUser}
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
                   <Lock className="w-4 h-4 text-slate-500" />
-                  {passLoading ? 'Updating…' : 'Update Password'}
+                  {isDemoUser ? 'Disabled for Demo Account' : passLoading ? 'Updating…' : 'Update Password'}
                 </button>
               </div>
             </form>
+          </div>
+
+          {/* Export Data */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Download className="w-4 h-4 text-indigo-600" />
+                <h3 className="text-sm font-bold text-slate-900">Export Your Data</h3>
+              </div>
+              <p className="text-xs text-slate-600">
+                Download a complete JSON copy of your profile, problems, projects, applications, goals, and test attempts.
+              </p>
+            </div>
+            <button
+              id="export-data-btn"
+              type="button"
+              onClick={handleExportData}
+              disabled={exportingData}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              {exportingData ? 'Exporting…' : 'Download JSON'}
+            </button>
           </div>
 
           {/* Demo User Data Reset (Visible only for demo user) */}
@@ -766,6 +860,34 @@ const Account = () => {
               className="inline-flex items-center gap-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
               <LogOut className="w-4 h-4" /> Sign Out
+            </button>
+          </div>
+
+          {/* Delete Account */}
+          <div className="bg-rose-50/40 rounded-2xl border border-rose-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600" />
+                <h3 className="text-sm font-bold text-slate-900">Delete Account</h3>
+              </div>
+              <p className="text-xs text-slate-600">
+                {isDemoUser
+                  ? 'Demo accounts cannot be deleted. Use Reset Demo Data above instead.'
+                  : 'Permanently delete your account and all problems, projects, applications, goals, and activity records.'}
+              </p>
+            </div>
+            <button
+              id="delete-account-btn"
+              type="button"
+              disabled={isDemoUser}
+              onClick={() => {
+                setDeletePassword('');
+                setDeletePasswordError('');
+                setIsDeleteAccountOpen(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Trash2 className="w-4 h-4" /> Delete Account
             </button>
           </div>
         </div>
@@ -933,6 +1055,77 @@ const Account = () => {
         onConfirm={handleResetDemo}
         onCancel={() => setIsResetDemoConfirmOpen(false)}
       />
+
+      {/* ── Delete Account Password Confirmation Modal ────────────────────────── */}
+      {isDeleteAccountOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-account-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl border border-rose-200 w-full max-w-md shadow-xl p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-rose-600" />
+                <h3 id="delete-account-modal-title" className="text-base font-bold text-slate-900">
+                  Delete Account Permanently
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDeleteAccountOpen(false)}
+                aria-label="Close modal"
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This action is irreversible and removes all your saved problems, projects, job applications, weekly goals, and mock test history. Enter your password to confirm.
+            </p>
+
+            <form onSubmit={handleDeleteAccount} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  Current Password *
+                </label>
+                <input
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => {
+                    setDeletePassword(e.target.value);
+                    if (deletePasswordError) setDeletePasswordError('');
+                  }}
+                  placeholder="Enter your password"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-rose-500 outline-none"
+                />
+                {deletePasswordError && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{deletePasswordError}</p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteAccountOpen(false)}
+                  className="px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deletingAccount}
+                  className="px-4 py-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {deletingAccount ? 'Deleting…' : 'Delete My Account'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

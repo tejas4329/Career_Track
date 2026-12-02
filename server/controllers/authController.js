@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import generateToken from '../utils/generateToken.js';
 import { seedMissingDomainSkills, getDomain } from '../config/domains.js';
+import asyncHandler from '../utils/asyncHandler.js';
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
@@ -159,7 +160,7 @@ export const logoutUser = (req, res) => {
 // @desc    Get current user profile
 // @route   GET /api/auth/me
 // @access  Private
-export const getMe = async (req, res) => {
+export const getMe = asyncHandler(async (req, res) => {
   const userObj = req.user?.toObject ? req.user.toObject() : { ...req.user };
   const domainObj = getDomain(
     userObj.domain || (userObj.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
@@ -172,4 +173,4 @@ export const getMe = async (req, res) => {
       targetRole: domainObj.name,
     },
   });
-};
+});

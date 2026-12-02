@@ -18,6 +18,7 @@ import {
   inferSkillsFromJobTitle,
   saveLiveJobForUser,
 } from '../services/liveJobService.js';
+import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.js';
 
 // @desc    Get curated catalog jobs enriched with user matchScore and saved state
 // @route   GET /api/jobs/catalog?domain=&search=&location=&level=&sort=&hideBroken=
@@ -110,6 +111,16 @@ export const saveCatalogJob = async (req, res, next) => {
         success: false,
         message: 'Catalog job not found',
       });
+    }
+
+    const limitErr = await checkUserResourceLimit(
+      Application,
+      req.user._id,
+      USER_RESOURCE_LIMITS.applications,
+      'job applications'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
     }
 
     const { application, created } = await saveCatalogJobForUser(req.user._id, catalogJob);
@@ -274,6 +285,16 @@ export const saveLiveJob = async (req, res, next) => {
         success: false,
         message: 'Live job not found or expired',
       });
+    }
+
+    const limitErr = await checkUserResourceLimit(
+      Application,
+      req.user._id,
+      USER_RESOURCE_LIMITS.applications,
+      'job applications'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
     }
 
     const { application, created } = await saveLiveJobForUser(req.user._id, liveJob);

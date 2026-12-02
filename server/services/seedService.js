@@ -1415,7 +1415,7 @@ export const resetDemoUsers = async () => {
  * Initialize daily background cron job (00:00 UTC) to reset the demo user(s).
  */
 export const initDemoResetCron = () => {
-  cron.schedule(
+  const task = cron.schedule(
     '0 0 * * *',
     async () => {
       console.log('[Cron]: Running daily demo user reset...');
@@ -1429,4 +1429,5 @@ export const initDemoResetCron = () => {
     { timezone: 'UTC' }
   );
   console.log('[Cron]: Daily demo user reset scheduler initialized (00:00 UTC).');
+  return task;
 };

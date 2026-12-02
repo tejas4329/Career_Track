@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import Project from '../models/Project.js';
 import { logActivity } from '../utils/createActivity.js';
+import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.js';
+
+const escapeRegex = (s = '') => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // @desc    Get all projects for the authenticated user
 // @route   GET /api/projects
@@ -16,10 +19,11 @@ export const getProjects = async (req, res, next) => {
     }
 
     if (search) {
+      const safeSearch = escapeRegex(search);
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { technologies: { $regex: search, $options: 'i' } },
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } },
+        { technologies: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
@@ -47,6 +51,16 @@ export const createProject = async (req, res, next) => {
         success: false,
         message: 'Project name and description are required',
       });
+    }
+
+    const limitErr = await checkUserResourceLimit(
+      Project,
+      req.user._id,
+      USER_RESOURCE_LIMITS.projects,
+      'projects'
+    );
+    if (limitErr) {
+      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
     }
 
     let parsedTech = [];
