@@ -9,9 +9,9 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
 
   // Check authentication state on app launch or refresh
-  const checkAuthStatus = async () => {
+  const checkAuthStatus = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await API.get('/auth/me');
       if (res.data.success) {
         setUser(res.data.data);
@@ -20,12 +20,16 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('careertrack_token');
       }
     } catch (err) {
-      setUser(null);
-      localStorage.removeItem('careertrack_token');
+      if (!silent) {
+        setUser(null);
+        localStorage.removeItem('careertrack_token');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
+
+  const refreshUser = () => checkAuthStatus({ silent: true });
 
   useEffect(() => {
     checkAuthStatus();
@@ -97,6 +101,7 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         checkAuthStatus,
+        refreshUser,
       }}
     >
       {children}

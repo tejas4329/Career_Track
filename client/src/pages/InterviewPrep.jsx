@@ -222,8 +222,15 @@ const InterviewPrep = () => {
   );
 
   useEffect(() => {
+    setFilters((prev) => ({
+      ...prev,
+      topic: prev.topic !== 'all' && !topics.includes(prev.topic) ? 'all' : prev.topic,
+    }));
+  }, [domainKey]);
+
+  useEffect(() => {
     fetchQuestions();
-  }, [fetchQuestions]);
+  }, [fetchQuestions, domainKey]);
 
   useEffect(() => {
     fetchSummary();

@@ -80,20 +80,31 @@ export const updateProfile = async (req, res, next) => {
       user.email = normalized;
     }
 
-    const isDomainChange = domain && ['mern', 'data_analyst'].includes(domain) && user.domain !== domain;
+    const previousDomainKey =
+      user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+    const isDomainChange = domain && ['mern', 'data_analyst'].includes(domain) && previousDomainKey !== domain;
 
     if (name) user.name = name;
     if (domain && ['mern', 'data_analyst'].includes(domain)) {
-      user.domain = domain;
-      user.targetRole = getDomain(domain).name;
+      const nextDomainObj = getDomain(domain);
+      const prevDomainObj = getDomain(previousDomainKey);
+      user.domain = nextDomainObj.key;
+      user.targetRole = nextDomainObj.name;
       if (isDomainChange) {
         // Seed missing skills for the new domain while keeping all existing user data
         user.skills = seedMissingDomainSkills(user.skills, domain);
+        user.markModified('skills');
+
+        if (
+          (!targets || targets.dsaProblems === undefined) &&
+          (!user.targets?.dsaProblems || user.targets.dsaProblems === prevDomainObj.practice.targetCount)
+        ) {
+          if (!user.targets) user.targets = {};
+          user.targets.dsaProblems = nextDomainObj.practice.targetCount;
+        }
       }
     } else {
-      const currentDomain = getDomain(
-        user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
-      );
+      const currentDomain = getDomain(previousDomainKey);
       user.domain = currentDomain.key;
       user.targetRole = currentDomain.name;
     }
@@ -113,6 +124,7 @@ export const updateProfile = async (req, res, next) => {
     }
 
     const updatedUser = await user.save();
+    const activeDomainObj = getDomain(updatedUser.domain);
 
     // Recalculate readiness on domain switch or profile update
     const [projects, dsaProblems, applications] = await Promise.all([
@@ -132,15 +144,21 @@ export const updateProfile = async (req, res, next) => {
       isDomainChange ? `Switched career domain to ${updatedUser.targetRole}` : 'Updated profile details'
     );
 
-    return res.json({
+    return res.status(200).json({
       success: true,
-      message: 'Profile updated successfully',
+      message: isDomainChange
+        ? `Domain changed to ${activeDomainObj.name}`
+        : 'Profile updated successfully',
       data: {
         _id: updatedUser._id,
         name: updatedUser.name,
         email: updatedUser.email,
         domain: updatedUser.domain,
         targetRole: updatedUser.targetRole,
+        domainLabel: activeDomainObj.name,
+        practiceLabel: activeDomainObj.practice.label,
+        catalogSheet: activeDomainObj.practice.catalogSheet,
+        catalogSheetLabel: activeDomainObj.practice.catalogSheetLabel,
         bio: updatedUser.bio,
         githubUrl: updatedUser.githubUrl,
         linkedinUrl: updatedUser.linkedinUrl,

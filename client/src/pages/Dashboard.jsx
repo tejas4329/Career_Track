@@ -5,6 +5,7 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import StatusBadge from '../components/common/StatusBadge';
 import { SkeletonCard, SkeletonStatCard } from '../components/common/Skeleton';
 import { getDomain } from '../config/domains';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   Compass,
@@ -41,6 +42,7 @@ import {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
   const { error: showToastError } = useToast();
   const [dashboardData, setDashboardData] = useState(null);
   const [heatmapData, setHeatmapData] = useState(null);
@@ -106,7 +108,7 @@ const Dashboard = () => {
   useEffect(() => {
     fetchDashboardData();
     fetchActivities();
-  }, []);
+  }, [authUser?.domain]);
 
   const readinessHistory = dashboardData?.readinessHistory || [];
 
@@ -232,6 +234,7 @@ const Dashboard = () => {
 
   const activeDomainKey =
     readiness?.domain ||
+    authUser?.domain ||
     user?.domain ||
     (user?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
   const activeDomain = getDomain(activeDomainKey);

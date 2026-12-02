@@ -216,7 +216,7 @@ const DSA = () => {
     return () => {
       cancelled = true;
     };
-  }, [search, selectedTopic, selectedDifficulty, selectedStatus, sort]);
+  }, [search, selectedTopic, selectedDifficulty, selectedStatus, sort, domain.key]);
 
   const handleOpenAddModal = () => {
     setEditingProblem(null);

@@ -166,6 +166,7 @@ const Goals = () => {
   };
 
   useEffect(() => {
+    setTplDomainFilter(userDomainKey);
     fetchGoalsAndSummary({ reloadPlanIfEmpty: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userDomainKey]);

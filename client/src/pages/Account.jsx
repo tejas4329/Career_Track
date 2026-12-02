@@ -19,6 +19,7 @@ import {
   Trash2,
   ExternalLink,
   Save,
+  Loader2,
   X,
   Calendar,
   Lock,
@@ -30,6 +31,13 @@ import {
 } from 'lucide-react';
 
 import { DOMAIN_OPTIONS, getDomain } from '../config/domains';
+import {
+  resolveUserDomainKey,
+  buildProfileFormData,
+  hasProfileFormChanges,
+  rollbackDomainFields,
+  getProfileSaveToastMessage,
+} from '../utils/profileDomain';
 
 const TABS = [
   { id: 'profile',  label: 'Profile',  icon: UserIcon },
@@ -37,7 +45,7 @@ const TABS = [
 ];
 
 const Account = () => {
-  const { user: authUser, checkAuthStatus, logout } = useAuth();
+  const { user: authUser, updateUser, refreshUser, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -92,6 +100,7 @@ const Account = () => {
   });
 
   const demoEmails = ['demo@careertrack.dev', 'analyst@careertrack.dev'];
+  const currentUser = authUser || profile;
   const isDemoUser =
     demoEmails.includes((authUser?.email || '').toLowerCase()) ||
     demoEmails.includes((profile?.email || '').toLowerCase());
@@ -103,20 +112,9 @@ const Account = () => {
       const res = await API.get('/profile');
       if (res.data.success) {
         const d = res.data.data;
-        const resolvedDomain = d.domain || (d.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
-        const resolvedRole = getDomain(resolvedDomain).name;
         setProfile(d);
-        setFormData({
-          name:        d.name        || '',
-          email:       d.email       || '',
-          domain:      resolvedDomain,
-          targetRole:  resolvedRole,
-          dsaTarget:   d.targets?.dsaProblems || (resolvedDomain === 'data_analyst' ? 100 : 150),
-          bio:         d.bio         || '',
-          githubUrl:   d.githubUrl   || '',
-          linkedinUrl: d.linkedinUrl || '',
-          resumeUrl:   d.resumeUrl   || '',
-        });
+        if (updateUser) updateUser(d);
+        setFormData(buildProfileFormData(d));
       }
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to fetch profile';
@@ -128,6 +126,17 @@ const Account = () => {
   };
 
   useEffect(() => { fetchProfile(); }, []);
+
+  useEffect(() => {
+    if (!authUser) return;
+    const syncedDomain = resolveUserDomainKey(authUser);
+    setFormData((prev) => ({
+      ...prev,
+      domain: syncedDomain,
+      targetRole: getDomain(syncedDomain).name,
+      dsaTarget: authUser?.targets?.dsaProblems || (syncedDomain === 'data_analyst' ? 100 : 150),
+    }));
+  }, [authUser?.domain, authUser?.targets?.dsaProblems]);
 
   const validateProfile = () => {
     const errs = {};
@@ -147,7 +156,13 @@ const Account = () => {
 
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
+    if (profileSubmitting) return;
+
+    const savedUser = authUser || profile;
+    if (!hasProfileFormChanges(formData, savedUser)) return;
     if (!validateProfile()) return;
+
+    const previousDomain = resolveUserDomainKey(savedUser);
 
     try {
       setProfileSubmitting(true);
@@ -163,13 +178,16 @@ const Account = () => {
           dsaProblems: Number(formData.dsaTarget) > 0 ? Number(formData.dsaTarget) : (formData.domain === 'data_analyst' ? 100 : 150),
         },
       };
-      const res = await API.put('/profile', payload);
+      const res = await API.patch('/me', payload);
       if (res.data.success) {
-        showToast('Profile and career domain updated successfully!', 'success');
-        if (checkAuthStatus) await checkAuthStatus();
-        fetchProfile();
+        const updatedUser = res.data.data;
+        if (updateUser) updateUser(updatedUser);
+        setProfile(updatedUser);
+        setFormData(buildProfileFormData(updatedUser));
+        showToast(getProfileSaveToastMessage(previousDomain, updatedUser), 'success');
       }
     } catch (err) {
+      setFormData((prev) => rollbackDomainFields(prev, savedUser));
       showToast(err.response?.data?.message || 'Failed to update profile', 'error');
     } finally {
       setProfileSubmitting(false);
@@ -184,7 +202,7 @@ const Account = () => {
         showToast('Demo data reset successfully!', 'success');
         setIsResetDemoConfirmOpen(false);
         fetchProfile();
-        if (checkAuthStatus) await checkAuthStatus();
+        if (refreshUser) await refreshUser();
       }
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to reset demo data', 'error');
@@ -400,19 +418,19 @@ const Account = () => {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-2xl bg-indigo-600 text-white font-bold text-xl flex items-center justify-center shadow-xs shrink-0">
-              {getInitials(profile?.name)}
+              {getInitials(currentUser?.name)}
             </div>
             <div className="space-y-1">
               <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-                {profile?.name || 'Student Candidate'}
+                {currentUser?.name || 'Student Candidate'}
               </h2>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                 <span className="font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                  {getDomain(profile?.domain || (profile?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')).name}
+                  {getDomain(resolveUserDomainKey(currentUser)).name}
                 </span>
                 <span className="flex items-center gap-1">
                   <Mail className="w-3.5 h-3.5 text-slate-500" />
-                  {profile?.email}
+                  {currentUser?.email}
                 </span>
               </div>
             </div>
@@ -605,7 +623,11 @@ const Account = () => {
                   disabled={profileSubmitting}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
-                  <Save className="w-4 h-4" />
+                  {profileSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
                   {profileSubmitting ? 'Saving…' : 'Save Profile'}
                 </button>
               </div>

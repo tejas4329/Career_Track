@@ -551,6 +551,57 @@ describe('Quizzes, Timed Mocks, Negative Marking & Deadline Enforcement', () => 
   });
 });
 
+describe('Domain Update (PATCH /api/me)', () => {
+  test('PATCH /api/me updates domain, seeds domain skills, recalculates readiness, and returns full updated user', async () => {
+    const patchRes = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ domain: 'data_analyst' });
+
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.success).toBe(true);
+    expect(patchRes.body.message).toBe('Domain changed to Data Analyst');
+    expect(patchRes.body.data.domain).toBe('data_analyst');
+    expect(patchRes.body.data.targetRole).toBe('Data Analyst');
+    expect(patchRes.body.data.domainLabel).toBe('Data Analyst');
+    expect(patchRes.body.data.catalogSheet).toBe('sql30');
+    expect(patchRes.body.data.targets?.dsaProblems).toBe(100);
+    expect(patchRes.body.data.readiness?.domain).toBe('data_analyst');
+
+    const skillNames = (patchRes.body.data.skills || []).map((s) => s.name);
+    expect(skillNames).toContain('SQL');
+    expect(skillNames).toContain('Power BI');
+
+    // Subsequent domain-dependent reads reflect the new domain immediately
+    const [meRes, dashRes, skillsRes] = await Promise.all([
+      request(app).get('/api/auth/me').set('Authorization', `Bearer ${userBToken}`),
+      request(app).get('/api/dashboard').set('Authorization', `Bearer ${userBToken}`),
+      request(app).get('/api/skills').set('Authorization', `Bearer ${userBToken}`),
+    ]);
+
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.domain).toBe('data_analyst');
+    expect(dashRes.status).toBe(200);
+    expect(dashRes.body.data.readiness.domain).toBe('data_analyst');
+    expect(skillsRes.status).toBe(200);
+    expect(skillsRes.body.data).toHaveProperty('SQL');
+    expect(skillsRes.body.data).toHaveProperty('Power BI');
+
+    // Invalid domain fails validation and leaves saved domain intact
+    const badPatch = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ domain: 'invalid_domain' });
+    expect(badPatch.status).toBe(400);
+    expect(badPatch.body.success).toBe(false);
+
+    const afterFailMe = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(afterFailMe.body.data.domain).toBe('data_analyst');
+  });
+});
+
 describe('Account Data Export & Deletion (/api/me)', () => {
   test('GET /api/me/export returns full JSON and DELETE /api/me deletes user + all collections with password confirmation', async () => {
     const exportRes = await request(app)

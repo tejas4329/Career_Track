@@ -5,6 +5,7 @@ import StatCard from '../components/common/StatCard';
 import EmptyState from '../components/common/EmptyState';
 import { SkeletonStatCard, SkeletonCard } from '../components/common/Skeleton';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import { CHART_PALETTE, DIFFICULTY_COLORS, PIPELINE_STAGE_COLORS } from '../utils/chartPalette';
 import {
   BarChart,
@@ -33,6 +34,7 @@ import {
 } from 'lucide-react';
 
 const Analytics = () => {
+  const { user: authUser } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [analytics, setAnalytics] = useState(null);
@@ -74,11 +76,11 @@ const Analytics = () => {
 
   useEffect(() => {
     fetchAnalytics();
-  }, []);
+  }, [authUser?.domain]);
 
   useEffect(() => {
     fetchReadinessHistory(trendDays);
-  }, [trendDays]);
+  }, [trendDays, authUser?.domain]);
 
   if (loading) {
     return (
