@@ -49,7 +49,7 @@ const PIPELINE_STAGES = [
 ];
 
 const Applications = () => {
-  const { showToast } = useToast();
+  const toast = useToast();
   const { user } = useAuth();
   const navigate = useNavigate();
   const domainCfg = getDomain(user?.domain);
@@ -117,7 +117,7 @@ const Applications = () => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to fetch applications';
       setLoadError(msg);
-      showToast(msg, 'error');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -206,19 +206,19 @@ const Applications = () => {
       if (editingApp) {
         const res = await API.put(`/applications/${editingApp._id}`, payload);
         if (res.data.success) {
-          showToast('Application updated successfully!', 'success');
+          toast.success('Application updated successfully!');
         }
       } else {
         const res = await API.post('/applications', payload);
         if (res.data.success) {
-          showToast('Application added to pipeline!', 'success');
+          toast.success('Application added to pipeline!');
         }
       }
 
       setIsAppModalOpen(false);
       fetchApplications();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to save application', 'error');
+      toast.error(err.response?.data?.message || 'Failed to save application');
     } finally {
       setIsSubmitting(false);
     }
@@ -229,12 +229,12 @@ const Applications = () => {
       setIsSubmitting(true);
       const res = await API.delete(`/applications/${id}`);
       if (res.data.success) {
-        showToast('Application deleted!', 'success');
+        toast.success('Application deleted!');
         setDeleteAppConfirmId(null);
         fetchApplications();
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to delete application', 'error');
+      toast.error(err.response?.data?.message || 'Failed to delete application');
     } finally {
       setIsSubmitting(false);
     }
@@ -290,7 +290,7 @@ const Applications = () => {
           roundFormData
         );
         if (res.data.success) {
-          showToast('Interview round updated!', 'success');
+          toast.success('Interview round updated!');
         }
       } else {
         const res = await API.post(
@@ -298,14 +298,14 @@ const Applications = () => {
           roundFormData
         );
         if (res.data.success) {
-          showToast('Interview round scheduled!', 'success');
+          toast.success('Interview round scheduled!');
         }
       }
 
       setIsRoundModalOpen(false);
       fetchApplications();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to save round', 'error');
+      toast.error(err.response?.data?.message || 'Failed to save round');
     } finally {
       setIsSubmitting(false);
     }
@@ -318,12 +318,12 @@ const Applications = () => {
       setIsSubmitting(true);
       const res = await API.delete(`/applications/${appId}/rounds/${roundId}`);
       if (res.data.success) {
-        showToast('Interview round removed!', 'success');
+        toast.success('Interview round removed!');
         setDeleteRoundConfirm(null);
         fetchApplications();
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to delete round', 'error');
+      toast.error(err.response?.data?.message || 'Failed to delete round');
     } finally {
       setIsSubmitting(false);
     }
@@ -662,9 +662,8 @@ const Applications = () => {
                                             : '/interview?tab=mocks'
                                         );
                                       } catch (err) {
-                                        showToast(
-                                          err.response?.data?.message || 'Could not start mock prep',
-                                          'error'
+                                        toast.error(
+                                          err.response?.data?.message || 'Could not start mock prep'
                                         );
                                       } finally {
                                         setPreppingRoundId(null);

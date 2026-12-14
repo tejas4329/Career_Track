@@ -22,7 +22,7 @@ import {
 const PROJECT_STATUSES = ['Planning', 'In Progress', 'Completed'];
 
 const Projects = () => {
-  const { showToast } = useToast();
+  const toast = useToast();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -65,7 +65,7 @@ const Projects = () => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to fetch projects';
       setLoadError(msg);
-      showToast(msg, 'error');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -147,19 +147,19 @@ const Projects = () => {
       if (editingProject) {
         const res = await API.put(`/projects/${editingProject._id}`, payload);
         if (res.data.success) {
-          showToast('Project updated successfully!', 'success');
+          toast.success('Project updated successfully!');
         }
       } else {
         const res = await API.post('/projects', payload);
         if (res.data.success) {
-          showToast('Project added to portfolio!', 'success');
+          toast.success('Project added to portfolio!');
         }
       }
 
       setIsModalOpen(false);
       fetchProjects();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to save project', 'error');
+      toast.error(err.response?.data?.message || 'Failed to save project');
     } finally {
       setIsSubmitting(false);
     }
@@ -170,12 +170,12 @@ const Projects = () => {
       setIsSubmitting(true);
       const res = await API.delete(`/projects/${id}`);
       if (res.data.success) {
-        showToast('Project removed from portfolio!', 'success');
+        toast.success('Project removed from portfolio!');
         setDeleteConfirmId(null);
         fetchProjects();
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to delete project', 'error');
+      toast.error(err.response?.data?.message || 'Failed to delete project');
     } finally {
       setIsSubmitting(false);
     }

@@ -46,7 +46,7 @@ const TABS = [
 
 const Account = () => {
   const { user: authUser, updateUser, refreshUser, logout } = useAuth();
-  const { showToast } = useToast();
+  const toast = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -119,7 +119,7 @@ const Account = () => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to fetch profile';
       setLoadError(msg);
-      showToast(msg, 'error');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -184,11 +184,11 @@ const Account = () => {
         if (updateUser) updateUser(updatedUser);
         setProfile(updatedUser);
         setFormData(buildProfileFormData(updatedUser));
-        showToast(getProfileSaveToastMessage(previousDomain, updatedUser), 'success');
+        toast.success(getProfileSaveToastMessage(previousDomain, updatedUser));
       }
     } catch (err) {
       setFormData((prev) => rollbackDomainFields(prev, savedUser));
-      showToast(err.response?.data?.message || 'Failed to update profile', 'error');
+      toast.error(err.response?.data?.message || 'Failed to update profile');
     } finally {
       setProfileSubmitting(false);
     }
@@ -199,13 +199,13 @@ const Account = () => {
       setResettingDemo(true);
       const res = await API.post('/settings/reset-demo');
       if (res.data.success) {
-        showToast('Demo data reset successfully!', 'success');
+        toast.success('Demo data reset successfully!');
         setIsResetDemoConfirmOpen(false);
         fetchProfile();
         if (refreshUser) await refreshUser();
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to reset demo data', 'error');
+      toast.error(err.response?.data?.message || 'Failed to reset demo data');
     } finally {
       setResettingDemo(false);
     }
@@ -257,15 +257,15 @@ const Account = () => {
       };
       if (editingCert) {
         await API.put(`/profile/certifications/${editingCert._id}`, payload);
-        showToast('Certification updated successfully!', 'success');
+        toast.success('Certification updated successfully!');
       } else {
         await API.post('/profile/certifications', payload);
-        showToast('Certification added to your profile!', 'success');
+        toast.success('Certification added to your profile!');
       }
       setIsCertModalOpen(false);
       fetchProfile();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to save certification', 'error');
+      toast.error(err.response?.data?.message || 'Failed to save certification');
     } finally {
       setProfileSubmitting(false);
     }
@@ -275,11 +275,11 @@ const Account = () => {
     try {
       setProfileSubmitting(true);
       await API.delete(`/profile/certifications/${id}`);
-      showToast('Certification removed!', 'success');
+      toast.success('Certification removed!');
       setDeleteCertConfirmId(null);
       fetchProfile();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to delete certification', 'error');
+      toast.error(err.response?.data?.message || 'Failed to delete certification');
     } finally {
       setProfileSubmitting(false);
     }
@@ -315,14 +315,14 @@ const Account = () => {
       setPassLoading(true);
       const res = await API.put('/settings', { currentPassword, newPassword });
       if (res.data.success) {
-        showToast('Password updated successfully!', 'success');
+        toast.success('Password updated successfully!');
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
         setPasswordErrors({});
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to update password', 'error');
+      toast.error(err.response?.data?.message || 'Failed to update password');
     } finally {
       setPassLoading(false);
     }
@@ -346,9 +346,9 @@ const Account = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      showToast('Account data exported as JSON!', 'success');
+      toast.success('Account data exported as JSON!');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to export account data', 'error');
+      toast.error(err.response?.data?.message || 'Failed to export account data');
     } finally {
       setExportingData(false);
     }
@@ -367,12 +367,12 @@ const Account = () => {
       await API.delete('/me', { data: { password: deletePassword } });
       localStorage.removeItem('careertrack_token');
       await logout();
-      showToast('Account permanently deleted.', 'success');
+      toast.success('Account permanently deleted.');
       navigate('/');
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to delete account';
       setDeletePasswordError(msg);
-      showToast(msg, 'error');
+      toast.error(msg);
     } finally {
       setDeletingAccount(false);
     }

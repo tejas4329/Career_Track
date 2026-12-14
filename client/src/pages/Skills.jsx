@@ -108,7 +108,7 @@ const getSkillCategory = (skillName) => {
 };
 
 const Skills = () => {
-  const { showToast } = useToast();
+  const toast = useToast();
   const { user } = useAuth();
   const [skills, setSkills] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -131,7 +131,7 @@ const Skills = () => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to fetch skill evidence';
       setLoadError(msg);
-      showToast(msg, 'error');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -153,12 +153,12 @@ const Skills = () => {
       });
 
       if (res.data.success) {
-        showToast(`Updated self-rating for ${ratingSkill.name}`, 'success');
+        toast.success(`Updated self-rating for ${ratingSkill.name}`);
         setRatingSkill(null);
         fetchSkills();
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to update self-rating', 'error');
+      toast.error(err.response?.data?.message || 'Failed to update self-rating');
     } finally {
       setIsSubmitting(false);
     }
