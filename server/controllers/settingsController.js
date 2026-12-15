@@ -1,5 +1,9 @@
 import User from '../models/User.js';
-import { seedUserData } from '../services/seedService.js';
+import {
+  seedUserData,
+  seedAnalystData,
+  ANALYST_DEMO_EMAIL,
+} from '../services/seedService.js';
 import { getDomain } from '../config/domains.js';
 import { isDemoEmail } from '../config/limits.js';
 
@@ -110,14 +114,20 @@ export const updateSettings = async (req, res, next) => {
 // @access  Private
 export const resetDemoData = async (req, res, next) => {
   try {
-    if (req.user.email !== 'demo@careertrack.dev') {
+    const email = String(req.user?.email || '').trim().toLowerCase();
+
+    if (!isDemoEmail(email)) {
       return res.status(403).json({
         success: false,
-        message: 'Resetting demo data is only permitted for the demo user account',
+        message: 'Resetting demo data is only permitted for demo user accounts',
       });
     }
 
-    await seedUserData(req.user._id);
+    if (email === ANALYST_DEMO_EMAIL) {
+      await seedAnalystData(req.user._id);
+    } else {
+      await seedUserData(req.user._id);
+    }
 
     return res.json({
       success: true,

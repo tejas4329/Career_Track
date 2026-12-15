@@ -635,3 +635,72 @@ describe('Account Data Export & Deletion (/api/me)', () => {
   });
 });
 
+describe('Demo Account Reset (POST /api/settings/reset-demo)', () => {
+  test('allows demo@careertrack.dev (MERN seed) and analyst@careertrack.dev (Analyst seed) and returns 403 for normal accounts', async () => {
+    // Normal registered account receives 403
+    const normalRes = await request(app)
+      .post('/api/settings/reset-demo')
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(normalRes.status).toBe(403);
+    expect(normalRes.body.success).toBe(false);
+
+    // MERN demo account resets using seedUserData
+    const mernReset = await request(app)
+      .post('/api/settings/reset-demo')
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(mernReset.status).toBe(200);
+    expect(mernReset.body.success).toBe(true);
+
+    const mernMe = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(mernMe.status).toBe(200);
+    expect(mernMe.body.data.domain).toBe('mern');
+    expect(mernMe.body.data.targetRole).toBe('MERN Developer');
+
+    const mernProblems = await request(app)
+      .get('/api/dsa')
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(mernProblems.status).toBe(200);
+    expect((mernProblems.body.data || []).some((p) => p.problemName === 'Two Sum')).toBe(true);
+
+    // Analyst demo account resets using seedAnalystData
+    await User.create({
+      name: 'Demo Analyst',
+      email: 'analyst@careertrack.dev',
+      password: 'DemoPassword123!',
+      domain: 'data_analyst',
+      targetRole: 'Data Analyst',
+    });
+    const analystLogin = await request(app).post('/api/auth/login').send({
+      email: 'analyst@careertrack.dev',
+      password: 'DemoPassword123!',
+    });
+    const analystToken = analystLogin.body.data.token;
+
+    const analystReset = await request(app)
+      .post('/api/settings/reset-demo')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(analystReset.status).toBe(200);
+    expect(analystReset.body.success).toBe(true);
+
+    const analystMe = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(analystMe.status).toBe(200);
+    expect(analystMe.body.data.domain).toBe('data_analyst');
+    expect(analystMe.body.data.targetRole).toBe('Data Analyst');
+
+    const analystProblems = await request(app)
+      .get('/api/dsa')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(analystProblems.status).toBe(200);
+    expect(
+      (analystProblems.body.data || []).some(
+        (p) => p.problemName === 'Department Top Three Salaries' && p.type === 'sql'
+      )
+    ).toBe(true);
+    expect((analystProblems.body.data || []).some((p) => p.problemName === 'Two Sum')).toBe(false);
+  });
+});
+
