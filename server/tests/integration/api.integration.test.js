@@ -417,6 +417,74 @@ describe('Readiness Calculation, Goal Plan Rules & Job Save Idempotency', () => 
     expect(secondAccept.body.createdCount).toBe(0);
   });
 
+  test('POST /api/goals/plan/accept accepts auto and task (metric: null) items and rejects invalid metric strings', async () => {
+    const acceptRes = await request(app)
+      .post('/api/goals/plan/accept')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        week: 'current',
+        items: [
+          {
+            templateKey: 'mern-auto-problems',
+            kind: 'auto',
+            metric: 'problems_solved',
+            target: 5,
+            title: 'Solve 5 DSA problems',
+            focusSkills: ['JavaScript'],
+          },
+          {
+            templateKey: 'mern-task-node',
+            kind: 'task',
+            metric: null,
+            target: 1,
+            title: 'Build Express middleware practice',
+            focusSkills: ['Node.js'],
+            estimatedMinutes: 45,
+          },
+        ],
+      });
+
+    expect(acceptRes.status).toBe(201);
+    expect(acceptRes.body.success).toBe(true);
+    expect(acceptRes.body.createdCount).toBe(2);
+    expect(Array.isArray(acceptRes.body.data)).toBe(true);
+    expect(acceptRes.body.data).toHaveLength(2);
+
+    const autoGoal = acceptRes.body.data.find((g) => g.templateKey === 'mern-auto-problems');
+    const taskGoal = acceptRes.body.data.find((g) => g.templateKey === 'mern-task-node');
+
+    expect(autoGoal).toBeDefined();
+    expect(autoGoal.kind).toBe('auto');
+    expect(autoGoal.metric).toBe('problems_solved');
+
+    expect(taskGoal).toBeDefined();
+    expect(taskGoal.kind).toBe('task');
+    expect(taskGoal.metric).toBe('custom');
+
+    const storedTask = await WeeklyGoal.findById(taskGoal._id).lean();
+    expect(storedTask.kind).toBe('task');
+    expect(storedTask.metric).toBe('custom');
+
+    const invalidRes = await request(app)
+      .post('/api/goals/plan/accept')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        week: 'current',
+        items: [
+          {
+            templateKey: 'mern-auto-problems',
+            kind: 'auto',
+            metric: 'invalid_metric_name',
+            target: 5,
+          },
+        ],
+      });
+
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.body.success).toBe(false);
+    expect(invalidRes.body.errors[0].field).toBe('items.0.metric');
+  });
+
   test('Catalog & Live job save endpoints are idempotent and prevent duplicate saved applications', async () => {
     const saveCat1 = await request(app)
       .post(`/api/jobs/catalog/${seededCatalogJob._id}/save`)

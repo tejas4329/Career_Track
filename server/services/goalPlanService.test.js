@@ -16,6 +16,7 @@ import { completeTaskGoal, getGoalTemplates } from '../controllers/goalControlle
 import GoalTemplate from '../models/GoalTemplate.js';
 import WeeklyGoal from '../models/WeeklyGoal.js';
 import Activity from '../models/Activity.js';
+import { acceptGoalPlanBodySchema } from '../validators/schemas.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -451,6 +452,34 @@ describe('Goal Templates, Weekly Plan Rules, Domain Filtering & Task Completion 
       WeeklyGoal.findOne = origGoalFindOne;
       Activity.create = origActCreate;
     }
+  });
+
+  it('7. acceptGoalPlanBodySchema accepts valid metric, metric: null, and omitted metric, while rejecting invalid metric strings', () => {
+    const validString = acceptGoalPlanBodySchema.safeParse({
+      week: 'current',
+      items: [{ templateKey: 'mern-dsa-weekly-pace', kind: 'auto', metric: 'problems_solved', target: 6 }],
+    });
+    assert.equal(validString.success, true);
+
+    const validNull = acceptGoalPlanBodySchema.safeParse({
+      week: 'current',
+      items: [{ templateKey: 'mern-task-js-async-drill', kind: 'task', metric: null, target: 1 }],
+    });
+    assert.equal(validNull.success, true);
+    assert.equal(validNull.data.items[0].metric, null);
+
+    const validOmitted = acceptGoalPlanBodySchema.safeParse({
+      week: 'current',
+      items: [{ templateKey: 'mern-task-js-async-drill', kind: 'task', target: 1 }],
+    });
+    assert.equal(validOmitted.success, true);
+    assert.equal(validOmitted.data.items[0].metric, undefined);
+
+    const invalidMetric = acceptGoalPlanBodySchema.safeParse({
+      week: 'current',
+      items: [{ templateKey: 'mern-dsa-weekly-pace', kind: 'auto', metric: 'invalid_metric', target: 5 }],
+    });
+    assert.equal(invalidMetric.success, false);
   });
 });
 

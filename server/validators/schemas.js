@@ -293,7 +293,7 @@ export const acceptGoalPlanBodySchema = z.object({
         title: z.string().trim().max(160).optional(),
         description: z.string().max(1000).optional(),
         kind: z.enum(['auto', 'task', 'custom']).optional(),
-        metric: goalMetricEnum.optional(),
+        metric: goalMetricEnum.nullable().optional(),
         target: z.coerce.number().int().min(1).max(500).optional(),
         topic: z.string().trim().max(80).optional(),
         estimatedMinutes: z.coerce.number().int().min(0).max(1000).optional(),
