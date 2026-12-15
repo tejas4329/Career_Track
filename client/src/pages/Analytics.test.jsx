@@ -125,7 +125,7 @@ const FULL_ANALYTICS = {
     rejected: 1,
     interviewRate: 25,
     selectionRate: 10,
-    overallConversionRate: 8,
+    conversionRate: 8,
   },
   dsaAnalytics: {
     totalSolved: 24,
@@ -377,7 +377,7 @@ describe('Analytics page', () => {
               rejected: 0,
               interviewRate: 0,
               selectionRate: 0,
-              overallConversionRate: 0,
+              conversionRate: 0,
             },
             dsaAnalytics: { difficulty: { easy: 0, medium: 0, hard: 0 }, topicDistribution: {} },
             projectAnalytics: { techDistribution: {} },
@@ -425,7 +425,7 @@ describe('Analytics page', () => {
       expect(within(overallCard).getByText('Applied to selected conversion')).toBeInTheDocument();
     });
 
-    it('8. falls back to 0% for Overall Conversion when backend omits overallConversionRate', async () => {
+    it('8. displays backend conversionRate directly and falls back to 0% when missing or null', async () => {
       const backendLikeAnalytics = {
         ...FULL_ANALYTICS,
         applicationMetrics: {
@@ -442,10 +442,55 @@ describe('Analytics page', () => {
         analytics: { success: true, data: backendLikeAnalytics },
       });
 
-      renderAnalyticsPage();
+      const first = renderAnalyticsPage();
 
       const overallCard = (await screen.findByText('Overall Conversion')).closest('div').parentElement;
-      expect(within(overallCard).getByText('0%')).toBeInTheDocument();
+      expect(within(overallCard).getByText('20%')).toBeInTheDocument();
+      first.unmount();
+
+      stubAnalyticsApis({
+        analytics: {
+          success: true,
+          data: {
+            ...FULL_ANALYTICS,
+            applicationMetrics: {
+              total: 5,
+              applied: 2,
+              interview: 1,
+              selected: 0,
+              interviewRate: 20,
+              selectionRate: 0,
+            },
+          },
+        },
+      });
+
+      const second = renderAnalyticsPage();
+      const missingCard = (await screen.findByText('Overall Conversion')).closest('div').parentElement;
+      expect(within(missingCard).getByText('0%')).toBeInTheDocument();
+      second.unmount();
+
+      stubAnalyticsApis({
+        analytics: {
+          success: true,
+          data: {
+            ...FULL_ANALYTICS,
+            applicationMetrics: {
+              total: 5,
+              applied: 2,
+              interview: 1,
+              selected: 0,
+              interviewRate: 20,
+              selectionRate: 0,
+              conversionRate: null,
+            },
+          },
+        },
+      });
+
+      renderAnalyticsPage();
+      const nullCard = (await screen.findByText('Overall Conversion')).closest('div').parentElement;
+      expect(within(nullCard).getByText('0%')).toBeInTheDocument();
     });
 
     it('9. renders at most 3 heads-up notices, hides when empty, and dismisses cleanly', async () => {

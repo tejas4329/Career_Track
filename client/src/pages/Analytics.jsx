@@ -351,7 +351,7 @@ const Analytics = () => {
             <StatCard
               icon={Percent}
               title="Overall Conversion"
-              value={`${applicationMetrics?.overallConversionRate || 0}%`}
+              value={`${applicationMetrics?.conversionRate ?? 0}%`}
               subvalue="Applied to selected conversion"
               iconColor="text-indigo-600"
               iconBg="bg-indigo-50 border-indigo-100"
