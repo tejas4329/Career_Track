@@ -399,3 +399,8 @@ export const submitMockBodySchema = z.object({
     .optional(),
 });
 
+// ── Admin Cron ────────────────────────────────────────────────────────────────
+export const adminRefreshJobsQuerySchema = z.object({
+  domain: domainEnum.optional(),
+});
+

@@ -838,3 +838,221 @@ describe('Demo Account Reset (POST /api/settings/reset-demo)', () => {
   });
 });
 
+describe('Admin Cron Endpoints (/api/admin)', () => {
+  const TEST_CRON_SECRET = 'cron-integration-secret-32chars!';
+  let hadCronSecret;
+  let origCronSecret;
+
+  beforeEach(() => {
+    hadCronSecret = Object.prototype.hasOwnProperty.call(process.env, 'CRON_SECRET');
+    origCronSecret = process.env.CRON_SECRET;
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (!hadCronSecret) {
+      delete process.env.CRON_SECRET;
+    } else {
+      process.env.CRON_SECRET = origCronSecret;
+    }
+  });
+
+  test('enforces 403 when CRON_SECRET is missing/empty/whitespace and 401 for missing/wrong/length-mismatched headers', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [],
+    });
+
+    const endpoints = ['/api/admin/reset-demo', '/api/admin/refresh-jobs'];
+
+    // 1. Missing CRON_SECRET -> 403
+    delete process.env.CRON_SECRET;
+    for (const ep of endpoints) {
+      const res = await request(app).post(ep).set('x-cron-secret', TEST_CRON_SECRET);
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+    }
+
+    // 2. Empty CRON_SECRET -> 403
+    process.env.CRON_SECRET = '';
+    for (const ep of endpoints) {
+      const res = await request(app).post(ep).set('x-cron-secret', '');
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+    }
+
+    // 3. Whitespace-only CRON_SECRET -> 403
+    process.env.CRON_SECRET = '   \t  ';
+    for (const ep of endpoints) {
+      const res = await request(app).post(ep).set('x-cron-secret', '   ');
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+    }
+
+    // Configure valid secret and verify 401 cases
+    process.env.CRON_SECRET = TEST_CRON_SECRET;
+    const sameLengthWrong = 'X'.repeat(TEST_CRON_SECRET.length);
+    const shortWrong = 'short';
+    const longWrong = `${TEST_CRON_SECRET}-extra-bytes`;
+
+    for (const ep of endpoints) {
+      // 4. Missing x-cron-secret header -> 401
+      const missingRes = await request(app).post(ep);
+      expect(missingRes.status).toBe(401);
+      expect(missingRes.body.success).toBe(false);
+
+      // 5. Incorrect same-length secret -> 401
+      const sameLenRes = await request(app).post(ep).set('x-cron-secret', sameLengthWrong);
+      expect(sameLenRes.status).toBe(401);
+      expect(sameLenRes.body.success).toBe(false);
+
+      // 6. Incorrect different-byte-length secret -> 401 (no RangeError)
+      const shortRes = await request(app).post(ep).set('x-cron-secret', shortWrong);
+      expect(shortRes.status).toBe(401);
+
+      const longRes = await request(app).post(ep).set('x-cron-secret', longWrong);
+      expect(longRes.status).toBe(401);
+    }
+
+    // Multi-byte UTF-8 secret with equal char count but different byte length -> 401 (no RangeError)
+    process.env.CRON_SECRET = 'cron-secret-\u2603';
+    for (const ep of endpoints) {
+      const utf8MismatchRes = await request(app).post(ep).set('x-cron-secret', 'cron-secret-a');
+      expect(utf8MismatchRes.status).toBe(401);
+      expect(utf8MismatchRes.body.success).toBe(false);
+    }
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  test('POST /api/admin/reset-demo resets both demo accounts when authorized and leaves normal user data intact', async () => {
+    process.env.CRON_SECRET = TEST_CRON_SECRET;
+
+    const normalUser = await User.create({
+      name: 'Normal Cron Check User',
+      email: 'cron-normal-user@example.com',
+      password: 'Password123!',
+      domain: 'mern',
+      targetRole: 'MERN Developer',
+    });
+
+    const normalProblem = await DSAProblem.create({
+      userId: normalUser._id,
+      problemName: 'Normal User Untouched Problem',
+      topic: 'Arrays',
+      difficulty: 'Easy',
+      status: 'Solved',
+    });
+
+    try {
+      // Clear demo account problems first to prove reset-demo re-seeds both accounts
+      const existingMernDemo = await User.findOne({ email: 'demo@careertrack.dev' }).lean();
+      if (existingMernDemo) {
+        await DSAProblem.deleteMany({ userId: existingMernDemo._id });
+      }
+      const existingAnalystDemo = await User.findOne({ email: 'analyst@careertrack.dev' }).lean();
+      if (existingAnalystDemo) {
+        await DSAProblem.deleteMany({ userId: existingAnalystDemo._id });
+      }
+
+      const res = await request(app)
+        .post('/api/admin/reset-demo')
+        .set('x-cron-secret', TEST_CRON_SECRET);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.resetUsers).toEqual(
+        expect.arrayContaining(['demo@careertrack.dev', 'analyst@careertrack.dev'])
+      );
+
+      const mernDemo = await User.findOne({ email: 'demo@careertrack.dev' }).lean();
+      const analystDemo = await User.findOne({ email: 'analyst@careertrack.dev' }).lean();
+      expect(mernDemo).toBeTruthy();
+      expect(analystDemo).toBeTruthy();
+
+      const mernTwoSum = await DSAProblem.findOne({
+        userId: mernDemo._id,
+        problemName: 'Two Sum',
+      }).lean();
+      const analystSql = await DSAProblem.findOne({
+        userId: analystDemo._id,
+        problemName: 'Department Top Three Salaries',
+        type: 'sql',
+      }).lean();
+
+      expect(mernTwoSum).toBeTruthy();
+      expect(analystSql).toBeTruthy();
+
+      // Normal user data must remain untouched
+      const preservedNormalProblem = await DSAProblem.findById(normalProblem._id).lean();
+      expect(preservedNormalProblem).toBeTruthy();
+      expect(preservedNormalProblem.problemName).toBe('Normal User Untouched Problem');
+    } finally {
+      await DSAProblem.deleteMany({ userId: normalUser._id });
+      await User.deleteOne({ _id: normalUser._id });
+    }
+  });
+
+  test('POST /api/admin/refresh-jobs validates domain query and refreshes mocked sources per domain', async () => {
+    process.env.CRON_SECRET = TEST_CRON_SECRET;
+
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [],
+    });
+
+    // Invalid, empty, and array domain values -> 400 without invoking refresh service
+    const invalidRes = await request(app)
+      .post('/api/admin/refresh-jobs?domain=python')
+      .set('x-cron-secret', TEST_CRON_SECRET);
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.body.success).toBe(false);
+    expect(invalidRes.body.errors[0].field).toBe('domain');
+
+    const emptyDomainRes = await request(app)
+      .post('/api/admin/refresh-jobs?domain=')
+      .set('x-cron-secret', TEST_CRON_SECRET);
+    expect(emptyDomainRes.status).toBe(400);
+    expect(emptyDomainRes.body.success).toBe(false);
+
+    const arrayDomainRes = await request(app)
+      .post('/api/admin/refresh-jobs?domain=mern&domain=data_analyst')
+      .set('x-cron-secret', TEST_CRON_SECRET);
+    expect(arrayDomainRes.status).toBe(400);
+    expect(arrayDomainRes.body.success).toBe(false);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // No domain -> refreshes both supported domains
+    const bothRes = await request(app)
+      .post('/api/admin/refresh-jobs')
+      .set('x-cron-secret', TEST_CRON_SECRET);
+    expect(bothRes.status).toBe(200);
+    expect(bothRes.body.success).toBe(true);
+    expect(bothRes.body.results.map((r) => r.domain)).toEqual(['mern', 'data_analyst']);
+    expect(fetchSpy).toHaveBeenCalled();
+
+    fetchSpy.mockClear();
+
+    // domain=mern -> refreshes only mern
+    const mernRes = await request(app)
+      .post('/api/admin/refresh-jobs?domain=mern')
+      .set('x-cron-secret', TEST_CRON_SECRET);
+    expect(mernRes.status).toBe(200);
+    expect(mernRes.body.results.map((r) => r.domain)).toEqual(['mern']);
+    expect(fetchSpy).toHaveBeenCalled();
+
+    fetchSpy.mockClear();
+
+    // domain=data_analyst -> refreshes only data_analyst
+    const analystRes = await request(app)
+      .post('/api/admin/refresh-jobs?domain=data_analyst')
+      .set('x-cron-secret', TEST_CRON_SECRET);
+    expect(analystRes.status).toBe(200);
+    expect(analystRes.body.results.map((r) => r.domain)).toEqual(['data_analyst']);
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+});
+

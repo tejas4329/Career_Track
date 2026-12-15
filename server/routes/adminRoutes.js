@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import express from 'express';
 import { resetDemoUsers } from '../services/seedService.js';
 import { refreshLiveJobsForDomain } from '../services/liveJobService.js';
+import { validate } from '../middleware/validate.js';
+import { adminRefreshJobsQuerySchema } from '../validators/schemas.js';
 
 const router = express.Router();
 
@@ -15,7 +17,7 @@ const tokensMatch = (provided, expected) => {
 
 const requireCronSecret = (req, res, next) => {
   const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
+  if (typeof cronSecret !== 'string' || !cronSecret.trim()) {
     return res.status(403).json({
       success: false,
       message: 'Admin cron endpoint is disabled because CRON_SECRET is not configured',
@@ -53,35 +55,37 @@ router.post('/reset-demo', requireCronSecret, async (req, res, next) => {
 // @desc    Refresh cached live jobs for configured domains via cron / webhook
 // @route   POST /api/admin/refresh-jobs
 // @access  Protected by x-cron-secret header (disabled if CRON_SECRET is unset)
-router.post('/refresh-jobs', requireCronSecret, async (req, res, next) => {
-  try {
-    const requestedDomain = typeof req.query.domain === 'string' ? req.query.domain.trim() : '';
-    const domains =
-      requestedDomain === 'mern' || requestedDomain === 'data_analyst'
-        ? [requestedDomain]
-        : ['mern', 'data_analyst'];
+router.post(
+  '/refresh-jobs',
+  requireCronSecret,
+  validate({ query: adminRefreshJobsQuerySchema }),
+  async (req, res, next) => {
+    try {
+      const requestedDomain = req.query.domain;
+      const domains = requestedDomain ? [requestedDomain] : ['mern', 'data_analyst'];
 
-    const results = [];
-    for (const domainKey of domains) {
-      const outcome = await refreshLiveJobsForDomain(domainKey);
-      results.push({
-        domain: outcome.domain,
-        rawCount: outcome.rawCount,
-        storedCount: outcome.storedCount,
-        fetchedAt: outcome.fetchedAt,
-        errors: outcome.errors,
+      const results = [];
+      for (const domainKey of domains) {
+        const outcome = await refreshLiveJobsForDomain(domainKey);
+        results.push({
+          domain: outcome.domain,
+          rawCount: outcome.rawCount,
+          storedCount: outcome.storedCount,
+          fetchedAt: outcome.fetchedAt,
+          errors: outcome.errors,
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: 'Live jobs refresh completed',
+        results,
       });
+    } catch (error) {
+      next(error);
     }
-
-    return res.json({
-      success: true,
-      message: 'Live jobs refresh completed',
-      results,
-    });
-  } catch (error) {
-    next(error);
   }
-});
+);
 
 export default router;
 
