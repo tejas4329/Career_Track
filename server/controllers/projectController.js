@@ -5,6 +5,20 @@ import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.j
 
 const escapeRegex = (s = '') => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const normalizeChecklist = (checklist) => {
+  if (!Array.isArray(checklist)) return [];
+  const seen = new Set();
+  const normalized = [];
+  for (const raw of checklist) {
+    if (typeof raw !== 'string') continue;
+    const item = raw.trim().toLowerCase();
+    if (!item || seen.has(item)) continue;
+    seen.add(item);
+    normalized.push(item);
+  }
+  return normalized;
+};
+
 // @desc    Get all projects for the authenticated user
 // @route   GET /api/projects
 // @access  Private
@@ -44,7 +58,7 @@ export const getProjects = async (req, res, next) => {
 // @access  Private
 export const createProject = async (req, res, next) => {
   try {
-    const { name, description, technologies, status, githubUrl, liveUrl, startDate, endDate } = req.body;
+    const { name, description, technologies, checklist, status, githubUrl, liveUrl, startDate, endDate } = req.body;
 
     if (!name || !description) {
       return res.status(400).json({
@@ -78,6 +92,7 @@ export const createProject = async (req, res, next) => {
       name,
       description,
       technologies: parsedTech,
+      checklist: checklist !== undefined ? normalizeChecklist(checklist) : [],
       status: status || 'In Progress',
       githubUrl: githubUrl || '',
       liveUrl: liveUrl || '',
@@ -157,7 +172,7 @@ export const updateProject = async (req, res, next) => {
       });
     }
 
-    const { name, description, technologies, status, githubUrl, liveUrl, startDate, endDate } = req.body;
+    const { name, description, technologies, checklist, status, githubUrl, liveUrl, startDate, endDate } = req.body;
 
     if (name) project.name = name;
     if (description) project.description = description;
@@ -166,6 +181,10 @@ export const updateProject = async (req, res, next) => {
     if (liveUrl !== undefined) project.liveUrl = liveUrl;
     if (startDate !== undefined) project.startDate = startDate;
     if (endDate !== undefined) project.endDate = endDate;
+
+    if (checklist !== undefined) {
+      project.checklist = normalizeChecklist(checklist);
+    }
 
     if (technologies !== undefined) {
       if (Array.isArray(technologies)) {

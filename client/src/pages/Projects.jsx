@@ -8,6 +8,8 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import NetworkErrorState from '../components/common/NetworkErrorState';
 import { SkeletonCard, SkeletonStatCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { getDomain } from '../config/domains';
 import {
   FolderGit2,
   Plus,
@@ -17,12 +19,18 @@ import {
   Trash2,
   X,
   Globe,
+  Check,
 } from 'lucide-react';
 
 const PROJECT_STATUSES = ['Planning', 'In Progress', 'Completed'];
 
 const Projects = () => {
   const toast = useToast();
+  const { user } = useAuth();
+  const activeDomainKey =
+    user?.domain || (user?.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern');
+  const activeDomain = getDomain(activeDomainKey);
+  const domainChecklist = activeDomain.projectChecklist || [];
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -43,6 +51,7 @@ const Projects = () => {
     name: '',
     description: '',
     technologies: '',
+    checklist: [],
     status: 'In Progress',
     githubUrl: '',
     liveUrl: '',
@@ -91,6 +100,7 @@ const Projects = () => {
       name: '',
       description: '',
       technologies: '',
+      checklist: [],
       status: 'In Progress',
       githubUrl: '',
       liveUrl: '',
@@ -107,6 +117,7 @@ const Projects = () => {
       name: project.name,
       description: project.description || '',
       technologies: Array.isArray(project.technologies) ? project.technologies.join(', ') : '',
+      checklist: Array.isArray(project.checklist) ? project.checklist : [],
       status: project.status,
       githubUrl: project.githubUrl || '',
       liveUrl: project.liveUrl || '',
@@ -114,6 +125,17 @@ const Projects = () => {
       endDate: project.endDate ? new Date(project.endDate).toISOString().split('T')[0] : '',
     });
     setIsModalOpen(true);
+  };
+
+  const handleToggleChecklistItem = (item) => {
+    setFormData((prev) => {
+      const current = Array.isArray(prev.checklist) ? prev.checklist : [];
+      const exists = current.includes(item);
+      return {
+        ...prev,
+        checklist: exists ? current.filter((entry) => entry !== item) : [...current, item],
+      };
+    });
   };
 
   const validateForm = () => {
@@ -142,6 +164,7 @@ const Projects = () => {
         technologies: formData.technologies
           ? formData.technologies.split(',').map((t) => t.trim()).filter(Boolean)
           : [],
+        checklist: Array.isArray(formData.checklist) ? formData.checklist : [],
       };
 
       if (editingProject) {
@@ -335,6 +358,43 @@ const Projects = () => {
                     ))}
                   </div>
                 )}
+
+                {/* Domain Checklist Progress */}
+                {domainChecklist.length > 0 && (() => {
+                  const projectItems = Array.isArray(proj.checklist) ? proj.checklist : [];
+                  const completedItems = domainChecklist.filter((item) =>
+                    projectItems.includes(item)
+                  );
+
+                  return (
+                    <div className="pt-1 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-600">Checklist</span>
+                        <span className="font-semibold text-slate-700">
+                          {completedItems.length}/{domainChecklist.length} done
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {domainChecklist.map((item) => {
+                          const isChecked = projectItems.includes(item);
+                          return (
+                            <span
+                              key={item}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border capitalize ${
+                                isChecked
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-slate-50 text-slate-500 border-slate-200/70'
+                              }`}
+                            >
+                              {isChecked && <Check className="w-3 h-3" />}
+                              <span>{item}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Footer: Links and Actions */}
@@ -401,7 +461,7 @@ const Projects = () => {
           aria-labelledby="project-modal-title"
           className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl p-6 space-y-5">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 id="project-modal-title" className="text-lg font-bold text-slate-900">
                 {editingProject ? 'Edit Project' : 'Add Project to Portfolio'}
@@ -529,6 +589,38 @@ const Projects = () => {
                   )}
                 </div>
               </div>
+
+              {domainChecklist.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                    {activeDomain.name} Checklist
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {domainChecklist.map((item) => {
+                      const isChecked =
+                        Array.isArray(formData.checklist) && formData.checklist.includes(item);
+                      return (
+                        <label
+                          key={item}
+                          className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-sm cursor-pointer transition-colors ${
+                            isChecked
+                              ? 'bg-indigo-50/70 border-indigo-200 text-indigo-900 font-medium'
+                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100/70'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggleChecklistItem(item)}
+                            className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          />
+                          <span className="capitalize">{item}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button

@@ -21,6 +21,10 @@ const projectSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    checklist: {
+      type: [String],
+      default: [],
+    },
     status: {
       type: String,
       required: [true, 'Project status is required'],

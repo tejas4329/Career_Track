@@ -134,6 +134,7 @@ export const createProjectBodySchema = z.object({
   name: z.string().trim().min(1, 'Project name is required').max(140),
   description: z.string().trim().min(1, 'Project description is required').max(3000),
   technologies: z.union([z.array(z.string().trim().max(60)).max(30), z.string().max(600)]).optional(),
+  checklist: z.array(z.string().trim().max(80)).max(20).optional(),
   status: z.enum(['Planning', 'In Progress', 'Completed']).optional(),
   githubUrl: optionalHttpUrl.optional(),
   liveUrl: optionalHttpUrl.optional(),
