@@ -369,6 +369,72 @@ describe('User Isolation Across Resources', () => {
     const bDsaList = await request(app).get('/api/dsa').set('Authorization', `Bearer ${userBToken}`);
     expect(bDsaList.body.data.length).toBe(0);
   });
+
+  test('PUT /api/dsa/:id preserves omitted solvedDate, clears on null or empty string, and updates valid ISO dates', async () => {
+    const initialDate = '2026-03-10T00:00:00.000Z';
+    const createRes = await request(app)
+      .post('/api/dsa')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        problemName: 'Merge Intervals',
+        topic: 'Arrays',
+        difficulty: 'Medium',
+        status: 'Solved',
+        solvedDate: initialDate,
+        notes: 'Sort by start time',
+      });
+    expect(createRes.status).toBe(201);
+    const problemId = createRes.body.data._id;
+
+    // 1. Update notes only (omitting solvedDate) -> preserves original solvedDate
+    const preserveRes = await request(app)
+      .put(`/api/dsa/${problemId}`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ notes: 'Sort by start time and merge' });
+    expect(preserveRes.status).toBe(200);
+    const afterPreserve = await DSAProblem.findById(problemId).lean();
+    expect(new Date(afterPreserve.solvedDate).toISOString()).toBe(initialDate);
+
+    // 2. Explicit solvedDate: null -> clears stored solvedDate to null
+    const clearNullRes = await request(app)
+      .put(`/api/dsa/${problemId}`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ solvedDate: null });
+    expect(clearNullRes.status).toBe(200);
+    expect(clearNullRes.body.data.solvedDate).toBeNull();
+    const afterNull = await DSAProblem.findById(problemId).lean();
+    expect(afterNull.solvedDate).toBeNull();
+
+    // 3. Set valid date again, then update with solvedDate: '' -> clears stored solvedDate to null
+    const midDate = '2026-03-15T00:00:00.000Z';
+    const setMidRes = await request(app)
+      .put(`/api/dsa/${problemId}`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ solvedDate: midDate });
+    expect(setMidRes.status).toBe(200);
+    expect(new Date((await DSAProblem.findById(problemId).lean()).solvedDate).toISOString()).toBe(
+      midDate
+    );
+
+    const clearEmptyRes = await request(app)
+      .put(`/api/dsa/${problemId}`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ solvedDate: '' });
+    expect(clearEmptyRes.status).toBe(200);
+    expect(clearEmptyRes.body.data.solvedDate).toBeNull();
+    const afterEmpty = await DSAProblem.findById(problemId).lean();
+    expect(afterEmpty.solvedDate).toBeNull();
+
+    // 4. Set another valid ISO date -> updates stored solvedDate cleanly
+    const finalDate = '2026-04-01T00:00:00.000Z';
+    const finalRes = await request(app)
+      .put(`/api/dsa/${problemId}`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ solvedDate: finalDate });
+    expect(finalRes.status).toBe(200);
+    const afterFinal = await DSAProblem.findById(problemId).lean();
+    expect(new Date(afterFinal.solvedDate).toISOString()).toBe(finalDate);
+  });
 });
 
 describe('Readiness Calculation, Goal Plan Rules & Job Save Idempotency', () => {

@@ -191,7 +191,9 @@ export const updateDSAProblem = async (req, res, next) => {
     if (topic) problem.topic = topic;
     if (difficulty) problem.difficulty = difficulty;
     if (status) problem.status = status;
-    if (solvedDate) problem.solvedDate = solvedDate;
+    if (solvedDate !== undefined) {
+      problem.solvedDate = solvedDate ? new Date(solvedDate) : null;
+    }
     if (notes !== undefined) problem.notes = notes;
 
     const updatedProblem = await problem.save();
