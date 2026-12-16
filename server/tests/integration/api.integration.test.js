@@ -1195,3 +1195,285 @@ describe('Placement Analytics (GET /api/analytics)', () => {
   });
 });
 
+describe('Weekly Goals Batch Capacity, Deduplication & Concurrency (POST /api/goals/plan/accept)', () => {
+  test('enforces 100-goal limit across full/partial batches, counts Completed/Expired, handles in-batch duplicates, and allows duplicate-only retries at/above limit', async () => {
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'Goals Cap User',
+      email: 'goals-capacity@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(regRes.status).toBe(201);
+    const token = regRes.body.data.token;
+    const userId = regRes.body.data._id;
+
+    const now = new Date();
+    const utcDay = now.getUTCDay();
+    const diffToMonday = utcDay === 0 ? -6 : 1 - utcDay;
+    const weekStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + diffToMonday, 0, 0, 0, 0)
+    );
+    const weekEnd = new Date(weekStart.getTime() + 6 * 86400000);
+    weekEnd.setUTCHours(23, 59, 59, 999);
+
+    const pastStart = new Date(weekStart.getTime() - 14 * 86400000);
+    const pastEnd = new Date(pastStart.getTime() + 6 * 86400000);
+
+    const makeItem = (n, overrides = {}) => ({
+      templateKey: `cap-key-${n}`,
+      title: `Capacity Goal ${n}`,
+      kind: 'task',
+      metric: null,
+      target: 1,
+      ...overrides,
+    });
+
+    try {
+      // 1. 0 existing + 5 new (with in-batch duplicate templateKey & case/whitespace duplicate title) -> creates 5 unique
+      const resZero = await request(app)
+        .post('/api/goals/plan/accept')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          week: 'current',
+          items: [
+            makeItem(1),
+            makeItem(2),
+            makeItem(3),
+            makeItem(4),
+            { templateKey: null, title: '  Custom Batch Drill  ', kind: 'task', target: 1 },
+            // In-batch duplicate templateKey + in-batch duplicate normalized title
+            makeItem(1),
+            { templateKey: null, title: 'custom batch drill', kind: 'task', target: 1 },
+          ],
+        });
+      expect(resZero.status).toBe(201);
+      expect(resZero.body.createdCount).toBe(5);
+      expect(resZero.body.skippedCount).toBe(2);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(5);
+
+      // 2. Seed to 99 total (using Completed and Expired historical goals) -> 99 + 5 new must reject & create 0
+      const filler94 = Array.from({ length: 94 }, (_, idx) => ({
+        userId,
+        templateKey: `hist-key-${idx}`,
+        title: `Historical Goal ${idx}`,
+        kind: 'task',
+        metric: 'custom',
+        target: 1,
+        status: idx % 2 === 0 ? 'Completed' : 'Expired',
+        startDate: pastStart,
+        endDate: pastEnd,
+        weekStart: pastStart,
+        weekEnd: pastEnd,
+      }));
+      await WeeklyGoal.insertMany(filler94);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(99);
+
+      const rejectAt99 = await request(app)
+        .post('/api/goals/plan/accept')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          week: 'current',
+          items: [makeItem(10), makeItem(11), makeItem(12), makeItem(13), makeItem(14)],
+        });
+      expect(rejectAt99.status).toBe(400);
+      expect(rejectAt99.body.success).toBe(false);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(99);
+
+      // 3. Delete 1 filler -> 98 total; send 1 duplicate + 4 new -> exceeds 100 (98 + 4 = 102) -> reject & create 0
+      await WeeklyGoal.deleteOne({ userId, templateKey: 'hist-key-93' });
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(98);
+
+      const rejectPartialFit = await request(app)
+        .post('/api/goals/plan/accept')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          week: 'current',
+          items: [makeItem(1), makeItem(20), makeItem(21), makeItem(22), makeItem(23)],
+        });
+      expect(rejectPartialFit.status).toBe(400);
+      expect(rejectPartialFit.body.success).toBe(false);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(98);
+
+      // 4. 98 existing + 3 duplicates (existing template & title) + 2 new -> fits exact limit (100)
+      const exactFit = await request(app)
+        .post('/api/goals/plan/accept')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          week: 'current',
+          items: [
+            makeItem(1),
+            makeItem(2),
+            { templateKey: null, title: 'CUSTOM BATCH DRILL', kind: 'task', target: 1 },
+            makeItem(30),
+            makeItem(31),
+          ],
+        });
+      expect(exactFit.status).toBe(201);
+      expect(exactFit.body.createdCount).toBe(2);
+      expect(exactFit.body.skippedCount).toBe(3);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(100);
+
+      // 5. At limit (100) + all duplicate items -> idempotent 200 with 0 created
+      const dupOnlyAt100 = await request(app)
+        .post('/api/goals/plan/accept')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          week: 'current',
+          items: [makeItem(1), makeItem(30), makeItem(31)],
+        });
+      expect(dupOnlyAt100.status).toBe(200);
+      expect(dupOnlyAt100.body.createdCount).toBe(0);
+      expect(dupOnlyAt100.body.skippedCount).toBe(3);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(100);
+
+      // 6. Above limit (102 seeded) + duplicate-only retry -> preserves idempotent 200 success
+      await WeeklyGoal.insertMany([
+        {
+          userId,
+          templateKey: 'overflow-1',
+          title: 'Overflow 1',
+          kind: 'task',
+          metric: 'custom',
+          target: 1,
+          status: 'Completed',
+          startDate: weekStart,
+          endDate: weekEnd,
+          weekStart,
+          weekEnd,
+        },
+        {
+          userId,
+          templateKey: 'overflow-2',
+          title: 'Overflow 2',
+          kind: 'task',
+          metric: 'custom',
+          target: 1,
+          status: 'Expired',
+          startDate: weekStart,
+          endDate: weekEnd,
+          weekStart,
+          weekEnd,
+        },
+      ]);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(102);
+
+      const dupOnlyAbove100 = await request(app)
+        .post('/api/goals/plan/accept')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          week: 'current',
+          items: [makeItem(1), makeItem(2)],
+        });
+      expect(dupOnlyAbove100.status).toBe(200);
+      expect(dupOnlyAbove100.body.createdCount).toBe(0);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(102);
+
+      // 7. Also reject >100 when a new goal is included
+      const newAbove100 = await request(app)
+        .post('/api/goals/plan/accept')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          week: 'current',
+          items: [makeItem(1), makeItem(999)],
+        });
+      expect(newAbove100.status).toBe(400);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(102);
+    } finally {
+      await WeeklyGoal.deleteMany({ userId });
+      await User.deleteOne({ _id: userId });
+    }
+  });
+
+  test('serializes concurrent accept requests for identical templates, null-template items, and capacity races', async () => {
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'Goals Concurrency User',
+      email: 'goals-concurrent@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(regRes.status).toBe(201);
+    const token = regRes.body.data.token;
+    const userId = regRes.body.data._id;
+
+    try {
+      // 1. Concurrent identical acceptance (both templateKey and templateKey: null custom items)
+      const sharedPayload = {
+        week: 'current',
+        items: [
+          { templateKey: 'mern-auto-problems', kind: 'auto', metric: 'problems_solved', target: 5 },
+          { templateKey: 'mern-task-node', kind: 'task', metric: null, target: 1 },
+          { templateKey: null, title: 'Concurrent Custom Practice', kind: 'task', target: 1 },
+        ],
+      };
+
+      const parallelSame = await Promise.all([
+        request(app).post('/api/goals/plan/accept').set('Authorization', `Bearer ${token}`).send(sharedPayload),
+        request(app).post('/api/goals/plan/accept').set('Authorization', `Bearer ${token}`).send(sharedPayload),
+        request(app).post('/api/goals/plan/accept').set('Authorization', `Bearer ${token}`).send(sharedPayload),
+      ]);
+
+      // Zero 409 conflicts; exactly one 201 creating 3 goals and two 200 skipping all 3
+      const statuses = parallelSame.map((r) => r.status).sort();
+      expect(statuses).toEqual([200, 200, 201]);
+      expect(parallelSame.reduce((sum, r) => sum + (r.body.createdCount || 0), 0)).toBe(3);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(3);
+      expect(
+        await WeeklyGoal.countDocuments({ userId, title: 'Concurrent Custom Practice' })
+      ).toBe(1);
+
+      // 2. Concurrent capacity race near 100: seed to 97, fire two concurrent batches of 3 distinct goals
+      const now = new Date();
+      const pastStart = new Date(now.getTime() - 21 * 86400000);
+      const pastEnd = new Date(pastStart.getTime() + 6 * 86400000);
+      const fillers = Array.from({ length: 94 }, (_, idx) => ({
+        userId,
+        templateKey: `race-fill-${idx}`,
+        title: `Race Filler ${idx}`,
+        kind: 'task',
+        metric: 'custom',
+        target: 1,
+        status: 'Completed',
+        startDate: pastStart,
+        endDate: pastEnd,
+        weekStart: pastStart,
+        weekEnd: pastEnd,
+      }));
+      await WeeklyGoal.insertMany(fillers);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(97);
+
+      const batchA = {
+        week: 'current',
+        items: [1, 2, 3].map((n) => ({
+          templateKey: `race-a-${n}`,
+          title: `Race A ${n}`,
+          kind: 'task',
+          target: 1,
+        })),
+      };
+      const batchB = {
+        week: 'current',
+        items: [1, 2, 3].map((n) => ({
+          templateKey: `race-b-${n}`,
+          title: `Race B ${n}`,
+          kind: 'task',
+          target: 1,
+        })),
+      };
+
+      const [resA, resB] = await Promise.all([
+        request(app).post('/api/goals/plan/accept').set('Authorization', `Bearer ${token}`).send(batchA),
+        request(app).post('/api/goals/plan/accept').set('Authorization', `Bearer ${token}`).send(batchB),
+      ]);
+
+      const raceStatuses = [resA.status, resB.status].sort();
+      expect(raceStatuses).toEqual([201, 400]);
+      expect(await WeeklyGoal.countDocuments({ userId })).toBe(100);
+    } finally {
+      await WeeklyGoal.deleteMany({ userId });
+      await User.deleteOne({ _id: userId });
+    }
+  });
+});
+

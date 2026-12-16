@@ -8,6 +8,7 @@ import { calculateSkillLevels } from './skillCalculator.js';
 import { calculateGoalProgress } from './goalProgressService.js';
 import { logActivity } from '../utils/createActivity.js';
 import { parseCatalogFileData } from './catalogService.js';
+import { USER_RESOURCE_LIMITS } from '../config/limits.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -493,6 +494,30 @@ export const generateWeeklyPlan = ({
   };
 };
 
+// In-process per-user mutex to serialize concurrent plan acceptance calls
+const userGoalLocks = new Map();
+
+const withUserGoalLock = async (userId, fn) => {
+  const lockKey = String(userId);
+  const previous = userGoalLocks.get(lockKey) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.then(() => current);
+  userGoalLocks.set(lockKey, chained);
+
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (userGoalLocks.get(lockKey) === chained) {
+      userGoalLocks.delete(lockKey);
+    }
+  }
+};
+
 /**
  * Accept selected plan items/template keys into Goals for the target week (idempotent — no duplicates).
  */
@@ -500,121 +525,206 @@ export const acceptWeeklyPlanForUser = async (
   userId,
   { items = [], templateKeys = [], targets = {}, week = 'current', now = new Date(), userDomain = 'mern' } = {}
 ) => {
-  const { weekStart, weekEnd } = resolveWeekBounds(week, now);
+  return withUserGoalLock(userId, async () => {
+    const { weekStart, weekEnd } = resolveWeekBounds(week, now);
 
-  // Normalize requested items (supports either items[] or templateKeys[] + targets{})
-  const requestedItems = [];
-  if (Array.isArray(items) && items.length > 0) {
-    for (const raw of items) {
-      if (typeof raw === 'string') {
-        requestedItems.push({ templateKey: raw, target: targets[raw] });
-      } else if (raw && typeof raw === 'object') {
-        requestedItems.push(raw);
+    // Normalize requested items (supports either items[] or templateKeys[] + targets{})
+    const requestedItems = [];
+    if (Array.isArray(items) && items.length > 0) {
+      for (const raw of items) {
+        if (typeof raw === 'string') {
+          requestedItems.push({ templateKey: raw, target: targets[raw] });
+        } else if (raw && typeof raw === 'object') {
+          requestedItems.push(raw);
+        }
+      }
+    } else if (Array.isArray(templateKeys) && templateKeys.length > 0) {
+      for (const key of templateKeys) {
+        requestedItems.push({ templateKey: key, target: targets[key] });
       }
     }
-  } else if (Array.isArray(templateKeys) && templateKeys.length > 0) {
-    for (const key of templateKeys) {
-      requestedItems.push({ templateKey: key, target: targets[key] });
-    }
-  }
 
-  const keysToFetch = requestedItems
-    .map((i) => i.templateKey)
-    .filter(Boolean);
-  const templates =
-    keysToFetch.length > 0
-      ? await GoalTemplate.find({ key: { $in: keysToFetch } }).lean()
-      : [];
-  const templateByKey = new Map(templates.map((t) => [t.key, t]));
+    const keysToFetch = requestedItems
+      .map((i) => (typeof i.templateKey === 'string' ? i.templateKey.trim() : ''))
+      .filter(Boolean);
+    const templates =
+      keysToFetch.length > 0
+        ? await GoalTemplate.find({ key: { $in: keysToFetch } }).lean()
+        : [];
+    const templateByKey = new Map(templates.map((t) => [t.key, t]));
 
-  const userGoals = await WeeklyGoal.find({ userId });
-  const existingWeekGoals = userGoals.filter((g) =>
-    doesGoalOverlapWeek(g, weekStart, weekEnd)
-  );
-
-  const existingByKey = new Map();
-  const existingByTitle = new Map();
-  for (const g of existingWeekGoals) {
-    if (g.templateKey) existingByKey.set(g.templateKey, g);
-    const tLower = String(g.title || '').trim().toLowerCase();
-    if (tLower) existingByTitle.set(tLower, g);
-  }
-
-  const created = [];
-  const existing = [];
-
-  for (const reqItem of requestedItems) {
-    const tpl = reqItem.templateKey ? templateByKey.get(reqItem.templateKey) : null;
-    const title = String(reqItem.title || tpl?.title || '').trim();
-    if (!title) continue;
-
-    const titleLower = title.toLowerCase();
-    const dup =
-      (reqItem.templateKey && existingByKey.get(reqItem.templateKey)) ||
-      existingByTitle.get(titleLower);
-
-    if (dup) {
-      existing.push(dup);
-      continue;
-    }
-
-    const kind = reqItem.kind || tpl?.kind || 'task';
-    const metric =
-      kind === 'auto'
-        ? reqItem.metric || tpl?.metric || 'problems_solved'
-        : reqItem.metric || tpl?.metric || 'custom';
-    const target = Math.max(
-      1,
-      Number(reqItem.target ?? tpl?.target ?? 1) || 1
+    const userGoals = await WeeklyGoal.find({ userId });
+    const existingWeekGoals = userGoals.filter((g) =>
+      doesGoalOverlapWeek(g, weekStart, weekEnd)
     );
 
-    const newGoal = await WeeklyGoal.create({
-      userId,
-      templateKey: reqItem.templateKey || tpl?.key || null,
-      kind,
-      title,
-      description: String(reqItem.description ?? tpl?.description ?? '').trim(),
-      category: inferGoalCategory({ ...tpl, ...reqItem, kind, metric, title }),
-      metric,
-      topic: String(reqItem.topic ?? tpl?.topic ?? '').trim(),
-      target,
-      currentProgress: 0,
-      startDate: weekStart,
-      endDate: weekEnd,
+    const existingByKey = new Map();
+    const existingByTitle = new Map();
+    for (const g of existingWeekGoals) {
+      if (g.templateKey) existingByKey.set(g.templateKey, g);
+      const tLower = String(g.title || '').trim().toLowerCase();
+      if (tLower) existingByTitle.set(tLower, g);
+    }
+
+    // Pass 1: Identify genuinely new goals and deduplicate against existing and in-batch items
+    const toCreate = [];
+    const existing = [];
+    const plannedByKey = new Map();
+    const plannedByTitle = new Map();
+    const inBatchDuplicateIndices = [];
+
+    for (const reqItem of requestedItems) {
+      const rawKey = typeof reqItem.templateKey === 'string' ? reqItem.templateKey.trim() : '';
+      const tpl = rawKey ? templateByKey.get(rawKey) : null;
+      const title = String(reqItem.title || tpl?.title || '').trim();
+      if (!title) continue;
+
+      const templateKey = rawKey || tpl?.key || null;
+      const titleLower = title.toLowerCase();
+
+      const existingDup =
+        (templateKey && existingByKey.get(templateKey)) ||
+        existingByTitle.get(titleLower);
+
+      if (existingDup) {
+        existing.push(existingDup);
+        continue;
+      }
+
+      const plannedIdx =
+        (templateKey && plannedByKey.has(templateKey) ? plannedByKey.get(templateKey) : undefined) ??
+        plannedByTitle.get(titleLower);
+
+      if (plannedIdx !== undefined) {
+        inBatchDuplicateIndices.push(plannedIdx);
+        continue;
+      }
+
+      const kind = reqItem.kind || tpl?.kind || 'task';
+      const metric =
+        kind === 'auto'
+          ? reqItem.metric || tpl?.metric || 'problems_solved'
+          : reqItem.metric || tpl?.metric || 'custom';
+      const target = Math.max(
+        1,
+        Number(reqItem.target ?? tpl?.target ?? 1) || 1
+      );
+
+      const batchIdx = toCreate.length;
+      toCreate.push({
+        templateKey,
+        titleLower,
+        doc: {
+          userId,
+          templateKey,
+          kind,
+          title,
+          description: String(reqItem.description ?? tpl?.description ?? '').trim(),
+          category: inferGoalCategory({ ...tpl, ...reqItem, kind, metric, title }),
+          metric,
+          topic: String(reqItem.topic ?? tpl?.topic ?? '').trim(),
+          target,
+          currentProgress: 0,
+          startDate: weekStart,
+          endDate: weekEnd,
+          weekStart,
+          weekEnd,
+          status: 'In Progress',
+          completedAt: null,
+          carriedOver: Boolean(reqItem.carriedOver),
+          estimatedMinutes: Number(reqItem.estimatedMinutes ?? tpl?.estimatedMinutes ?? 30) || 0,
+          focusSkills: Array.isArray(reqItem.focusSkills)
+            ? reqItem.focusSkills
+            : tpl?.focusSkills || [],
+        },
+      });
+
+      if (templateKey) plannedByKey.set(templateKey, batchIdx);
+      plannedByTitle.set(titleLower, batchIdx);
+    }
+
+    // Return idempotently when no new goals remain, even if the user is at/above the limit
+    if (toCreate.length === 0) {
+      return {
+        weekStart,
+        weekEnd,
+        createdCount: 0,
+        skippedCount: existing.length,
+        created: [],
+        existing,
+        goals: existing,
+      };
+    }
+
+    // Enforce total stored goal limit atomically before creating any goal in this batch
+    const maxGoals = USER_RESOURCE_LIMITS.goals;
+    const remaining = Math.max(0, maxGoals - userGoals.length);
+    if (userGoals.length + toCreate.length > maxGoals) {
+      const err = new Error(
+        remaining === 0
+          ? `Limit reached: you can store up to ${maxGoals} weekly goals. Delete older items to add more.`
+          : `Limit reached: accepting ${toCreate.length} new goal${toCreate.length === 1 ? '' : 's'} would exceed the limit of ${maxGoals} weekly goals (${remaining} remaining). Delete older items to add more.`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // Pass 2: Persist new goals with duplicate-key recovery for cross-process races
+    const created = [];
+    const resolvedByBatchIndex = new Array(toCreate.length);
+
+    for (let i = 0; i < toCreate.length; i++) {
+      const item = toCreate[i];
+      try {
+        const newGoal = await WeeklyGoal.create(item.doc);
+        if (newGoal.templateKey) existingByKey.set(newGoal.templateKey, newGoal);
+        existingByTitle.set(item.titleLower, newGoal);
+        created.push(newGoal);
+        resolvedByBatchIndex[i] = newGoal;
+      } catch (err) {
+        if (err?.code === 11000 && item.templateKey) {
+          const existingDup = await WeeklyGoal.findOne({
+            userId,
+            templateKey: item.templateKey,
+            weekStart,
+          });
+          if (existingDup) {
+            existingByKey.set(item.templateKey, existingDup);
+            existingByTitle.set(item.titleLower, existingDup);
+            existing.push(existingDup);
+            resolvedByBatchIndex[i] = existingDup;
+            continue;
+          }
+        }
+        throw err;
+      }
+    }
+
+    for (const batchIdx of inBatchDuplicateIndices) {
+      if (resolvedByBatchIndex[batchIdx]) {
+        existing.push(resolvedByBatchIndex[batchIdx]);
+      }
+    }
+
+    if (created.length > 0) {
+      await logActivity(
+        userId,
+        'goal',
+        'created',
+        `Added ${created.length} weekly goal${created.length === 1 ? '' : 's'} to ${userDomain} plan`
+      );
+    }
+
+    return {
       weekStart,
       weekEnd,
-      status: 'In Progress',
-      completedAt: null,
-      carriedOver: Boolean(reqItem.carriedOver),
-      estimatedMinutes: Number(reqItem.estimatedMinutes ?? tpl?.estimatedMinutes ?? 30) || 0,
-      focusSkills: Array.isArray(reqItem.focusSkills)
-        ? reqItem.focusSkills
-        : tpl?.focusSkills || [],
-    });
-
-    if (newGoal.templateKey) existingByKey.set(newGoal.templateKey, newGoal);
-    existingByTitle.set(titleLower, newGoal);
-    created.push(newGoal);
-  }
-
-  if (created.length > 0) {
-    await logActivity(
-      userId,
-      'goal',
-      'created',
-      `Added ${created.length} weekly goal${created.length === 1 ? '' : 's'} to ${userDomain} plan`
-    );
-  }
-
-  return {
-    weekStart,
-    weekEnd,
-    createdCount: created.length,
-    skippedCount: existing.length,
-    created,
-    existing,
-    goals: [...created, ...existing],
-  };
+      createdCount: created.length,
+      skippedCount: existing.length,
+      created,
+      existing,
+      goals: [...created, ...existing],
+    };
+  });
 };
 
 /**

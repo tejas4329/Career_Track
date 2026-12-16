@@ -429,16 +429,6 @@ export const getGoalPlan = async (req, res, next) => {
 // @access  Private
 export const acceptGoalPlan = async (req, res, next) => {
   try {
-    const limitErr = await checkUserResourceLimit(
-      WeeklyGoal,
-      req.user._id,
-      USER_RESOURCE_LIMITS.goals,
-      'weekly goals'
-    );
-    if (limitErr) {
-      return res.status(limitErr.status).json({ success: false, message: limitErr.message });
-    }
-
     const { items, templateKeys, targets, week } = req.body || {};
     const userDomain =
       req.user.domain ||

@@ -8,11 +8,13 @@ import {
   validateGoalTemplates,
   loadCatalogTopicsByDomain,
   generateWeeklyPlan,
+  acceptWeeklyPlanForUser,
   computeWeeklySummary,
   getWeekBounds,
 } from './goalPlanService.js';
 import { calculateGoalProgress } from './goalProgressService.js';
-import { completeTaskGoal, getGoalTemplates } from '../controllers/goalController.js';
+import { acceptGoalPlan, completeTaskGoal, getGoalTemplates } from '../controllers/goalController.js';
+import { USER_RESOURCE_LIMITS } from '../config/limits.js';
 import GoalTemplate from '../models/GoalTemplate.js';
 import WeeklyGoal from '../models/WeeklyGoal.js';
 import Activity from '../models/Activity.js';
@@ -480,6 +482,156 @@ describe('Goal Templates, Weekly Plan Rules, Domain Filtering & Task Completion 
       items: [{ templateKey: 'mern-dsa-weekly-pace', kind: 'auto', metric: 'invalid_metric', target: 5 }],
     });
     assert.equal(invalidMetric.success, false);
+  });
+
+  it('8. acceptWeeklyPlanForUser & acceptGoalPlan enforce 100-goal batch limit atomically, deduplicate within batch, allow duplicate-only retries at/above limit, and recover from E11000', async () => {
+    const now = new Date('2026-11-30T10:00:00.000Z');
+    const { weekStart, weekEnd } = getWeekBounds(now);
+    const maxGoals = USER_RESOURCE_LIMITS.goals;
+
+    const makeStoredGoal = (idx, overrides = {}) => ({
+      _id: `stored-${idx}`,
+      userId: 'user-cap',
+      templateKey: `existing-key-${idx}`,
+      title: `Existing Goal ${idx}`,
+      kind: 'task',
+      metric: 'custom',
+      target: 1,
+      status: idx % 2 === 0 ? 'Completed' : 'Expired',
+      weekStart: new Date('2026-10-05T00:00:00.000Z'),
+      weekEnd: new Date('2026-10-11T23:59:59.999Z'),
+      ...overrides,
+    });
+
+    const origTplFind = GoalTemplate.find;
+    const origGoalFind = WeeklyGoal.find;
+    const origGoalFindOne = WeeklyGoal.findOne;
+    const origGoalCreate = WeeklyGoal.create;
+    const origActCreate = Activity.create;
+
+    let storedGoals = [];
+    let loggedActivities = [];
+
+    try {
+      GoalTemplate.find = () => ({ lean: async () => [] });
+      WeeklyGoal.find = async () => storedGoals;
+      WeeklyGoal.create = async (doc) => {
+        const created = { _id: `new-${storedGoals.length + 1}`, ...doc };
+        storedGoals.push(created);
+        return created;
+      };
+      Activity.create = async (doc) => {
+        loggedActivities.push(doc);
+        return doc;
+      };
+
+      // A. Deduplicate duplicate templateKey and case/whitespace-normalized titles within a single batch at 99 existing
+      storedGoals = Array.from({ length: maxGoals - 1 }, (_, i) => makeStoredGoal(i));
+      const inBatchDupRes = await acceptWeeklyPlanForUser('user-cap', {
+        items: [
+          { templateKey: 'dup-key', title: 'Build GraphQL API', kind: 'task', target: 1 },
+          { templateKey: 'dup-key', title: 'Build GraphQL API', kind: 'task', target: 1 },
+          { templateKey: null, title: '  build graphql api  ', kind: 'task', target: 1 },
+        ],
+        now,
+        userDomain: 'mern',
+      });
+      assert.equal(inBatchDupRes.createdCount, 1, 'Should collapse in-batch template & title duplicates to 1 new goal');
+      assert.equal(inBatchDupRes.skippedCount, 2);
+      assert.equal(storedGoals.length, maxGoals);
+
+      // B. 99 existing (Completed/Expired) + 5 new -> reject entire batch cleanly with 0 created
+      storedGoals = Array.from({ length: maxGoals - 1 }, (_, i) => makeStoredGoal(i));
+      const activityCountBefore = loggedActivities.length;
+      await assert.rejects(
+        () =>
+          acceptWeeklyPlanForUser('user-cap', {
+            items: [1, 2, 3, 4, 5].map((n) => ({
+              templateKey: `new-k-${n}`,
+              title: `New Goal ${n}`,
+              kind: 'task',
+              target: 1,
+            })),
+            now,
+          }),
+        (err) => err.statusCode === 400 && /exceed the limit of 100/i.test(err.message)
+      );
+      assert.equal(storedGoals.length, maxGoals - 1, 'No partial goals should be persisted on rejection');
+      assert.equal(loggedActivities.length, activityCountBefore);
+
+      // C. >100 existing + duplicate-only retry through acceptGoalPlan controller -> 200 idempotent success
+      const currentBounds = getWeekBounds(new Date());
+      storedGoals = Array.from({ length: maxGoals + 2 }, (_, i) =>
+        makeStoredGoal(
+          i,
+          i === 0
+            ? { weekStart: currentBounds.weekStart, weekEnd: currentBounds.weekEnd, status: 'In Progress' }
+            : {}
+        )
+      );
+      const ctrlRes = {
+        statusCode: 200,
+        body: null,
+        status(code) {
+          this.statusCode = code;
+          return this;
+        },
+        json(payload) {
+          this.body = payload;
+          return this;
+        },
+      };
+      let nextErr = null;
+      await acceptGoalPlan(
+        {
+          user: { _id: 'user-cap', domain: 'mern' },
+          body: {
+            week: 'current',
+            items: [{ templateKey: 'existing-key-0', title: 'Existing Goal 0', kind: 'task', target: 1 }],
+          },
+        },
+        ctrlRes,
+        (err) => {
+          nextErr = err;
+        }
+      );
+      assert.equal(nextErr, null);
+      assert.equal(ctrlRes.statusCode, 200);
+      assert.equal(ctrlRes.body.createdCount, 0);
+      assert.equal(storedGoals.length, maxGoals + 2);
+
+      // D. Cross-process E11000 duplicate-key recovery in WeeklyGoal.create
+      const winnerDoc = {
+        _id: 'winner-1',
+        userId: 'user-e11000',
+        templateKey: 'race-tpl-1',
+        title: 'Race Goal 1',
+        weekStart,
+        weekEnd,
+      };
+      storedGoals = [];
+      WeeklyGoal.create = async () => {
+        const dupErr = new Error('E11000 duplicate key error');
+        dupErr.code = 11000;
+        throw dupErr;
+      };
+      WeeklyGoal.findOne = async ({ templateKey }) =>
+        templateKey === 'race-tpl-1' ? winnerDoc : null;
+
+      const raceRecoveryRes = await acceptWeeklyPlanForUser('user-e11000', {
+        items: [{ templateKey: 'race-tpl-1', title: 'Race Goal 1', kind: 'task', target: 1 }],
+        now,
+      });
+      assert.equal(raceRecoveryRes.createdCount, 0);
+      assert.equal(raceRecoveryRes.skippedCount, 1);
+      assert.equal(raceRecoveryRes.goals[0]._id, 'winner-1');
+    } finally {
+      GoalTemplate.find = origTplFind;
+      WeeklyGoal.find = origGoalFind;
+      WeeklyGoal.findOne = origGoalFindOne;
+      WeeklyGoal.create = origGoalCreate;
+      Activity.create = origActCreate;
+    }
   });
 });
 
