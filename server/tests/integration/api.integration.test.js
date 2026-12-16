@@ -1477,3 +1477,211 @@ describe('Weekly Goals Batch Capacity, Deduplication & Concurrency (POST /api/go
   });
 });
 
+describe('Cookie Auth & CSRF Origin Protection', () => {
+  test('protects cookie-authenticated mutations by Origin, leaves safe methods and Bearer auth working, and preserves login/logout', async () => {
+    const trustedOrigin = 'http://localhost:5173';
+    const origClientUrl = process.env.CLIENT_URL;
+    const createdDsaIds = [];
+
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'CSRF Test User',
+      email: 'csrf-test@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(regRes.status).toBe(201);
+    const csrfUserId = regRes.body.data._id;
+    const bearerToken = regRes.body.data.token;
+
+    // 1. Existing login flow sets httpOnly token cookie
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'csrf-test@example.com',
+      password: 'Password123!',
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.success).toBe(true);
+    expect(loginRes.body.data.token).toBeTruthy();
+
+    const setCookies = loginRes.headers['set-cookie'] || [];
+    const tokenCookie = setCookies.find((c) => c.startsWith('token='));
+    expect(tokenCookie).toBeTruthy();
+    expect(tokenCookie.toLowerCase()).toContain('httponly');
+    const cookieHeader = tokenCookie.split(';')[0];
+
+    try {
+      // 2. Cookie-authenticated GET & HEAD without Origin are not blocked
+      const cookieGet = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', cookieHeader);
+      expect(cookieGet.status).toBe(200);
+      expect(cookieGet.body.data.email).toBe('csrf-test@example.com');
+
+      const cookieHead = await request(app)
+        .head('/api/dsa')
+        .set('Cookie', cookieHeader);
+      expect(cookieHead.status).toBe(200);
+
+      // 3. Cookie-authenticated POST / PUT / PATCH / DELETE with missing Origin -> 403
+      //    (spoofing Referer and X-Forwarded-Host must NOT bypass the check)
+      const missingOriginPost = await request(app)
+        .post('/api/dsa')
+        .set('Cookie', cookieHeader)
+        .set('Referer', `${trustedOrigin}/dsa`)
+        .set('X-Forwarded-Host', 'localhost:5173')
+        .send({
+          problemName: 'CSRF Blocked Missing Origin',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(missingOriginPost.status).toBe(403);
+      expect(missingOriginPost.body.success).toBe(false);
+
+      // 4. Cookie-authenticated POST with untrusted Origin -> 403
+      const evilOriginPost = await request(app)
+        .post('/api/dsa')
+        .set('Cookie', cookieHeader)
+        .set('Origin', 'https://evil.example')
+        .send({
+          problemName: 'CSRF Blocked Evil Origin',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(evilOriginPost.status).toBe(403);
+      expect(evilOriginPost.body.success).toBe(false);
+
+      // Also verify protect itself blocks when dev CORS allows localhost:5173 but CLIENT_URL differs
+      process.env.CLIENT_URL = 'https://trusted.careertrack.example';
+      const clientUrlMismatchPost = await request(app)
+        .post('/api/dsa')
+        .set('Cookie', cookieHeader)
+        .set('Origin', trustedOrigin)
+        .send({
+          problemName: 'CSRF Blocked Mismatched CLIENT_URL',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(clientUrlMismatchPost.status).toBe(403);
+      expect(clientUrlMismatchPost.body.message).toBe(
+        'Forbidden: missing or untrusted request origin'
+      );
+      process.env.CLIENT_URL = origClientUrl;
+
+      // 5. Cookie-authenticated POST with trusted Origin succeeds
+      const trustedCookiePost = await request(app)
+        .post('/api/dsa')
+        .set('Cookie', cookieHeader)
+        .set('Origin', trustedOrigin)
+        .send({
+          problemName: 'Cookie Trusted Post',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(trustedCookiePost.status).toBe(201);
+      const createdId = trustedCookiePost.body.data._id;
+      createdDsaIds.push(createdId);
+
+      // PUT / PATCH / DELETE also blocked without Origin and allowed with trusted Origin
+      const missingOriginPut = await request(app)
+        .put(`/api/dsa/${createdId}`)
+        .set('Cookie', cookieHeader)
+        .send({ notes: 'Should be blocked' });
+      expect(missingOriginPut.status).toBe(403);
+
+      const trustedPut = await request(app)
+        .put(`/api/dsa/${createdId}`)
+        .set('Cookie', cookieHeader)
+        .set('Origin', trustedOrigin)
+        .send({ notes: 'Updated with trusted Origin' });
+      expect(trustedPut.status).toBe(200);
+
+      const missingOriginPatch = await request(app)
+        .patch('/api/me')
+        .set('Cookie', cookieHeader)
+        .send({ bio: 'Should be blocked' });
+      expect(missingOriginPatch.status).toBe(403);
+
+      const trustedPatch = await request(app)
+        .patch('/api/me')
+        .set('Cookie', cookieHeader)
+        .set('Origin', trustedOrigin)
+        .send({ bio: 'Updated with trusted Origin' });
+      expect(trustedPatch.status).toBe(200);
+
+      const missingOriginDelete = await request(app)
+        .delete(`/api/dsa/${createdId}`)
+        .set('Cookie', cookieHeader);
+      expect(missingOriginDelete.status).toBe(403);
+
+      const trustedDelete = await request(app)
+        .delete(`/api/dsa/${createdId}`)
+        .set('Cookie', cookieHeader)
+        .set('Origin', trustedOrigin);
+      expect(trustedDelete.status).toBe(200);
+
+      // 6. Bearer-authenticated POST without Origin continues working
+      const bearerNoOriginPost = await request(app)
+        .post('/api/dsa')
+        .set('Authorization', `Bearer ${bearerToken}`)
+        .send({
+          problemName: 'Bearer No Origin Post',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(bearerNoOriginPost.status).toBe(201);
+      createdDsaIds.push(bearerNoOriginPost.body.data._id);
+
+      // 7. Bearer-authenticated POST with untrusted Origin preserves existing behavior:
+      //    - External untrusted Origin continues hitting existing CORS rejection (403)
+      //    - Passing Bearer header still bypasses cookie CSRF check even when CLIENT_URL differs
+      const bearerCorsBlocked = await request(app)
+        .post('/api/dsa')
+        .set('Authorization', `Bearer ${bearerToken}`)
+        .set('Origin', 'https://evil.example')
+        .send({
+          problemName: 'Bearer CORS Blocked',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(bearerCorsBlocked.status).toBe(403);
+      expect(bearerCorsBlocked.body.message).toBe('CORS origin not allowed');
+
+      process.env.CLIENT_URL = 'https://trusted.careertrack.example';
+      const bearerOtherOriginAllowedByCors = await request(app)
+        .post('/api/dsa')
+        .set('Authorization', `Bearer ${bearerToken}`)
+        .set('Origin', trustedOrigin)
+        .send({
+          problemName: 'Bearer Bypasses Cookie CSRF',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(bearerOtherOriginAllowedByCors.status).toBe(201);
+      createdDsaIds.push(bearerOtherOriginAllowedByCors.body.data._id);
+      process.env.CLIENT_URL = origClientUrl;
+
+      // 8. Existing logout flow clears cookie and remains functional
+      const logoutRes = await request(app)
+        .post('/api/auth/logout')
+        .set('Cookie', cookieHeader);
+      expect(logoutRes.status).toBe(200);
+      expect(logoutRes.body.success).toBe(true);
+      const logoutCookies = logoutRes.headers['set-cookie'] || [];
+      const clearedCookie = logoutCookies.find((c) => c.startsWith('token=;'));
+      expect(clearedCookie).toBeTruthy();
+    } finally {
+      process.env.CLIENT_URL = origClientUrl;
+      if (createdDsaIds.length > 0) {
+        await DSAProblem.deleteMany({ _id: { $in: createdDsaIds } });
+      }
+      await User.deleteOne({ _id: csrfUserId });
+    }
+  });
+});
