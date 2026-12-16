@@ -137,7 +137,16 @@ const Analytics = () => {
     { name: 'Interview', count: applicationMetrics?.interview || 0 },
     { name: 'Selected', count: applicationMetrics?.selected || 0 },
     { name: 'Rejected', count: applicationMetrics?.rejected || 0 },
+    { name: 'Withdrawn', count: applicationMetrics?.withdrawn || 0 },
   ];
+
+  const activePipelineCount =
+    (applicationMetrics?.applied || 0) +
+    (applicationMetrics?.onlineAssessment || 0) +
+    (applicationMetrics?.interview || 0);
+
+  const reachedInterviewCount =
+    (applicationMetrics?.interview || 0) + (applicationMetrics?.selected || 0);
 
   // DSA Difficulty Data
   const dsaDifficultyData = [
@@ -325,7 +334,7 @@ const Analytics = () => {
               icon={Briefcase}
               title="Total Applications"
               value={applicationMetrics?.total || 0}
-              subvalue={`${applicationMetrics?.applied || 0} currently in pipeline`}
+              subvalue={`${activePipelineCount} active in pipeline`}
               iconColor="text-indigo-600"
               iconBg="bg-indigo-50 border-indigo-100"
             />
@@ -334,7 +343,7 @@ const Analytics = () => {
               icon={Clock}
               title="Interview Rate"
               value={`${applicationMetrics?.interviewRate || 0}%`}
-              subvalue={`${applicationMetrics?.interview || 0} reached interview stage`}
+              subvalue={`${reachedInterviewCount} reached interview stage`}
               iconColor="text-amber-600"
               iconBg="bg-amber-50 border-amber-100"
             />
@@ -352,7 +361,7 @@ const Analytics = () => {
               icon={Percent}
               title="Overall Conversion"
               value={`${applicationMetrics?.conversionRate ?? 0}%`}
-              subvalue="Applied to selected conversion"
+              subvalue="Submitted to selected conversion"
               iconColor="text-indigo-600"
               iconBg="bg-indigo-50 border-indigo-100"
             />

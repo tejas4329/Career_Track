@@ -27,12 +27,18 @@ export const getAnalytics = async (req, res, next) => {
     const selectedApps = applications.filter((a) => a.status === 'Selected').length;
     const rejectedApps = applications.filter((a) => a.status === 'Rejected').length;
     const savedApps = applications.filter((a) => a.status === 'Saved').length;
+    const withdrawnApps = applications.filter((a) => a.status === 'Withdrawn').length;
 
-    const denominator = Math.max(1, appliedApps + oaApps + interviewApps + selectedApps + rejectedApps);
+    const nonWithdrawnSubmittedApps =
+      appliedApps + oaApps + interviewApps + selectedApps + rejectedApps;
+    const submittedApps = nonWithdrawnSubmittedApps + withdrawnApps;
+
+    const denominator = Math.max(1, nonWithdrawnSubmittedApps);
+    const conversionDenominator = Math.max(1, submittedApps);
 
     const interviewRate = Math.round(((interviewApps + selectedApps) / denominator) * 100);
     const selectionRate = Math.round((selectedApps / denominator) * 100);
-    const conversionRate = Math.round((selectedApps / Math.max(1, totalApps)) * 100);
+    const conversionRate = Math.round((selectedApps / conversionDenominator) * 100);
 
     const applicationMetrics = {
       total: totalApps,
@@ -42,6 +48,7 @@ export const getAnalytics = async (req, res, next) => {
       interview: interviewApps,
       selected: selectedApps,
       rejected: rejectedApps,
+      withdrawn: withdrawnApps,
       interviewRate,
       selectionRate,
       conversionRate,

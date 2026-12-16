@@ -116,16 +116,17 @@ const createDeferred = () => {
 
 const FULL_ANALYTICS = {
   applicationMetrics: {
-    total: 12,
+    total: 13,
     saved: 2,
     applied: 4,
     onlineAssessment: 2,
     interview: 2,
     selected: 1,
     rejected: 1,
-    interviewRate: 25,
+    withdrawn: 1,
+    interviewRate: 30,
     selectionRate: 10,
-    conversionRate: 8,
+    conversionRate: 9,
   },
   dsaAnalytics: {
     totalSolved: 24,
@@ -409,20 +410,20 @@ describe('Analytics page', () => {
       renderAnalyticsPage();
 
       const totalAppsCard = (await screen.findByText('Total Applications')).closest('div').parentElement;
-      expect(within(totalAppsCard).getByText('12')).toBeInTheDocument();
-      expect(within(totalAppsCard).getByText('4 currently in pipeline')).toBeInTheDocument();
+      expect(within(totalAppsCard).getByText('13')).toBeInTheDocument();
+      expect(within(totalAppsCard).getByText('8 active in pipeline')).toBeInTheDocument();
 
       const interviewCard = screen.getByText('Interview Rate').closest('div').parentElement;
-      expect(within(interviewCard).getByText('25%')).toBeInTheDocument();
-      expect(within(interviewCard).getByText('2 reached interview stage')).toBeInTheDocument();
+      expect(within(interviewCard).getByText('30%')).toBeInTheDocument();
+      expect(within(interviewCard).getByText('3 reached interview stage')).toBeInTheDocument();
 
       const selectionCard = screen.getByText('Selection Rate').closest('div').parentElement;
       expect(within(selectionCard).getByText('10%')).toBeInTheDocument();
       expect(within(selectionCard).getByText('1 offers or selections')).toBeInTheDocument();
 
       const overallCard = screen.getByText('Overall Conversion').closest('div').parentElement;
-      expect(within(overallCard).getByText('8%')).toBeInTheDocument();
-      expect(within(overallCard).getByText('Applied to selected conversion')).toBeInTheDocument();
+      expect(within(overallCard).getByText('9%')).toBeInTheDocument();
+      expect(within(overallCard).getByText('Submitted to selected conversion')).toBeInTheDocument();
     });
 
     it('8. displays backend conversionRate directly and falls back to 0% when missing or null', async () => {
@@ -588,6 +589,7 @@ describe('Analytics page', () => {
         { name: 'Interview', count: 2 },
         { name: 'Selected', count: 1 },
         { name: 'Rejected', count: 1 },
+        { name: 'Withdrawn', count: 1 },
       ]);
 
       const topicChart = barCharts.find((c) => 'topic' in (c.props.data?.[0] || {}));

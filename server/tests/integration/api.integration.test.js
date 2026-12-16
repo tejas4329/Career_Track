@@ -1056,3 +1056,142 @@ describe('Admin Cron Endpoints (/api/admin)', () => {
   });
 });
 
+describe('Placement Analytics (GET /api/analytics)', () => {
+  test('computes application metrics across zero, Saved-only, mixed submitted, Saved+Withdrawn, and enforces user isolation', async () => {
+    const resUserA = await request(app).post('/api/auth/register').send({
+      name: 'Analytics Alice',
+      email: 'analytics-alice@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(resUserA.status).toBe(201);
+    const tokenA = resUserA.body.data.token;
+    const idA = resUserA.body.data._id;
+
+    const resUserB = await request(app).post('/api/auth/register').send({
+      name: 'Analytics Bob',
+      email: 'analytics-bob@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(resUserB.status).toBe(201);
+    const idB = resUserB.body.data._id;
+
+    try {
+      // Seed isolated records for User B that must never bleed into User A's analytics
+      await Application.create([
+        { userId: idB, company: 'Other Co 1', role: 'SWE', status: 'Selected' },
+        { userId: idB, company: 'Other Co 2', role: 'SWE', status: 'Interview' },
+        { userId: idB, company: 'Other Co 3', role: 'SWE', status: 'Withdrawn' },
+      ]);
+
+      // 1. Zero applications -> safe zero-denominator behavior
+      const zeroRes = await request(app)
+        .get('/api/analytics')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(zeroRes.status).toBe(200);
+      expect(zeroRes.body.data.applicationMetrics).toEqual({
+        total: 0,
+        saved: 0,
+        applied: 0,
+        onlineAssessment: 0,
+        interview: 0,
+        selected: 0,
+        rejected: 0,
+        withdrawn: 0,
+        interviewRate: 0,
+        selectionRate: 0,
+        conversionRate: 0,
+      });
+
+      // 2. Saved-only applications -> excluded from conversion denominators
+      await Application.create([
+        { userId: idA, company: 'Saved Co 1', role: 'SWE', status: 'Saved' },
+        { userId: idA, company: 'Saved Co 2', role: 'SWE', status: 'Saved' },
+      ]);
+
+      const savedOnlyRes = await request(app)
+        .get('/api/analytics')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(savedOnlyRes.status).toBe(200);
+      expect(savedOnlyRes.body.data.applicationMetrics).toEqual({
+        total: 2,
+        saved: 2,
+        applied: 0,
+        onlineAssessment: 0,
+        interview: 0,
+        selected: 0,
+        rejected: 0,
+        withdrawn: 0,
+        interviewRate: 0,
+        selectionRate: 0,
+        conversionRate: 0,
+      });
+
+      // 3. Mixed submitted statuses without Saved or Withdrawn -> exact rounding check
+      await Application.deleteMany({ userId: idA });
+      await Application.create([
+        { userId: idA, company: 'Co 1', role: 'SWE', status: 'Applied' },
+        { userId: idA, company: 'Co 2', role: 'SWE', status: 'Applied' },
+        { userId: idA, company: 'Co 3', role: 'SWE', status: 'Online Assessment' },
+        { userId: idA, company: 'Co 4', role: 'SWE', status: 'Interview' },
+        { userId: idA, company: 'Co 5', role: 'SWE', status: 'Selected' },
+        { userId: idA, company: 'Co 6', role: 'SWE', status: 'Rejected' },
+      ]);
+
+      const submittedOnlyRes = await request(app)
+        .get('/api/analytics')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(submittedOnlyRes.status).toBe(200);
+      // 2/6 = 33.33 -> 33; 1/6 = 16.67 -> 17
+      expect(submittedOnlyRes.body.data.applicationMetrics).toEqual({
+        total: 6,
+        saved: 0,
+        applied: 2,
+        onlineAssessment: 1,
+        interview: 1,
+        selected: 1,
+        rejected: 1,
+        withdrawn: 0,
+        interviewRate: 33,
+        selectionRate: 17,
+        conversionRate: 17,
+      });
+
+      // 4. Add Saved + Withdrawn -> Saved excluded from both denominators; Withdrawn included only in conversionRate
+      await Application.create([
+        { userId: idA, company: 'Saved Co A', role: 'SWE', status: 'Saved' },
+        { userId: idA, company: 'Saved Co B', role: 'SWE', status: 'Saved' },
+        { userId: idA, company: 'Saved Co C', role: 'SWE', status: 'Saved' },
+        { userId: idA, company: 'Withdrawn Co 1', role: 'SWE', status: 'Withdrawn' },
+        { userId: idA, company: 'Withdrawn Co 2', role: 'SWE', status: 'Withdrawn' },
+      ]);
+
+      const mixedRes = await request(app)
+        .get('/api/analytics')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(mixedRes.status).toBe(200);
+      // nonWithdrawnSubmitted = 6 -> interviewRate = 33, selectionRate = 17
+      // allSubmitted (with Withdrawn, without Saved) = 8 -> conversionRate = round(1/8 * 100) = 13
+      expect(mixedRes.body.data.applicationMetrics).toEqual({
+        total: 11,
+        saved: 3,
+        applied: 2,
+        onlineAssessment: 1,
+        interview: 1,
+        selected: 1,
+        rejected: 1,
+        withdrawn: 2,
+        interviewRate: 33,
+        selectionRate: 17,
+        conversionRate: 13,
+      });
+    } finally {
+      await Application.deleteMany({ userId: { $in: [idA, idB] } });
+      await User.deleteMany({ _id: { $in: [idA, idB] } });
+    }
+  });
+});
+

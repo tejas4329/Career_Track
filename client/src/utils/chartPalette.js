@@ -21,4 +21,5 @@ export const PIPELINE_STAGE_COLORS = {
   Interview: '#3B82F6', // accent
   Selected:  CHART_PALETTE.success, // green
   Rejected:  CHART_PALETTE.danger, // red
+  Withdrawn: '#64748B', // slate
 };
