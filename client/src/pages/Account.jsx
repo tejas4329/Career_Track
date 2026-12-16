@@ -315,6 +315,9 @@ const Account = () => {
       setPassLoading(true);
       const res = await API.put('/settings', { currentPassword, newPassword });
       if (res.data.success) {
+        if (res.data.data?.token) {
+          localStorage.setItem('careertrack_token', res.data.data.token);
+        }
         toast.success('Password updated successfully!');
         setCurrentPassword('');
         setNewPassword('');

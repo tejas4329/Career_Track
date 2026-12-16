@@ -95,15 +95,32 @@ export const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select('-password');
 
-    if (!req.user) {
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: 'User no longer exists',
       });
     }
 
+    const userTokenVersion =
+      typeof user.tokenVersion === 'number' && Number.isInteger(user.tokenVersion)
+        ? user.tokenVersion
+        : 0;
+
+    if (
+      typeof decoded.tokenVersion !== 'number' ||
+      !Number.isInteger(decoded.tokenVersion) ||
+      decoded.tokenVersion !== userTokenVersion
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: 'Not authorized, token has been revoked',
+      });
+    }
+
+    req.user = user;
     next();
   } catch (error) {
     return res.status(401).json({

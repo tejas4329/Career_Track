@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import request from 'supertest';
 import mongoose from 'mongoose';
+import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../../server.js';
 
@@ -1682,6 +1683,196 @@ describe('Cookie Auth & CSRF Origin Protection', () => {
         await DSAProblem.deleteMany({ _id: { $in: createdDsaIds } });
       }
       await User.deleteOne({ _id: csrfUserId });
+    }
+  });
+});
+
+describe('JWT Revocation (tokenVersion)', () => {
+  test('password change increments tokenVersion, revokes prior tokens, and issues a working fresh token', async () => {
+    const trustedOrigin = 'http://localhost:5173';
+    const createdDsaIds = [];
+
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'Revoke User',
+      email: 'revoke-user@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(regRes.status).toBe(201);
+    const userId = regRes.body.data._id;
+    const oldTokenA = regRes.body.data.token;
+    expect(jwt.decode(oldTokenA).tokenVersion).toBe(0);
+
+    // Second session (cookie + Bearer) before password change
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'revoke-user@example.com',
+      password: 'Password123!',
+    });
+    expect(loginRes.status).toBe(200);
+    const oldTokenB = loginRes.body.data.token;
+    expect(jwt.decode(oldTokenB).tokenVersion).toBe(0);
+    const oldCookie = (loginRes.headers['set-cookie'] || [])
+      .find((c) => c.startsWith('token='))
+      ?.split(';')[0];
+    expect(oldCookie).toBeTruthy();
+
+    try {
+      // Name-only update must NOT bump tokenVersion or revoke existing tokens
+      const nameUpdate = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${oldTokenA}`)
+        .send({ name: 'Revoke User Updated' });
+      expect(nameUpdate.status).toBe(200);
+      expect(nameUpdate.body.data.token).toBeUndefined();
+
+      const stillValid = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${oldTokenB}`);
+      expect(stillValid.status).toBe(200);
+
+      // Password change bumps tokenVersion -> 1, invalidates old tokens, returns & sets fresh token
+      const passRes = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${oldTokenA}`)
+        .send({
+          currentPassword: 'Password123!',
+          newPassword: 'NewPassword456!',
+        });
+      expect(passRes.status).toBe(200);
+      expect(passRes.body.success).toBe(true);
+
+      const freshToken = passRes.body.data.token;
+      expect(freshToken).toBeTruthy();
+      expect(jwt.decode(freshToken).tokenVersion).toBe(1);
+
+      const freshSetCookie = (passRes.headers['set-cookie'] || []).find((c) =>
+        c.startsWith('token=')
+      );
+      expect(freshSetCookie).toBeTruthy();
+      expect(freshSetCookie.toLowerCase()).toContain('httponly');
+      const freshCookie = freshSetCookie.split(';')[0];
+
+      const dbUser = await User.findById(userId).lean();
+      expect(dbUser.tokenVersion).toBe(1);
+
+      // Old tokens (both Bearer and cookie) must now fail with 401
+      const oldBearerGet = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${oldTokenA}`);
+      expect(oldBearerGet.status).toBe(401);
+
+      const oldSecondGet = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${oldTokenB}`);
+      expect(oldSecondGet.status).toBe(401);
+
+      const oldCookiePost = await request(app)
+        .post('/api/dsa')
+        .set('Cookie', oldCookie)
+        .set('Origin', trustedOrigin)
+        .send({
+          problemName: 'Old Cookie Blocked',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(oldCookiePost.status).toBe(401);
+
+      // Fresh Bearer and fresh cookie (with trusted Origin) both succeed
+      const freshBearerGet = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${freshToken}`);
+      expect(freshBearerGet.status).toBe(200);
+      expect(freshBearerGet.body.data.email).toBe('revoke-user@example.com');
+
+      const freshCookiePost = await request(app)
+        .post('/api/dsa')
+        .set('Cookie', freshCookie)
+        .set('Origin', trustedOrigin)
+        .send({
+          problemName: 'Fresh Cookie Allowed',
+          topic: 'Arrays',
+          difficulty: 'Easy',
+          status: 'Solved',
+        });
+      expect(freshCookiePost.status).toBe(201);
+      createdDsaIds.push(freshCookiePost.body.data._id);
+
+      // Logging in again with the new password yields version 1 token
+      const reloginRes = await request(app).post('/api/auth/login').send({
+        email: 'revoke-user@example.com',
+        password: 'NewPassword456!',
+      });
+      expect(reloginRes.status).toBe(200);
+      expect(jwt.decode(reloginRes.body.data.token).tokenVersion).toBe(1);
+    } finally {
+      if (createdDsaIds.length > 0) {
+        await DSAProblem.deleteMany({ _id: { $in: createdDsaIds } });
+      }
+      await User.deleteOne({ _id: userId });
+    }
+  });
+
+  test('existing user documents without tokenVersion remain compatible at version 0', async () => {
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'Legacy Doc User',
+      email: 'legacy-doc@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(regRes.status).toBe(201);
+    const userId = regRes.body.data._id;
+
+    try {
+      // Remove tokenVersion directly in MongoDB to simulate pre-migration user document
+      await User.collection.updateOne(
+        { _id: new mongoose.Types.ObjectId(userId) },
+        { $unset: { tokenVersion: '' } }
+      );
+      const rawDoc = await User.collection.findOne({
+        _id: new mongoose.Types.ObjectId(userId),
+      });
+      expect(Object.prototype.hasOwnProperty.call(rawDoc, 'tokenVersion')).toBe(false);
+
+      const loginRes = await request(app).post('/api/auth/login').send({
+        email: 'legacy-doc@example.com',
+        password: 'Password123!',
+      });
+      expect(loginRes.status).toBe(200);
+      const oldToken = loginRes.body.data.token;
+      expect(jwt.decode(oldToken).tokenVersion).toBe(0);
+
+      const meRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${oldToken}`);
+      expect(meRes.status).toBe(200);
+      expect(meRes.body.data.email).toBe('legacy-doc@example.com');
+
+      // Changing password bumps legacy implicit 0 -> 1 and revokes version 0 token
+      const passRes = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${oldToken}`)
+        .send({
+          currentPassword: 'Password123!',
+          newPassword: 'UpdatedLegacy456!',
+        });
+      expect(passRes.status).toBe(200);
+      const freshToken = passRes.body.data.token;
+      expect(jwt.decode(freshToken).tokenVersion).toBe(1);
+
+      const rejectedOld = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${oldToken}`);
+      expect(rejectedOld.status).toBe(401);
+
+      const acceptedFresh = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${freshToken}`);
+      expect(acceptedFresh.status).toBe(200);
+    } finally {
+      await User.deleteOne({ _id: userId });
     }
   });
 });

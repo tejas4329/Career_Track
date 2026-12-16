@@ -8,6 +8,7 @@ import {
   getAllowedClientOrigins,
   isTrustedOrigin,
 } from '../middleware/authMiddleware.js';
+import generateToken from '../utils/generateToken.js';
 
 function createMockRes() {
   return {
@@ -81,7 +82,11 @@ test('protect enforces CSRF Origin checks only on unsafe cookie-authenticated re
 
   process.env.JWT_SECRET = 'unit-test-secret-at-least-32-chars!!';
   process.env.CLIENT_URL = 'http://localhost:5173';
-  const token = jwt.sign({ id: userId.toString() }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const token = jwt.sign(
+    { id: userId.toString(), tokenVersion: 0 },
+    process.env.JWT_SECRET,
+    { expiresIn: '1h' }
+  );
 
   User.findById = () => ({
     select: async () => fakeUser,
@@ -207,5 +212,164 @@ test('protect enforces CSRF Origin checks only on unsafe cookie-authenticated re
     else process.env.JWT_SECRET = origJwtSecret;
     if (origClientUrl === undefined) delete process.env.CLIENT_URL;
     else process.env.CLIENT_URL = origClientUrl;
+  }
+});
+
+test('generateToken encodes tokenVersion and preserves cookie settings', () => {
+  const origJwtSecret = process.env.JWT_SECRET;
+  const origNodeEnv = process.env.NODE_ENV;
+  process.env.JWT_SECRET = 'unit-test-secret-at-least-32-chars!!';
+  process.env.NODE_ENV = 'test';
+
+  try {
+    const cookiesSet = [];
+    const mockRes = {
+      cookie(name, val, options) {
+        cookiesSet.push({ name, val, options });
+      },
+    };
+
+    const userId = new mongoose.Types.ObjectId().toString();
+    const defaultToken = generateToken(mockRes, userId);
+    const decodedDefault = jwt.verify(defaultToken, process.env.JWT_SECRET);
+    assert.equal(decodedDefault.id, userId);
+    assert.equal(decodedDefault.tokenVersion, 0);
+
+    const v3Token = generateToken(mockRes, userId, 3);
+    const decodedV3 = jwt.verify(v3Token, process.env.JWT_SECRET);
+    assert.equal(decodedV3.tokenVersion, 3);
+
+    const legacyUndefinedToken = generateToken(mockRes, userId, undefined);
+    const decodedLegacy = jwt.verify(legacyUndefinedToken, process.env.JWT_SECRET);
+    assert.equal(decodedLegacy.tokenVersion, 0);
+
+    assert.equal(cookiesSet.length, 3);
+    assert.equal(cookiesSet[1].name, 'token');
+    assert.equal(cookiesSet[1].options.httpOnly, true);
+    assert.equal(cookiesSet[1].options.sameSite, 'lax');
+  } finally {
+    if (origJwtSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = origJwtSecret;
+    if (origNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = origNodeEnv;
+  }
+});
+
+test('protect enforces tokenVersion matching and treats missing user.tokenVersion as 0', async () => {
+  const origFindById = User.findById;
+  const origJwtSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'unit-test-secret-at-least-32-chars!!';
+
+  const userId = new mongoose.Types.ObjectId();
+  let mockDbUser = { _id: userId, email: 'alice@example.com', tokenVersion: 2 };
+
+  User.findById = () => ({
+    select: async () => mockDbUser,
+  });
+
+  try {
+    // Valid current-version token succeeds
+    {
+      let nextCalled = false;
+      const validToken = jwt.sign(
+        { id: userId.toString(), tokenVersion: 2 },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+      );
+      const req = createMockReq({
+        method: 'GET',
+        headers: { authorization: `Bearer ${validToken}` },
+      });
+      const res = createMockRes();
+      await protect(req, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, true);
+      assert.equal(req.user.email, 'alice@example.com');
+    }
+
+    // Outdated version token is rejected with 401
+    {
+      let nextCalled = false;
+      const oldToken = jwt.sign(
+        { id: userId.toString(), tokenVersion: 1 },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+      );
+      const req = createMockReq({
+        method: 'GET',
+        headers: { authorization: `Bearer ${oldToken}` },
+      });
+      const res = createMockRes();
+      await protect(req, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, false);
+      assert.equal(res.statusCode, 401);
+      assert.equal(res.body.success, false);
+    }
+
+    // Missing or non-numeric tokenVersion in JWT is rejected with 401
+    for (const badPayload of [
+      { id: userId.toString() },
+      { id: userId.toString(), tokenVersion: '2' },
+      { id: userId.toString(), tokenVersion: null },
+    ]) {
+      let nextCalled = false;
+      const badToken = jwt.sign(badPayload, process.env.JWT_SECRET, { expiresIn: '1h' });
+      const req = createMockReq({
+        method: 'GET',
+        headers: { authorization: `Bearer ${badToken}` },
+      });
+      const res = createMockRes();
+      await protect(req, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, false);
+      assert.equal(res.statusCode, 401);
+      assert.equal(res.body.success, false);
+    }
+
+    // Legacy user document missing tokenVersion field defaults to 0
+    mockDbUser = { _id: userId, email: 'legacy@example.com' };
+    {
+      let nextCalled = false;
+      const legacyCompatToken = jwt.sign(
+        { id: userId.toString(), tokenVersion: 0 },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+      );
+      const req = createMockReq({
+        method: 'GET',
+        headers: { authorization: `Bearer ${legacyCompatToken}` },
+      });
+      const res = createMockRes();
+      await protect(req, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, true);
+    }
+    {
+      let nextCalled = false;
+      const wrongVersionForLegacy = jwt.sign(
+        { id: userId.toString(), tokenVersion: 1 },
+        process.env.JWT_SECRET,
+        { expiresIn: '1h' }
+      );
+      const req = createMockReq({
+        method: 'GET',
+        headers: { authorization: `Bearer ${wrongVersionForLegacy}` },
+      });
+      const res = createMockRes();
+      await protect(req, res, () => {
+        nextCalled = true;
+      });
+      assert.equal(nextCalled, false);
+      assert.equal(res.statusCode, 401);
+    }
+  } finally {
+    User.findById = origFindById;
+    if (origJwtSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = origJwtSecret;
   }
 });

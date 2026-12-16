@@ -6,6 +6,7 @@ import {
 } from '../services/seedService.js';
 import { getDomain } from '../config/domains.js';
 import { isDemoEmail } from '../config/limits.js';
+import generateToken from '../utils/generateToken.js';
 
 // @desc    Get user settings
 // @route   GET /api/settings
@@ -66,6 +67,7 @@ export const updateSettings = async (req, res, next) => {
     user.domain = domainObj.key;
     user.targetRole = domainObj.name;
 
+    let passwordChanged = false;
     if (newPassword) {
       if (!currentPassword) {
         return res.status(400).json({
@@ -90,9 +92,18 @@ export const updateSettings = async (req, res, next) => {
       }
 
       user.password = newPassword;
+      const currentVersion =
+        typeof user.tokenVersion === 'number' && Number.isInteger(user.tokenVersion)
+          ? user.tokenVersion
+          : 0;
+      user.tokenVersion = currentVersion + 1;
+      passwordChanged = true;
     }
 
     const updatedUser = await user.save();
+    const token = passwordChanged
+      ? generateToken(res, updatedUser._id, updatedUser.tokenVersion ?? 0)
+      : undefined;
 
     return res.json({
       success: true,
@@ -102,6 +113,7 @@ export const updateSettings = async (req, res, next) => {
         name: updatedUser.name,
         email: updatedUser.email,
         targetRole: updatedUser.targetRole,
+        ...(token ? { token } : {}),
       },
     });
   } catch (error) {

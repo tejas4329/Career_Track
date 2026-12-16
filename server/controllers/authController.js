@@ -53,7 +53,7 @@ export const registerUser = async (req, res, next) => {
     });
 
     if (user) {
-      const token = generateToken(res, user._id);
+      const token = generateToken(res, user._id, user.tokenVersion ?? 0);
 
       return res.status(201).json({
         success: true,
@@ -103,7 +103,7 @@ export const loginUser = async (req, res, next) => {
     const user = await User.findOne({ email: email.toLowerCase() });
 
     if (user && (await user.matchPassword(password))) {
-      const token = generateToken(res, user._id);
+      const token = generateToken(res, user._id, user.tokenVersion ?? 0);
       const domainObj = getDomain(
         user.domain || (user.targetRole === 'Data Analyst' ? 'data_analyst' : 'mern')
       );
