@@ -1876,3 +1876,113 @@ describe('JWT Revocation (tokenVersion)', () => {
     }
   });
 });
+
+describe('Cookie-Only Browser Agent Flow (Registration, Refresh, Rotation, Logout & Demo)', () => {
+  test('registration sets httpOnly cookie, agent survives refresh and password-change cookie rotation, and logout clears session', async () => {
+    const trustedOrigin = 'http://localhost:5173';
+    const agent = request.agent(app);
+
+    // 1. Registration sets httpOnly token cookie
+    const regRes = await agent
+      .post('/api/auth/register')
+      .set('Origin', trustedOrigin)
+      .send({
+        name: 'Cookie Flow User',
+        email: 'cookie-flow@example.com',
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+        domain: 'mern',
+      });
+    expect(regRes.status).toBe(201);
+    const userId = regRes.body.data._id;
+    const regCookies = regRes.headers['set-cookie'] || [];
+    const regTokenCookie = regCookies.find((c) => c.startsWith('token='));
+    expect(regTokenCookie).toBeTruthy();
+    expect(regTokenCookie.toLowerCase()).toContain('httponly');
+    const capturedOldCookieHeader = regTokenCookie.split(';')[0];
+
+    try {
+      // 2. Protected GET works with cookie only (simulating page refresh /auth/me check)
+      const meAfterRegister = await agent.get('/api/auth/me');
+      expect(meAfterRegister.status).toBe(200);
+      expect(meAfterRegister.body.data.email).toBe('cookie-flow@example.com');
+
+      // 3. Password change via cookie-only agent rotates the cookie and revokes old cookie
+      const passRes = await agent
+        .put('/api/settings')
+        .set('Origin', trustedOrigin)
+        .send({
+          currentPassword: 'Password123!',
+          newPassword: 'NewPassword789!',
+        });
+      expect(passRes.status).toBe(200);
+      const rotatedCookie = (passRes.headers['set-cookie'] || []).find((c) =>
+        c.startsWith('token=')
+      );
+      expect(rotatedCookie).toBeTruthy();
+      expect(rotatedCookie.toLowerCase()).toContain('httponly');
+
+      // Agent automatically carries the rotated cookie and keeps working
+      const meAfterRotate = await agent.get('/api/auth/me');
+      expect(meAfterRotate.status).toBe(200);
+
+      // Captured pre-rotation cookie is now rejected (401)
+      const staleCookieAttempt = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', capturedOldCookieHeader);
+      expect(staleCookieAttempt.status).toBe(401);
+
+      // 4. Logout clears the agent's cookie so subsequent /auth/me returns 401
+      const logoutRes = await agent
+        .post('/api/auth/logout')
+        .set('Origin', trustedOrigin);
+      expect(logoutRes.status).toBe(200);
+      const clearedSetCookie = (logoutRes.headers['set-cookie'] || []).find((c) =>
+        c.startsWith('token=;')
+      );
+      expect(clearedSetCookie).toBeTruthy();
+
+      const meAfterLogout = await agent.get('/api/auth/me');
+      expect(meAfterLogout.status).toBe(401);
+    } finally {
+      await User.deleteOne({ _id: userId });
+    }
+  });
+
+  test('demo account login sets httpOnly cookie and works across cookie-authenticated GET and POST endpoints', async () => {
+    const trustedOrigin = 'http://localhost:5173';
+    const demoAgent = request.agent(app);
+
+    const demoLogin = await demoAgent
+      .post('/api/auth/login')
+      .set('Origin', trustedOrigin)
+      .send({
+        email: 'demo@careertrack.dev',
+        password: 'DemoPassword123!',
+      });
+    expect(demoLogin.status).toBe(200);
+    const loginCookie = (demoLogin.headers['set-cookie'] || []).find((c) =>
+      c.startsWith('token=')
+    );
+    expect(loginCookie).toBeTruthy();
+    expect(loginCookie.toLowerCase()).toContain('httponly');
+
+    const demoMe = await demoAgent.get('/api/auth/me');
+    expect(demoMe.status).toBe(200);
+    expect(demoMe.body.data.email).toBe('demo@careertrack.dev');
+
+    const demoDash = await demoAgent.get('/api/dashboard');
+    expect(demoDash.status).toBe(200);
+
+    // Cookie-only demo POST without Origin is still blocked by CSRF protection
+    const demoResetBlocked = await demoAgent.post('/api/settings/reset-demo');
+    expect(demoResetBlocked.status).toBe(403);
+
+    // Cookie-only demo POST with trusted Origin succeeds
+    const demoResetOk = await demoAgent
+      .post('/api/settings/reset-demo')
+      .set('Origin', trustedOrigin);
+    expect(demoResetOk.status).toBe(200);
+    expect(demoResetOk.body.success).toBe(true);
+  });
+});

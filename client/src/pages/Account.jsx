@@ -315,9 +315,6 @@ const Account = () => {
       setPassLoading(true);
       const res = await API.put('/settings', { currentPassword, newPassword });
       if (res.data.success) {
-        if (res.data.data?.token) {
-          localStorage.setItem('careertrack_token', res.data.data.token);
-        }
         toast.success('Password updated successfully!');
         setCurrentPassword('');
         setNewPassword('');
@@ -368,7 +365,6 @@ const Account = () => {
       setDeletingAccount(true);
       setDeletePasswordError('');
       await API.delete('/me', { data: { password: deletePassword } });
-      localStorage.removeItem('careertrack_token');
       await logout();
       toast.success('Account permanently deleted.');
       navigate('/');

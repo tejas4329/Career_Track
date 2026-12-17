@@ -3,26 +3,30 @@ import API from '../api/axios';
 
 const AuthContext = createContext();
 
+const stripTokenField = (data) => {
+  if (!data || typeof data !== 'object') return data;
+  const { token: _token, ...userFields } = data;
+  return userFields;
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Check authentication state on app launch or refresh
+  // Validate session via HTTP-only cookie on app launch or refresh
   const checkAuthStatus = async ({ silent = false } = {}) => {
     try {
       if (!silent) setLoading(true);
       const res = await API.get('/auth/me');
       if (res.data.success) {
-        setUser(res.data.data);
+        setUser(stripTokenField(res.data.data));
       } else {
         setUser(null);
-        localStorage.removeItem('careertrack_token');
       }
-    } catch (err) {
+    } catch {
       if (!silent) {
         setUser(null);
-        localStorage.removeItem('careertrack_token');
       }
     } finally {
       if (!silent) setLoading(false);
@@ -40,11 +44,8 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await API.post('/auth/login', { email, password });
       if (res.data.success) {
-        const userData = res.data.data;
+        const userData = stripTokenField(res.data.data);
         setUser(userData);
-        if (userData.token) {
-          localStorage.setItem('careertrack_token', userData.token);
-        }
         return userData;
       }
     } catch (err) {
@@ -59,11 +60,8 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await API.post('/auth/register', formData);
       if (res.data.success) {
-        const userData = res.data.data;
+        const userData = stripTokenField(res.data.data);
         setUser(userData);
-        if (userData.token) {
-          localStorage.setItem('careertrack_token', userData.token);
-        }
         return userData;
       }
     } catch (err) {
@@ -80,7 +78,6 @@ export const AuthProvider = ({ children }) => {
       console.error('Logout error:', err);
     } finally {
       setUser(null);
-      localStorage.removeItem('careertrack_token');
     }
   };
 
