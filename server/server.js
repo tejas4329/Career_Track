@@ -58,12 +58,20 @@ const isProduction = process.env.NODE_ENV === 'production';
 export function createApp() {
   const app = express();
 
+  app.set('etag', false);
+
   if (isProduction) {
     app.set('trust proxy', 1);
   }
 
   // Security headers
   app.use(helmet());
+
+  // Prevent browser and intermediary caching for all /api responses (including pre-route errors)
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   // Allowed origins strictly from CLIENT_URL (allowing localhost dev port when non-prod)
   const clientOrigins = String(process.env.CLIENT_URL || '')

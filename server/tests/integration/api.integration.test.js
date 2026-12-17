@@ -2418,3 +2418,157 @@ describe('Mongoose 9 Compatibility Regression Tests', () => {
     }
   });
 });
+
+describe('HTTP Caching Security Headers (Cache-Control: no-store & No ETag)', () => {
+  const assertNoStoreNoEtag = (res) => {
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers.etag).toBeUndefined();
+  };
+
+  test('enforces Cache-Control: no-store and omits ETag across public, auth, authenticated, admin, and pre-route error responses', async () => {
+    const origEnable = process.env.ENABLE_RATE_LIMIT_TESTS;
+    const hadCronSecret = Object.prototype.hasOwnProperty.call(process.env, 'CRON_SECRET');
+    const origCronSecret = process.env.CRON_SECRET;
+
+    let userId;
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [],
+    });
+
+    try {
+      // 1. Public endpoints
+      const healthRes = await request(app).get('/api/health');
+      expect(healthRes.status).toBe(200);
+      assertNoStoreNoEtag(healthRes);
+
+      const domainsRes = await request(app).get('/api/profile/domains');
+      expect(domainsRes.status).toBe(200);
+      assertNoStoreNoEtag(domainsRes);
+
+      // 2. Auth lifecycle (register, login, me, logout)
+      const regRes = await request(app).post('/api/auth/register').send({
+        name: 'Cache Header User',
+        email: 'cache-headers@example.com',
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+        domain: 'mern',
+      });
+      expect(regRes.status).toBe(201);
+      assertNoStoreNoEtag(regRes);
+      userId = regRes.body.data._id;
+
+      const loginRes = await request(app).post('/api/auth/login').send({
+        email: 'cache-headers@example.com',
+        password: 'Password123!',
+      });
+      expect(loginRes.status).toBe(200);
+      assertNoStoreNoEtag(loginRes);
+      const token = loginRes.body.data.token;
+      const cookie = (loginRes.headers['set-cookie'] || [])
+        .find((c) => c.startsWith('token='))
+        ?.split(';')[0];
+      expect(cookie).toBeTruthy();
+
+      const meRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(meRes.status).toBe(200);
+      assertNoStoreNoEtag(meRes);
+
+      // 3. Authenticated user resource endpoints (including data export)
+      const authenticatedGets = [
+        '/api/profile',
+        '/api/settings',
+        '/api/me/export',
+        '/api/dashboard',
+        '/api/analytics',
+        '/api/applications',
+        '/api/dsa',
+        '/api/goals',
+        '/api/skills',
+        '/api/readiness',
+      ];
+      for (const path of authenticatedGets) {
+        const res = await request(app)
+          .get(path)
+          .set('Authorization', `Bearer ${token}`);
+        expect(res.status).toBe(200);
+        assertNoStoreNoEtag(res);
+      }
+
+      // 4. Admin endpoint (200 with valid CRON_SECRET and 401 when missing secret)
+      process.env.CRON_SECRET = 'cache-test-cron-secret-32chars!!';
+      const adminOk = await request(app)
+        .post('/api/admin/refresh-jobs?domain=mern')
+        .set('x-cron-secret', process.env.CRON_SECRET);
+      expect(adminOk.status).toBe(200);
+      assertNoStoreNoEtag(adminOk);
+
+      const adminUnauth = await request(app).post('/api/admin/refresh-jobs?domain=mern');
+      expect(adminUnauth.status).toBe(401);
+      assertNoStoreNoEtag(adminUnauth);
+
+      // 5. 401, 403 (CSRF + CORS), 404, malformed JSON (400), and oversized payload (413)
+      const unauthRes = await request(app).get('/api/auth/me');
+      expect(unauthRes.status).toBe(401);
+      assertNoStoreNoEtag(unauthRes);
+
+      const csrf403Res = await request(app)
+        .put('/api/settings')
+        .set('Cookie', cookie)
+        .send({ name: 'No Origin' });
+      expect(csrf403Res.status).toBe(403);
+      assertNoStoreNoEtag(csrf403Res);
+
+      const cors403Res = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://untrusted.example.com');
+      expect(cors403Res.status).toBe(403);
+      assertNoStoreNoEtag(cors403Res);
+
+      const notFoundRes = await request(app).get('/api/nonexistent-endpoint-check');
+      expect(notFoundRes.status).toBe(404);
+      assertNoStoreNoEtag(notFoundRes);
+
+      const badJsonRes = await request(app)
+        .post('/api/auth/login')
+        .set('Content-Type', 'application/json')
+        .send('{"invalidJson":');
+      expect(badJsonRes.status).toBe(400);
+      assertNoStoreNoEtag(badJsonRes);
+
+      const tooLargeRes = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'cache-headers@example.com', password: 'x'.repeat(110 * 1024) });
+      expect(tooLargeRes.status).toBe(413);
+      assertNoStoreNoEtag(tooLargeRes);
+
+      // Logout also carries Cache-Control: no-store and omits ETag
+      const logoutRes = await request(app).post('/api/auth/logout');
+      expect(logoutRes.status).toBe(200);
+      assertNoStoreNoEtag(logoutRes);
+
+      // 6. Rate-limit (429) response carries Cache-Control: no-store and omits ETag
+      await resetAllRateLimitersForTest();
+      process.env.ENABLE_RATE_LIMIT_TESTS = 'true';
+      for (let i = 0; i < RATE_LIMIT_CONFIG.auth.max; i++) {
+        await request(app).post('/api/auth/login').send({});
+      }
+      const rateLimitRes = await request(app).post('/api/auth/login').send({});
+      expect(rateLimitRes.status).toBe(429);
+      assertNoStoreNoEtag(rateLimitRes);
+    } finally {
+      fetchSpy.mockRestore();
+      await resetAllRateLimitersForTest();
+      if (origEnable === undefined) delete process.env.ENABLE_RATE_LIMIT_TESTS;
+      else process.env.ENABLE_RATE_LIMIT_TESTS = origEnable;
+      if (!hadCronSecret) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = origCronSecret;
+      if (userId) {
+        await User.deleteOne({ _id: userId });
+      }
+    }
+  });
+});
