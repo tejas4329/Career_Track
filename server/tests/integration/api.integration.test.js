@@ -20,6 +20,7 @@ import Application from '../../models/Application.js';
 import WeeklyGoal from '../../models/WeeklyGoal.js';
 import ScoreSnapshot from '../../models/ScoreSnapshot.js';
 import { takeSnapshotForUser } from '../../services/snapshotService.js';
+import { tokensMatch } from '../../routes/adminRoutes.js';
 
 jest.setTimeout(60000);
 
@@ -907,6 +908,11 @@ describe('Admin Cron Endpoints (/api/admin)', () => {
       expect(missingRes.status).toBe(401);
       expect(missingRes.body.success).toBe(false);
 
+      // 4b. Empty x-cron-secret header when CRON_SECRET is set -> 401
+      const emptyHeaderRes = await request(app).post(ep).set('x-cron-secret', '');
+      expect(emptyHeaderRes.status).toBe(401);
+      expect(emptyHeaderRes.body.success).toBe(false);
+
       // 5. Incorrect same-length secret -> 401
       const sameLenRes = await request(app).post(ep).set('x-cron-secret', sameLengthWrong);
       expect(sameLenRes.status).toBe(401);
@@ -929,6 +935,14 @@ describe('Admin Cron Endpoints (/api/admin)', () => {
     }
 
     expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Verify tokensMatch handles UTF-8, length-mismatched, empty, and non-string inputs safely
+    expect(tokensMatch('cron-secret-\u2603', 'cron-secret-\u2603')).toBe(true);
+    expect(tokensMatch('cron-secret-\u2603', 'cron-secret-a')).toBe(false);
+    expect(tokensMatch('', '')).toBe(false);
+    expect(tokensMatch(undefined, TEST_CRON_SECRET)).toBe(false);
+    expect(tokensMatch(null, TEST_CRON_SECRET)).toBe(false);
+    expect(tokensMatch(12345, '12345')).toBe(false);
   });
 
   test('POST /api/admin/reset-demo resets both demo accounts when authorized and leaves normal user data intact', async () => {

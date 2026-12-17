@@ -10,11 +10,13 @@ const router = express.Router();
 
 router.use(adminLimiter);
 
-const tokensMatch = (provided, expected) => {
+const sha256Digest = (value) => crypto.createHash('sha256').update(value, 'utf8').digest();
+
+export const tokensMatch = (provided, expected) => {
   if (typeof provided !== 'string' || typeof expected !== 'string') return false;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
+  if (!provided || !expected) return false;
+  const a = sha256Digest(provided);
+  const b = sha256Digest(expected);
   return crypto.timingSafeEqual(a, b);
 };
 

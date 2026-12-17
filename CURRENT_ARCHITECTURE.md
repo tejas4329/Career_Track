@@ -94,7 +94,7 @@ Express 4 API (server/server.js -> createApp())
 
 ## 4. Backend Request–Response Flow & Security Layers
 
-1. **Startup Validation (`server/config/env.js`):** Before serving, `validateEnv()` fails fast if `MONGO_URI`, `JWT_SECRET`, or `CLIENT_URL` is missing, and requires `JWT_SECRET.length >= 32` in `production`.
+1. **Startup Validation (`server/config/env.js`):** Before serving, `validateEnv()` fails fast if `MONGO_URI`, `JWT_SECRET`, or `CLIENT_URL` is missing, and requires `JWT_SECRET.length >= 32` in `production`. `CRON_SECRET` is optional (leaving it unset disables external `/api/admin/*` webhooks with `403`); when configured in `production`, it must contain at least `32` characters and not use the example placeholder (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
 2. **Global Express Stack (`server/server.js`):**
    - `app.set('trust proxy', 1)` in `production`.
    - `helmet()` security headers.

@@ -139,7 +139,13 @@
 
 ## 8. Admin / Cron Webhooks (`/api/admin`)
 
+`CRON_SECRET` is optional: leaving it unset or empty disables external admin cron endpoints (`403`). When configured in production, `CRON_SECRET` must contain at least 32 characters (and not use the `.env.example` placeholder). Generate a secret with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
 | Method | Path | Auth | Validation / Guard | Purpose & Response |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/admin/reset-demo` | Secret Header | `x-cron-secret` checked with `crypto.timingSafeEqual` against `CRON_SECRET` (`403` if missing, empty, or whitespace-only; `401` if invalid) | Resets seeded demo accounts (`demo@careertrack.dev`, `analyst@careertrack.dev`) |
+| `POST` | `/api/admin/reset-demo` | Secret Header | `x-cron-secret` checked via SHA-256 + `crypto.timingSafeEqual` against `CRON_SECRET` (`403` if missing, empty, or whitespace-only; `401` if invalid) | Resets seeded demo accounts (`demo@careertrack.dev`, `analyst@careertrack.dev`) |
 | `POST` | `/api/admin/refresh-jobs` | Secret Header | Same `x-cron-secret` guard; `validate({ query: adminRefreshJobsQuerySchema })` (`?domain=mern\|data_analyst`; `400` on invalid/empty/array) | Forces live job cache refresh for target domain(s) |
