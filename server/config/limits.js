@@ -7,6 +7,44 @@ export const USER_RESOURCE_LIMITS = {
   roundsPerApplication: 30,
 };
 
+export const RATE_LIMIT_CONFIG = {
+  auth: {
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 25,
+    message: 'Too many authentication attempts. Please try again later.',
+  },
+  api: {
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 400,
+    message: 'Too many requests. Please slow down and try again.',
+  },
+  settingsUpdate: {
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 20,
+    message: 'Too many account settings update attempts. Please try again later.',
+  },
+  passwordChange: {
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 10,
+    message: 'Too many password change attempts. Please wait before trying again.',
+  },
+  accountDelete: {
+    windowMs: 60 * 60 * 1000, // 1 hour
+    max: 5,
+    message: 'Too many account deletion attempts. Please try again later.',
+  },
+  demoReset: {
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 10,
+    message: 'Too many demo reset requests. Please try again later.',
+  },
+  admin: {
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 15,
+    message: 'Too many admin requests. Please try again later.',
+  },
+};
+
 export const DEMO_EMAILS = new Set([
   'demo@careertrack.dev',
   'analyst@careertrack.dev',

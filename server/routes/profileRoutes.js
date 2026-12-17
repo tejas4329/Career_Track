@@ -9,6 +9,7 @@ import {
 } from '../controllers/profileController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { validate } from '../middleware/validate.js';
+import { profileEmailUpdateLimiter } from '../middleware/rateLimiters.js';
 import {
   updateProfileBodySchema,
   createCertBodySchema,
@@ -26,7 +27,11 @@ router.use(protect);
 
 router.route('/')
   .get(getProfile)
-  .put(validate({ body: updateProfileBodySchema }), updateProfile);
+  .put(
+    profileEmailUpdateLimiter,
+    validate({ body: updateProfileBodySchema }),
+    updateProfile
+  );
 
 // Embedded Certifications
 router.route('/certifications')

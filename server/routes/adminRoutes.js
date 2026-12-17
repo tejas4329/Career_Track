@@ -4,8 +4,11 @@ import { resetDemoUsers } from '../services/seedService.js';
 import { refreshLiveJobsForDomain } from '../services/liveJobService.js';
 import { validate } from '../middleware/validate.js';
 import { adminRefreshJobsQuerySchema } from '../validators/schemas.js';
+import { adminLimiter } from '../middleware/rateLimiters.js';
 
 const router = express.Router();
+
+router.use(adminLimiter);
 
 const tokensMatch = (provided, expected) => {
   if (typeof provided !== 'string' || typeof expected !== 'string') return false;

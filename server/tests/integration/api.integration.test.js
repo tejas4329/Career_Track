@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../../server.js';
+import { resetAllRateLimitersForTest } from '../../middleware/rateLimiters.js';
+import { RATE_LIMIT_CONFIG } from '../../config/limits.js';
 
 import User from '../../models/User.js';
 import CatalogProblem from '../../models/CatalogProblem.js';
@@ -2122,6 +2124,185 @@ describe('Email Change Verification & Session Revocation', () => {
       expect(demoEmailChange.status).toBe(403);
     } finally {
       await User.deleteMany({ _id: { $in: [primaryId, otherId] } });
+    }
+  });
+});
+
+describe('Endpoint-Specific Rate Limiting', () => {
+  test('enforces per-user limits on password change, settings/email updates, and account deletion, plus IP limits on admin endpoints', async () => {
+    const origEnable = process.env.ENABLE_RATE_LIMIT_TESTS;
+    const hadCronSecret = Object.prototype.hasOwnProperty.call(process.env, 'CRON_SECRET');
+    const origCronSecret = process.env.CRON_SECRET;
+
+    await resetAllRateLimitersForTest();
+    process.env.ENABLE_RATE_LIMIT_TESTS = 'true';
+    process.env.CRON_SECRET = 'rate-limit-test-cron-secret-32chars!';
+
+    const reg1 = await request(app).post('/api/auth/register').send({
+      name: 'Rate User One',
+      email: 'rate1@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(reg1.status).toBe(201);
+    const user1Id = reg1.body.data._id;
+    const user1Token = reg1.body.data.token;
+
+    const reg2 = await request(app).post('/api/auth/register').send({
+      name: 'Rate User Two',
+      email: 'rate2@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(reg2.status).toBe(201);
+    const user2Id = reg2.body.data._id;
+    const user2Token = reg2.body.data.token;
+
+    const reg3 = await request(app).post('/api/auth/register').send({
+      name: 'Rate User Three',
+      email: 'rate3@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(reg3.status).toBe(201);
+    const user3Id = reg3.body.data._id;
+    const user3Token = reg3.body.data.token;
+
+    try {
+      // 1. Password change limiter (max 10 per user): failed attempts count and 11th returns 429
+      for (let i = 0; i < RATE_LIMIT_CONFIG.passwordChange.max; i++) {
+        const res = await request(app)
+          .put('/api/settings')
+          .set('Authorization', `Bearer ${user1Token}`)
+          .send({ currentPassword: 'WrongPassword!', newPassword: 'NewPassword456!' });
+        expect(res.status).toBe(400);
+      }
+      const blockedPasswordRes = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${user1Token}`)
+        .send({ currentPassword: 'Password123!', newPassword: 'NewPassword456!' });
+      expect(blockedPasswordRes.status).toBe(429);
+      expect(blockedPasswordRes.body.success).toBe(false);
+      expect(blockedPasswordRes.body.message).toBe(RATE_LIMIT_CONFIG.passwordChange.message);
+
+      // Unrelated operations for User 1 (GET /api/settings, PATCH /api/me bio, PUT /api/settings name-only) remain unblocked
+      const user1GetSettings = await request(app)
+        .get('/api/settings')
+        .set('Authorization', `Bearer ${user1Token}`);
+      expect(user1GetSettings.status).toBe(200);
+
+      const user1NameSettings = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${user1Token}`)
+        .send({ name: 'Rate User One Still Works' });
+      expect(user1NameSettings.status).toBe(200);
+
+      const user1MeBio = await request(app)
+        .patch('/api/me')
+        .set('Authorization', `Bearer ${user1Token}`)
+        .send({ bio: 'Unrelated profile update works' });
+      expect(user1MeBio.status).toBe(200);
+
+      // Different user (User 2) from same IP is completely isolated for password changes
+      const user2PasswordOk = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${user2Token}`)
+        .send({ currentPassword: 'Password123!', newPassword: 'User2NewPass123!' });
+      expect(user2PasswordOk.status).toBe(200);
+      const user2FreshToken = user2PasswordOk.body.data.token;
+
+      // 2. Settings/email limiter (max 20 per user across PUT /settings & email-bearing /me or /profile)
+      for (let i = 0; i < RATE_LIMIT_CONFIG.settingsUpdate.max; i++) {
+        const res =
+          i % 2 === 0
+            ? await request(app)
+                .put('/api/settings')
+                .set('Authorization', `Bearer ${user3Token}`)
+                .send({ email: `rate3-next-${i}@example.com`, currentPassword: 'WrongPassword!' })
+            : await request(app)
+                .patch('/api/me')
+                .set('Authorization', `Bearer ${user3Token}`)
+                .send({ email: `rate3-next-${i}@example.com`, currentPassword: 'WrongPassword!' });
+        expect(res.status).toBe(400);
+      }
+      const blockedSettingsRes = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${user3Token}`)
+        .send({ name: 'Blocked After 20' });
+      expect(blockedSettingsRes.status).toBe(429);
+      expect(blockedSettingsRes.body.success).toBe(false);
+      expect(blockedSettingsRes.body.message).toBe(RATE_LIMIT_CONFIG.settingsUpdate.message);
+
+      // User 2 can still update settings while User 3 is limited
+      const user2SettingsOk = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${user2FreshToken}`)
+        .send({ name: 'Rate User Two Unblocked' });
+      expect(user2SettingsOk.status).toBe(200);
+
+      // 3. CSRF protection remains enforced before per-user limiters on cookie-authenticated mutations
+      const user2Login = await request(app).post('/api/auth/login').send({
+        email: 'rate2@example.com',
+        password: 'User2NewPass123!',
+      });
+      const user2Cookie = (user2Login.headers['set-cookie'] || [])
+        .find((c) => c.startsWith('token='))
+        ?.split(';')[0];
+      expect(user2Cookie).toBeTruthy();
+
+      const csrfMissingOrigin = await request(app)
+        .put('/api/settings')
+        .set('Cookie', user2Cookie)
+        .send({ name: 'CSRF Must Block' });
+      expect(csrfMissingOrigin.status).toBe(403);
+
+      // 4. Account deletion limiter (max 5 per user): failed password attempts count and 6th returns 429
+      for (let i = 0; i < RATE_LIMIT_CONFIG.accountDelete.max; i++) {
+        const res = await request(app)
+          .delete('/api/me')
+          .set('Authorization', `Bearer ${user1Token}`)
+          .send({ password: 'WrongPassword!' });
+        expect(res.status).toBe(401);
+      }
+      const blockedDeleteRes = await request(app)
+        .delete('/api/me')
+        .set('Authorization', `Bearer ${user1Token}`)
+        .send({ password: 'Password123!' });
+      expect(blockedDeleteRes.status).toBe(429);
+      expect(blockedDeleteRes.body.success).toBe(false);
+      expect(blockedDeleteRes.body.message).toBe(RATE_LIMIT_CONFIG.accountDelete.message);
+
+      // User 2 (isolated user) can still delete their account normally
+      const user2DeleteOk = await request(app)
+        .delete('/api/me')
+        .set('Authorization', `Bearer ${user2FreshToken}`)
+        .send({ password: 'User2NewPass123!' });
+      expect(user2DeleteOk.status).toBe(200);
+
+      // 5. Sensitive admin endpoints IP-based limiter (max 15): failed x-cron-secret attempts count, 16th gets 429 even with valid secret
+      for (let i = 0; i < RATE_LIMIT_CONFIG.admin.max; i++) {
+        const endpoint = i % 2 === 0 ? '/api/admin/reset-demo' : '/api/admin/refresh-jobs';
+        const res = await request(app)
+          .post(endpoint)
+          .set('x-cron-secret', 'wrong-secret');
+        expect(res.status).toBe(401);
+      }
+      const blockedAdminRes = await request(app)
+        .post('/api/admin/reset-demo')
+        .set('x-cron-secret', process.env.CRON_SECRET);
+      expect(blockedAdminRes.status).toBe(429);
+      expect(blockedAdminRes.body.success).toBe(false);
+      expect(blockedAdminRes.body.message).toBe(RATE_LIMIT_CONFIG.admin.message);
+    } finally {
+      await resetAllRateLimitersForTest();
+      if (origEnable === undefined) delete process.env.ENABLE_RATE_LIMIT_TESTS;
+      else process.env.ENABLE_RATE_LIMIT_TESTS = origEnable;
+      if (!hadCronSecret) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = origCronSecret;
+      await User.deleteMany({ _id: { $in: [user1Id, user2Id, user3Id] } });
     }
   });
 });

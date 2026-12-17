@@ -3,7 +3,6 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import mongoSanitize from 'express-mongo-sanitize';
 import mongoose from 'mongoose';
 import path from 'path';
@@ -36,6 +35,7 @@ import meRoutes from './routes/meRoutes.js';
 import { initSnapshotCron } from './services/snapshotService.js';
 import { initDemoResetCron } from './services/seedService.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
+import { authLimiter, apiLimiter } from './middleware/rateLimiters.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,7 +54,6 @@ try {
 const normalizeOrigin = (url) =>
   typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
 const isProduction = process.env.NODE_ENV === 'production';
-const isTest = process.env.NODE_ENV === 'test';
 
 export function createApp() {
   const app = express();
@@ -99,30 +98,6 @@ export function createApp() {
   app.use(mongoSanitize());
 
   // Rate limits (strict on auth login/register, looser across API)
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 25,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: () => isTest,
-    message: {
-      success: false,
-      message: 'Too many authentication attempts. Please try again later.',
-    },
-  });
-
-  const apiLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 400,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: (req) => isTest || req.path === '/health',
-    message: {
-      success: false,
-      message: 'Too many requests. Please slow down and try again.',
-    },
-  });
-
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/register', authLimiter);
   app.use('/api', apiLimiter);
