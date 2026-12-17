@@ -68,7 +68,7 @@ export const takeSnapshotForUser = async (userId, providedData = {}) => {
           breakdown,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
     return { snapshot, created: true };

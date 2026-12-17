@@ -59,11 +59,10 @@ const scoreSnapshotSchema = new mongoose.Schema(
 scoreSnapshotSchema.index({ userId: 1, date: 1 }, { unique: true });
 
 // Ensure date is always normalized to midnight UTC before save
-scoreSnapshotSchema.pre('save', function (next) {
+scoreSnapshotSchema.pre('save', function () {
   if (this.date) {
     this.date = normalizeDateToDay(this.date);
   }
-  next();
 });
 
 const ScoreSnapshot = mongoose.model('ScoreSnapshot', scoreSnapshotSchema);

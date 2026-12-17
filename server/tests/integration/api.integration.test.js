@@ -18,6 +18,8 @@ import TestAttempt from '../../models/TestAttempt.js';
 import DSAProblem from '../../models/DSAProblem.js';
 import Application from '../../models/Application.js';
 import WeeklyGoal from '../../models/WeeklyGoal.js';
+import ScoreSnapshot from '../../models/ScoreSnapshot.js';
+import { takeSnapshotForUser } from '../../services/snapshotService.js';
 
 jest.setTimeout(60000);
 
@@ -2303,6 +2305,116 @@ describe('Endpoint-Specific Rate Limiting', () => {
       if (!hadCronSecret) delete process.env.CRON_SECRET;
       else process.env.CRON_SECRET = origCronSecret;
       await User.deleteMany({ _id: { $in: [user1Id, user2Id, user3Id] } });
+    }
+  });
+});
+
+describe('Mongoose 9 Compatibility Regression Tests', () => {
+  test('verifies parameterless pre-save hooks on User, ScoreSnapshot, WeeklyGoal and returnDocument:"after" updates', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      name: 'Hook Regression User',
+      email: 'hook-regression@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(reg.status).toBe(201);
+    const userId = reg.body.data._id;
+    const token = reg.body.data.token;
+
+    try {
+      // 1. User pre('save'): hashes initial password and preserves hash when password is unchanged
+      const userDoc = await User.findById(userId);
+      const initialHash = userDoc.password;
+      expect(initialHash).not.toBe('Password123!');
+      expect(await userDoc.matchPassword('Password123!')).toBe(true);
+
+      userDoc.name = 'Hook Regression Renamed';
+      await userDoc.save();
+      const afterNameSave = await User.findById(userId);
+      expect(afterNameSave.password).toBe(initialHash);
+      expect(await afterNameSave.matchPassword('Password123!')).toBe(true);
+
+      afterNameSave.password = 'NewPassword999!';
+      await afterNameSave.save();
+      expect(afterNameSave.password).not.toBe(initialHash);
+      expect(await afterNameSave.matchPassword('NewPassword999!')).toBe(true);
+
+      // 2. ScoreSnapshot pre('save'): normalizes non-midnight UTC timestamp to midnight UTC
+      const nonMidnight = new Date('2026-11-05T18:45:12.123Z');
+      const snap = await ScoreSnapshot.create({
+        userId,
+        date: nonMidnight,
+        score: 77,
+        breakdown: { dsa: 70, projects: 80, applications: 75, skills: 82 },
+      });
+      expect(snap.date.toISOString()).toBe('2026-11-05T00:00:00.000Z');
+
+      // takeSnapshotForUser uses returnDocument:'after' and returns created snapshot
+      const upsertedSnap = await takeSnapshotForUser(userId, {
+        readiness: {
+          overallReadiness: 64,
+          skillsScore: 70,
+          breakdown: { practice: 60, projects: 70, applications: 50, skills: 70 },
+        },
+      });
+      expect(upsertedSnap.snapshot).toBeTruthy();
+      expect(upsertedSnap.snapshot.score).toBe(64);
+
+      // 3. WeeklyGoal pre('save'): syncs weekStart/weekEnd <-> startDate/endDate when omitted/null
+      const wStart = new Date('2026-11-02T00:00:00.000Z');
+      const wEnd = new Date('2026-11-08T23:59:59.999Z');
+      const goalFromWeek = await WeeklyGoal.create({
+        userId,
+        title: 'Sync from weekStart',
+        kind: 'task',
+        metric: 'custom',
+        target: 1,
+        startDate: null,
+        weekStart: wStart,
+        weekEnd: wEnd,
+      });
+      expect(goalFromWeek.startDate.toISOString()).toBe(wStart.toISOString());
+      expect(goalFromWeek.endDate.toISOString()).toBe(wEnd.toISOString());
+
+      const goalFromStart = await WeeklyGoal.create({
+        userId,
+        title: 'Sync from startDate',
+        kind: 'task',
+        metric: 'custom',
+        target: 1,
+        startDate: wStart,
+        endDate: wEnd,
+        weekStart: null,
+        weekEnd: wEnd,
+      });
+      expect(goalFromStart.weekStart.toISOString()).toBe(wStart.toISOString());
+      expect(goalFromStart.weekEnd.toISOString()).toBe(wEnd.toISOString());
+
+      // 4. CatalogJob.findByIdAndUpdate with returnDocument:'after' returns updated brokenReports & isBroken
+      const jobId = seededCatalogJob._id;
+      const report1 = await request(app)
+        .post(`/api/jobs/catalog/${jobId}/report-broken`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(report1.status).toBe(200);
+      expect(report1.body.data.brokenReports).toBe(1);
+      expect(report1.body.data.isBroken).toBe(true);
+      expect(report1.body.data.lastReportedAt).toBeTruthy();
+
+      const report2 = await request(app)
+        .post(`/api/jobs/catalog/${jobId}/report-broken`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(report2.status).toBe(200);
+      expect(report2.body.data.brokenReports).toBe(2);
+      expect(report2.body.data.isBroken).toBe(true);
+    } finally {
+      await CatalogJob.updateOne(
+        { _id: seededCatalogJob._id },
+        { $set: { brokenReports: 0, isBroken: false, lastReportedAt: null } }
+      );
+      await ScoreSnapshot.deleteMany({ userId });
+      await WeeklyGoal.deleteMany({ userId });
+      await User.deleteOne({ _id: userId });
     }
   });
 });

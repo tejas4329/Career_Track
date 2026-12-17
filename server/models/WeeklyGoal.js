@@ -111,12 +111,11 @@ const weeklyGoalSchema = new mongoose.Schema(
 );
 
 // Keep startDate/weekStart and endDate/weekEnd in sync
-weeklyGoalSchema.pre('save', function (next) {
+weeklyGoalSchema.pre('save', function () {
   if (!this.startDate && this.weekStart) this.startDate = this.weekStart;
   if (!this.weekStart && this.startDate) this.weekStart = this.startDate;
   if (!this.endDate && this.weekEnd) this.endDate = this.weekEnd;
   if (!this.weekEnd && this.endDate) this.weekEnd = this.endDate;
-  next();
 });
 
 weeklyGoalSchema.index(

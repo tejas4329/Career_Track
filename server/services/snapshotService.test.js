@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeDateToDay } from '../models/ScoreSnapshot.js';
-import { calculateWeeklyChange } from './snapshotService.js';
+import mongoose from 'mongoose';
+import ScoreSnapshot, { normalizeDateToDay } from '../models/ScoreSnapshot.js';
+import { calculateWeeklyChange, takeSnapshotForUser } from './snapshotService.js';
 import { getReadiness, getReadinessHistory } from '../controllers/readinessController.js';
 
 describe('Readiness Score Snapshot & History Unit Tests', () => {
@@ -155,5 +156,43 @@ describe('Readiness Score Snapshot & History Unit Tests', () => {
     assert.equal(capturedJson.count, 3);
     assert.equal(capturedJson.data[0].score, 60);
     assert.equal(capturedJson.data[2].score, 72);
+  });
+
+  it('6. takeSnapshotForUser: passes returnDocument: "after" and returns updated snapshot', async () => {
+    const origFindOne = ScoreSnapshot.findOne;
+    const origFindOneAndUpdate = ScoreSnapshot.findOneAndUpdate;
+    const userId = new mongoose.Types.ObjectId();
+    let capturedOptions = null;
+    const expectedDoc = {
+      _id: new mongoose.Types.ObjectId(),
+      userId,
+      score: 68,
+    };
+
+    ScoreSnapshot.findOne = async () => null;
+    ScoreSnapshot.findOneAndUpdate = async (_filter, _update, options) => {
+      capturedOptions = options;
+      return expectedDoc;
+    };
+
+    try {
+      const result = await takeSnapshotForUser(userId, {
+        readiness: {
+          overallReadiness: 68,
+          skillsScore: 70,
+          breakdown: { practice: 50, projects: 80, applications: 60, skills: 70 },
+        },
+      });
+
+      assert.equal(result.created, true);
+      assert.deepEqual(result.snapshot, expectedDoc);
+      assert.equal(capturedOptions.upsert, true);
+      assert.equal(capturedOptions.returnDocument, 'after');
+      assert.equal(capturedOptions.new, undefined);
+      assert.equal(capturedOptions.setDefaultsOnInsert, true);
+    } finally {
+      ScoreSnapshot.findOne = origFindOne;
+      ScoreSnapshot.findOneAndUpdate = origFindOneAndUpdate;
+    }
   });
 });

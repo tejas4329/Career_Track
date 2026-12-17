@@ -156,7 +156,7 @@ export const reportBrokenCatalogJob = async (req, res, next) => {
         $inc: { brokenReports: 1 },
         $set: { isBroken: true, lastReportedAt: new Date() },
       },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     if (!updatedJob) {
