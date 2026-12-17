@@ -7,6 +7,7 @@ import {
 import { getDomain } from '../config/domains.js';
 import { isDemoEmail } from '../config/limits.js';
 import generateToken from '../utils/generateToken.js';
+import { prepareCredentialUpdates } from '../services/accountSecurity.js';
 
 // @desc    Get user settings
 // @route   GET /api/settings
@@ -40,26 +41,20 @@ export const updateSettings = async (req, res, next) => {
 
     const { name, email, currentPassword, newPassword } = req.body;
 
-    if (
-      isDemoEmail(user.email) &&
-      (newPassword || (email && email.trim().toLowerCase() !== user.email.toLowerCase()))
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: 'Email and password changes are disabled for demo accounts.',
-      });
-    }
+    const credentialResult = await prepareCredentialUpdates({
+      user,
+      email,
+      newPassword,
+      currentPassword,
+      findDuplicateEmail: (normalized, excludeId) =>
+        User.findOne({ email: normalized, _id: { $ne: excludeId } }).lean(),
+    });
 
-    if (email && email.trim().toLowerCase() !== user.email.toLowerCase()) {
-      const normalized = email.trim().toLowerCase();
-      const taken = await User.findOne({ email: normalized, _id: { $ne: user._id } }).lean();
-      if (taken) {
-        return res.status(409).json({
-          success: false,
-          message: 'Another account already uses this email address',
-        });
-      }
-      user.email = normalized;
+    if (!credentialResult.ok) {
+      return res.status(credentialResult.status).json({
+        success: false,
+        message: credentialResult.message,
+      });
     }
 
     if (name) user.name = name;
@@ -67,41 +62,8 @@ export const updateSettings = async (req, res, next) => {
     user.domain = domainObj.key;
     user.targetRole = domainObj.name;
 
-    let passwordChanged = false;
-    if (newPassword) {
-      if (!currentPassword) {
-        return res.status(400).json({
-          success: false,
-          message: 'Current password is required to set a new password',
-        });
-      }
-
-      const isMatch = await user.matchPassword(currentPassword);
-      if (!isMatch) {
-        return res.status(400).json({
-          success: false,
-          message: 'Current password is incorrect',
-        });
-      }
-
-      if (newPassword.length < 6) {
-        return res.status(400).json({
-          success: false,
-          message: 'New password must be at least 6 characters long',
-        });
-      }
-
-      user.password = newPassword;
-      const currentVersion =
-        typeof user.tokenVersion === 'number' && Number.isInteger(user.tokenVersion)
-          ? user.tokenVersion
-          : 0;
-      user.tokenVersion = currentVersion + 1;
-      passwordChanged = true;
-    }
-
     const updatedUser = await user.save();
-    const token = passwordChanged
+    const token = credentialResult.shouldRotateToken
       ? generateToken(res, updatedUser._id, updatedUser.tokenVersion ?? 0)
       : undefined;
 

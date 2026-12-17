@@ -8,7 +8,9 @@ import { DOMAINS, getDomain, seedMissingDomainSkills } from '../config/domains.j
 import { calculateReadiness } from '../services/readinessCalculator.js';
 import { getCatalogReadinessContext } from '../services/catalogService.js';
 import { takeSnapshotForUser } from '../services/snapshotService.js';
-import { USER_RESOURCE_LIMITS, isDemoEmail } from '../config/limits.js';
+import { USER_RESOURCE_LIMITS } from '../config/limits.js';
+import { prepareCredentialUpdates } from '../services/accountSecurity.js';
+import generateToken from '../utils/generateToken.js';
 
 // @desc    Get logged in user profile
 // @route   GET /api/profile
@@ -55,29 +57,21 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    const { name, email, domain, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
+    const { name, email, currentPassword, domain, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
 
-    if (
-      isDemoEmail(user.email) &&
-      email &&
-      email.trim().toLowerCase() !== user.email.toLowerCase()
-    ) {
-      return res.status(403).json({
+    const credentialResult = await prepareCredentialUpdates({
+      user,
+      email,
+      currentPassword,
+      findDuplicateEmail: (normalized, excludeId) =>
+        User.findOne({ email: normalized, _id: { $ne: excludeId } }).lean(),
+    });
+
+    if (!credentialResult.ok) {
+      return res.status(credentialResult.status).json({
         success: false,
-        message: 'Email and password changes are disabled for demo accounts.',
+        message: credentialResult.message,
       });
-    }
-
-    if (email && email.trim().toLowerCase() !== user.email.toLowerCase()) {
-      const normalized = email.trim().toLowerCase();
-      const existing = await User.findOne({ email: normalized, _id: { $ne: user._id } }).lean();
-      if (existing) {
-        return res.status(409).json({
-          success: false,
-          message: 'Another account already uses this email address',
-        });
-      }
-      user.email = normalized;
     }
 
     const previousDomainKey =
@@ -124,6 +118,9 @@ export const updateProfile = async (req, res, next) => {
     }
 
     const updatedUser = await user.save();
+    const rotatedToken = credentialResult.shouldRotateToken
+      ? generateToken(res, updatedUser._id, updatedUser.tokenVersion ?? 0)
+      : undefined;
     const activeDomainObj = getDomain(updatedUser.domain);
 
     // Recalculate readiness on domain switch or profile update
@@ -168,6 +165,7 @@ export const updateProfile = async (req, res, next) => {
         certifications: updatedUser.certifications,
         createdAt: updatedUser.createdAt,
         readiness,
+        ...(rotatedToken ? { token: rotatedToken } : {}),
       },
     });
   } catch (error) {

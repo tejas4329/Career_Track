@@ -53,6 +53,7 @@ export const loginBodySchema = z.object({
 export const updateProfileBodySchema = z.object({
   name: z.string().trim().min(1, 'Name cannot be empty').max(80).optional(),
   email: z.string().trim().email('Invalid email').max(120).optional(),
+  currentPassword: z.string().max(128).optional(),
   domain: domainEnum.optional(),
   targetRole: z.string().trim().max(80).optional(),
   bio: z.string().max(1000, 'Bio cannot exceed 1000 characters').optional(),

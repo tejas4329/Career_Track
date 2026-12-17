@@ -286,6 +286,70 @@ const Account = () => {
   };
 
   // ── Security tab state ─────────────────────────────────────────────────────
+  const [emailDraft, setEmailDraft] = useState(null);
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState('');
+  const [emailErrors, setEmailErrors] = useState({});
+  const [emailLoading, setEmailLoading] = useState(false);
+
+  const savedEmail = (currentUser?.email || '').trim();
+  const emailInputValue = emailDraft ?? savedEmail;
+  const normalizedEmailInput = emailInputValue.trim().toLowerCase();
+  const isEmailChange = Boolean(normalizedEmailInput && normalizedEmailInput !== savedEmail.toLowerCase());
+
+  const validateEmailChange = () => {
+    const errs = {};
+    if (!emailInputValue.trim()) {
+      errs.email = 'Email address is required';
+    } else if (!/\S+@\S+\.\S+/.test(emailInputValue.trim())) {
+      errs.email = 'Please enter a valid email address';
+    } else if (!isEmailChange) {
+      errs.email = 'Enter a different email address to update';
+    }
+
+    if (isEmailChange && !emailCurrentPassword) {
+      errs.currentPassword = 'Current password is required to change your email address';
+    }
+
+    setEmailErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleUpdateEmail = async (e) => {
+    e.preventDefault();
+    if (isDemoUser) return;
+    if (!validateEmailChange()) return;
+
+    try {
+      setEmailLoading(true);
+      const payload = { email: normalizedEmailInput };
+      if (isEmailChange) {
+        payload.currentPassword = emailCurrentPassword;
+      }
+      const res = await API.put('/settings', payload);
+      if (res.data.success) {
+        const updated = res.data.data || {};
+        const nextEmail = updated.email || normalizedEmailInput;
+        if (updateUser) updateUser({ email: nextEmail });
+        setProfile((prev) => (prev ? { ...prev, email: nextEmail } : prev));
+        setFormData((prev) => ({ ...prev, email: nextEmail }));
+        setEmailDraft(null);
+        setEmailCurrentPassword('');
+        setEmailErrors({});
+        toast.success('Email address updated successfully!');
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to update email address';
+      if (msg.toLowerCase().includes('password')) {
+        setEmailErrors((prev) => ({ ...prev, currentPassword: msg }));
+      } else {
+        setEmailErrors((prev) => ({ ...prev, email: msg }));
+      }
+      toast.error(msg);
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -504,6 +568,17 @@ const Account = () => {
                     value={formData.email}
                     className="w-full bg-slate-100/70 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-500 cursor-not-allowed outline-none"
                   />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Need to change your login email? Update it in the{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchTab('security')}
+                      className="text-indigo-600 hover:underline font-semibold cursor-pointer"
+                    >
+                      Security tab
+                    </button>
+                    .
+                  </p>
                 </div>
               </div>
 
@@ -728,6 +803,99 @@ const Account = () => {
       {/* ── Security tab ─────────────────────────────────────────────────────── */}
       {activeTab === 'security' && (
         <div className="space-y-6">
+          {/* Change Email */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
+            <div className="flex items-center gap-2 pb-4 border-b border-slate-100">
+              <Mail className="w-4 h-4 text-indigo-600" />
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Change Email Address</h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Requires your current password and signs out older sessions
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleUpdateEmail} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="settings-email-input"
+                  className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+                >
+                  Email Address *
+                </label>
+                <input
+                  id="settings-email-input"
+                  type="email"
+                  disabled={isDemoUser}
+                  value={emailInputValue}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setEmailDraft(nextVal);
+                    if (nextVal.trim().toLowerCase() === savedEmail.toLowerCase()) {
+                      setEmailCurrentPassword('');
+                    }
+                    if (emailErrors.email || emailErrors.currentPassword) {
+                      setEmailErrors({});
+                    }
+                  }}
+                  placeholder="you@example.com"
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none disabled:bg-slate-100/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
+                    emailErrors.email
+                      ? 'border-rose-400 focus-visible:ring-rose-500'
+                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  }`}
+                />
+                {emailErrors.email && (
+                  <p className="text-xs text-rose-600 mt-1 font-medium">{emailErrors.email}</p>
+                )}
+              </div>
+
+              {isEmailChange && !isDemoUser && (
+                <div>
+                  <label
+                    htmlFor="settings-email-current-password"
+                    className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+                  >
+                    Current Password (to confirm email change) *
+                  </label>
+                  <input
+                    id="settings-email-current-password"
+                    type="password"
+                    value={emailCurrentPassword}
+                    onChange={(e) => {
+                      setEmailCurrentPassword(e.target.value);
+                      if (emailErrors.currentPassword) {
+                        setEmailErrors({ ...emailErrors, currentPassword: '' });
+                      }
+                    }}
+                    placeholder="Enter your current password"
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                      emailErrors.currentPassword
+                        ? 'border-rose-400 focus-visible:ring-rose-500'
+                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    }`}
+                  />
+                  {emailErrors.currentPassword && (
+                    <p className="text-xs text-rose-600 mt-1 font-medium">
+                      {emailErrors.currentPassword}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={emailLoading || isDemoUser}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                >
+                  <Mail className="w-4 h-4 text-slate-500" />
+                  {isDemoUser ? 'Disabled for Demo Account' : emailLoading ? 'Updating…' : 'Update Email'}
+                </button>
+              </div>
+            </form>
+          </div>
+
           {/* Change Password */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
             <div className="flex items-center gap-2 pb-4 border-b border-slate-100">

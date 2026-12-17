@@ -1986,3 +1986,142 @@ describe('Cookie-Only Browser Agent Flow (Registration, Refresh, Rotation, Logou
     expect(demoResetOk.body.success).toBe(true);
   });
 });
+
+describe('Email Change Verification & Session Revocation', () => {
+  test('requires currentPassword for email change, enforces duplicate/demo checks, rotates sessions, and allows name-only updates', async () => {
+    const trustedOrigin = 'http://localhost:5173';
+    const regPrimary = await request(app).post('/api/auth/register').send({
+      name: 'Email Test User',
+      email: 'email-orig@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(regPrimary.status).toBe(201);
+    const primaryId = regPrimary.body.data._id;
+    const secondaryToken = regPrimary.body.data.token;
+
+    const regOther = await request(app).post('/api/auth/register').send({
+      name: 'Other User',
+      email: 'taken-email@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      domain: 'mern',
+    });
+    expect(regOther.status).toBe(201);
+    const otherId = regOther.body.data._id;
+
+    const agent = request.agent(app);
+    const loginRes = await agent
+      .post('/api/auth/login')
+      .set('Origin', trustedOrigin)
+      .send({ email: 'email-orig@example.com', password: 'Password123!' });
+    expect(loginRes.status).toBe(200);
+
+    try {
+      // 1. Name-only update via settings and /me does not require currentPassword or invalidate tokens
+      const nameRes = await agent
+        .put('/api/settings')
+        .set('Origin', trustedOrigin)
+        .send({ name: 'Email Test Renamed' });
+      expect(nameRes.status).toBe(200);
+      expect(nameRes.body.data.name).toBe('Email Test Renamed');
+      expect(nameRes.body.data.token).toBeUndefined();
+
+      const secondaryStillValid = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${secondaryToken}`);
+      expect(secondaryStillValid.status).toBe(200);
+
+      // 2. Missing currentPassword on PUT /api/settings rejected (400) and leaves email unchanged
+      const missingPwSettings = await agent
+        .put('/api/settings')
+        .set('Origin', trustedOrigin)
+        .send({ email: 'email-updated@example.com' });
+      expect(missingPwSettings.status).toBe(400);
+      expect(missingPwSettings.body.success).toBe(false);
+      expect((await User.findById(primaryId).lean()).email).toBe('email-orig@example.com');
+
+      // 3. Missing currentPassword on PATCH /api/me & PUT /api/profile also rejected (no bypass)
+      const missingPwMe = await agent
+        .patch('/api/me')
+        .set('Origin', trustedOrigin)
+        .send({ email: 'email-bypass@example.com' });
+      expect(missingPwMe.status).toBe(400);
+      expect((await User.findById(primaryId).lean()).email).toBe('email-orig@example.com');
+
+      const missingPwProfile = await agent
+        .put('/api/profile')
+        .set('Origin', trustedOrigin)
+        .send({ email: 'email-bypass@example.com' });
+      expect(missingPwProfile.status).toBe(400);
+      expect((await User.findById(primaryId).lean()).email).toBe('email-orig@example.com');
+
+      // 4. Incorrect currentPassword rejected (400) and leaves email unchanged
+      const wrongPwSettings = await agent
+        .put('/api/settings')
+        .set('Origin', trustedOrigin)
+        .send({ email: 'email-updated@example.com', currentPassword: 'WrongPassword!' });
+      expect(wrongPwSettings.status).toBe(400);
+      expect(wrongPwSettings.body.success).toBe(false);
+      expect((await User.findById(primaryId).lean()).email).toBe('email-orig@example.com');
+
+      // 5. Duplicate email rejected (409) and leaves email unchanged
+      const dupEmailSettings = await agent
+        .put('/api/settings')
+        .set('Origin', trustedOrigin)
+        .send({ email: 'TAKEN-EMAIL@example.com', currentPassword: 'Password123!' });
+      expect(dupEmailSettings.status).toBe(409);
+      expect(dupEmailSettings.body.success).toBe(false);
+      expect((await User.findById(primaryId).lean()).email).toBe('email-orig@example.com');
+
+      // 6. Valid email change with correct currentPassword succeeds, normalizes email, and invalidates prior JWTs
+      const okEmailChange = await agent
+        .put('/api/settings')
+        .set('Origin', trustedOrigin)
+        .send({ email: '  Email-Updated@Example.com ', currentPassword: 'Password123!' });
+      expect(okEmailChange.status).toBe(200);
+      expect(okEmailChange.body.success).toBe(true);
+      expect(okEmailChange.body.data.email).toBe('email-updated@example.com');
+      const rotatedCookie = (okEmailChange.headers['set-cookie'] || []).find((c) =>
+        c.startsWith('token=')
+      );
+      expect(rotatedCookie).toBeTruthy();
+
+      const updatedDoc = await User.findById(primaryId).lean();
+      expect(updatedDoc.email).toBe('email-updated@example.com');
+      expect(updatedDoc.tokenVersion).toBe(1);
+
+      // Prior Bearer token is now revoked (401)
+      const revokedTokenCheck = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${secondaryToken}`);
+      expect(revokedTokenCheck.status).toBe(401);
+
+      // Cookie-jar agent carries the rotated cookie and keeps working
+      const rotatedSessionMe = await agent.get('/api/auth/me');
+      expect(rotatedSessionMe.status).toBe(200);
+      expect(rotatedSessionMe.body.data.email).toBe('email-updated@example.com');
+
+      // Login works with new email and fails with old email
+      const loginOldEmail = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'email-orig@example.com', password: 'Password123!' });
+      expect(loginOldEmail.status).toBe(401);
+
+      const loginNewEmail = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'email-updated@example.com', password: 'Password123!' });
+      expect(loginNewEmail.status).toBe(200);
+
+      // 7. Demo account email change blocked with 403 even with currentPassword
+      const demoEmailChange = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${demoToken}`)
+        .send({ email: 'hijacked-demo@example.com', currentPassword: 'DemoPassword123!' });
+      expect(demoEmailChange.status).toBe(403);
+    } finally {
+      await User.deleteMany({ _id: { $in: [primaryId, otherId] } });
+    }
+  });
+});

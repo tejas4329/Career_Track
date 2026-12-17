@@ -9,8 +9,9 @@ import WeeklyGoal from '../models/WeeklyGoal.js';
 import Activity from '../models/Activity.js';
 import ScoreSnapshot from '../models/ScoreSnapshot.js';
 import CatalogProblem from '../models/CatalogProblem.js';
-import { resetDemoData } from '../controllers/settingsController.js';
+import { resetDemoData, updateSettings } from '../controllers/settingsController.js';
 import { DEMO_EMAIL, ANALYST_DEMO_EMAIL } from '../services/seedService.js';
+import jwt from 'jsonwebtoken';
 
 function createMockRes() {
   const res = {
@@ -125,5 +126,161 @@ test('resetDemoData rejects normal user with 403 and routes MERN/Analyst demo us
       m.deleteMany = origDelete[idx];
       m.insertMany = origInsert[idx];
     });
+  }
+});
+
+test('updateSettings requires currentPassword for email change, enforces duplicate/demo rules, bumps tokenVersion, and allows name-only updates', async () => {
+  const origFindById = User.findById;
+  const origFindOne = User.findOne;
+  const origJwtSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'unit-test-secret-at-least-32-chars!!';
+
+  const createSettingsRes = () => ({
+    statusCode: 200,
+    body: null,
+    cookies: [],
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    cookie(name, val, options) {
+      this.cookies.push({ name, val, options });
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  });
+
+  const userId = new mongoose.Types.ObjectId();
+  let saveCalls = 0;
+  const mockUser = {
+    _id: userId,
+    name: 'Alice Dev',
+    email: 'alice@example.com',
+    domain: 'mern',
+    targetRole: 'MERN Developer',
+    tokenVersion: 0,
+    async matchPassword(candidate) {
+      return candidate === 'CorrectPass123!';
+    },
+    async save() {
+      saveCalls += 1;
+      return this;
+    },
+  };
+
+  let duplicateMatch = null;
+  User.findById = async (id) => (String(id) === String(userId) ? mockUser : null);
+  User.findOne = (query) => ({
+    lean: async () => (duplicateMatch && query.email === duplicateMatch ? { _id: new mongoose.Types.ObjectId() } : null),
+  });
+
+  try {
+    // 1. Missing currentPassword on email change -> 400, email untouched
+    {
+      const res = createSettingsRes();
+      await updateSettings(
+        { user: { _id: userId }, body: { email: 'alice-new@example.com' } },
+        res,
+        (err) => { throw err; }
+      );
+      assert.equal(res.statusCode, 400);
+      assert.equal(res.body.success, false);
+      assert.equal(mockUser.email, 'alice@example.com');
+      assert.equal(mockUser.tokenVersion, 0);
+      assert.equal(saveCalls, 0);
+    }
+
+    // 2. Incorrect currentPassword on email change -> 400, email untouched
+    {
+      const res = createSettingsRes();
+      await updateSettings(
+        { user: { _id: userId }, body: { email: 'alice-new@example.com', currentPassword: 'WrongPassword!' } },
+        res,
+        (err) => { throw err; }
+      );
+      assert.equal(res.statusCode, 400);
+      assert.equal(res.body.success, false);
+      assert.equal(mockUser.email, 'alice@example.com');
+      assert.equal(mockUser.tokenVersion, 0);
+      assert.equal(saveCalls, 0);
+    }
+
+    // 3. Duplicate email with correct currentPassword -> 409, email untouched
+    {
+      duplicateMatch = 'taken@example.com';
+      const res = createSettingsRes();
+      await updateSettings(
+        { user: { _id: userId }, body: { email: 'TAKEN@example.com', currentPassword: 'CorrectPass123!' } },
+        res,
+        (err) => { throw err; }
+      );
+      assert.equal(res.statusCode, 409);
+      assert.equal(res.body.success, false);
+      assert.equal(mockUser.email, 'alice@example.com');
+      assert.equal(mockUser.tokenVersion, 0);
+      assert.equal(saveCalls, 0);
+      duplicateMatch = null;
+    }
+
+    // 4. Name-only update does NOT require currentPassword and does NOT bump tokenVersion
+    {
+      const res = createSettingsRes();
+      await updateSettings(
+        { user: { _id: userId }, body: { name: 'Alice Renamed' } },
+        res,
+        (err) => { throw err; }
+      );
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.data.name, 'Alice Renamed');
+      assert.equal(res.body.data.token, undefined);
+      assert.equal(res.cookies.length, 0);
+      assert.equal(mockUser.tokenVersion, 0);
+      assert.equal(saveCalls, 1);
+    }
+
+    // 5. Email change with correct currentPassword normalizes email, bumps tokenVersion, rotates JWT & cookie
+    {
+      const res = createSettingsRes();
+      await updateSettings(
+        {
+          user: { _id: userId },
+          body: { email: '  Alice.Updated@Example.com ', currentPassword: 'CorrectPass123!' },
+        },
+        res,
+        (err) => { throw err; }
+      );
+      assert.equal(res.statusCode, 200);
+      assert.equal(mockUser.email, 'alice.updated@example.com');
+      assert.equal(res.body.data.email, 'alice.updated@example.com');
+      assert.equal(mockUser.tokenVersion, 1);
+      assert.ok(res.body.data.token);
+      assert.equal(jwt.verify(res.body.data.token, process.env.JWT_SECRET).tokenVersion, 1);
+      assert.equal(res.cookies.length, 1);
+      assert.equal(res.cookies[0].name, 'token');
+      assert.equal(saveCalls, 2);
+    }
+
+    // 6. Demo account email change blocked with 403 even if currentPassword supplied
+    {
+      mockUser.email = DEMO_EMAIL;
+      const res = createSettingsRes();
+      await updateSettings(
+        {
+          user: { _id: userId },
+          body: { email: 'hijack@example.com', currentPassword: 'CorrectPass123!' },
+        },
+        res,
+        (err) => { throw err; }
+      );
+      assert.equal(res.statusCode, 403);
+      assert.equal(mockUser.email, DEMO_EMAIL);
+    }
+  } finally {
+    User.findById = origFindById;
+    User.findOne = origFindOne;
+    if (origJwtSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = origJwtSecret;
   }
 });
