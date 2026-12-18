@@ -6,11 +6,11 @@
 
 ## 1. Database Technology & Connection Lifecycle
 
-- **Engine & ODM:** MongoDB connected via **Mongoose `^8.9.5`** (`server/config/db.js`).
+- **Engine & ODM:** MongoDB connected via **Mongoose `^9.13.6`** (`server/config/db.js`).
 - **Connection Options & Lifecycle:**
   - Connects with `serverSelectionTimeoutMS: 10000`. Calls `process.exit(1)` on initial connection failure.
   - Attaches idempotent connection event listeners (`disconnected`, `reconnected`, `error`) for runtime observability.
-  - Graceful shutdown in `server/server.js` stops `node-cron` jobs, closes the HTTP server (5s timeout), and closes `mongoose.connection`.
+  - Bounded graceful/fatal shutdown (`server/utils/shutdown.js`, `server/server.js`) stops `node-cron` jobs, rejects new requests (`503` + `Connection: close`), drains active HTTP connections (`10s` graceful / `2s` fatal), and closes `mongoose.connection` (`3s` graceful / `1.5s` fatal).
 
 ---
 
@@ -54,6 +54,7 @@ Standalone Seeded / Cached Collections:
   - `domain` (`String`, enum `['mern', 'data_analyst']`, default `'mern'`)
   - `targetRole` (`String`, default `'MERN Developer'`)
   - `bio`, `githubUrl`, `linkedinUrl`, `resumeUrl` (`String`, default `''`)
+  - `tokenVersion` (`Number`, default `0`; incremented on password or email change to revoke prior JWTs)
   - `timestamps: true`
 - **Indexes:** Single-field **unique** index on `email`.
 
@@ -81,6 +82,7 @@ Standalone Seeded / Cached Collections:
   - `solvedDate` (`Date`, default `now`), `notes` (`String`), `timestamps: true`
 - **Indexes:**
   - Single-field: `userId`, `catalogId`
+  - Compound: `{ userId: 1, createdAt: -1 }`
   - Compound **partial unique**: `{ userId: 1, catalogId: 1 }` with `partialFilterExpression: { catalogId: { $type: 'objectId' } }` (prevents duplicate progress docs per catalog problem while allowing multiple custom problems with `catalogId: null`)
 
 ### 3.4 `Project` (`server/models/Project.js`)
@@ -90,7 +92,9 @@ Standalone Seeded / Cached Collections:
   - `name` (`String`, required, trim), `description` (`String`, required), `technologies` (`String[]`, default `[]`), `checklist` (`String[]`, default `[]` — domain-specific completion keys normalized/deduplicated in controller)
   - `status` (`required`, `enum: ['Planning', 'In Progress', 'Completed']`, default `'In Progress'`)
   - `githubUrl`, `liveUrl` (`String`, trim), `startDate`, `endDate` (`Date`), `timestamps: true`
-- **Indexes:** Single-field index on `userId`.
+- **Indexes:**
+  - Single-field: `userId`
+  - Compound: `{ userId: 1, createdAt: -1 }`
 
 ### 3.5 `Application` (`server/models/Application.js`)
 - **Purpose:** Job application pipeline tracking + embedded interview rounds + optional links to curated/live jobs.
@@ -106,12 +110,13 @@ Standalone Seeded / Cached Collections:
   - `source` (`enum: ['manual', 'catalog', 'live']`, default `'manual'`), `externalJobKey` (`String`, default `null`), `notes`, `timestamps: true` (`toJSON/toObject: { virtuals: true }`)
 - **Indexes:**
   - Single-field: `userId`, `catalogJobId`, `liveJobId`
+  - Compound: `{ userId: 1, createdAt: -1 }`
   - Compound **partial unique**: `{ userId: 1, catalogJobId: 1 }` (`catalogJobId: { $type: 'objectId' }`)
   - Compound **partial unique**: `{ userId: 1, externalJobKey: 1 }` (`externalJobKey: { $type: 'string' }`)
 
 ### 3.6 `CatalogJob` (`server/models/CatalogJob.js`)
 - **Purpose:** Curated job board directory per domain with broken-link crowd reporting.
-- **Fields & Validation:** `company*`, `slug*` (**unique**, lowercase), `title*`, `domain*` (`enum: ['mern', 'data_analyst']`), `location`, `level` (`enum: ['Intern', 'New Grad', 'Junior', 'Associate', 'Entry Level']`), `skills` (`String[]`), `url`, `notes`, `brokenReports` (`Number`, min `0`), `isBroken` (`Boolean`), `lastReportedAt` (`Date`), `active` (`Boolean`, default `true`), `order` (`Number`), `timestamps: true`.
+- **Fields & Validation:** `company*`, `slug*` (**unique**, lowercase), `title*`, `domain*` (`enum: ['mern', 'data_analyst']`), `location`, `level` (`enum: ['Intern', 'New Grad', 'Junior', 'Associate', 'Entry Level']`), `skills` (`String[]`), `url`, `notes`, `brokenReports` (`Number`, min `0`), `reportedBy` (`ObjectId[]` ref `User`, default `[]`, stripped from API responses), `isBroken` (`Boolean`, promoted at `3` unique reports), `lastReportedAt` (`Date`), `active` (`Boolean`, default `true`), `order` (`Number`), `timestamps: true`.
 - **Indexes:** Single-field **unique** on `slug`, single-field on `domain`, compound `{ domain: 1, active: 1, order: 1 }`.
 
 ### 3.7 `LiveJob` (`server/models/LiveJob.js`)
@@ -141,7 +146,7 @@ Standalone Seeded / Cached Collections:
 - **Purpose:** Rolling 90-day user activity feed.
 - **Relationships:** `userId` (`ObjectId` ref `User`, required).
 - **Fields & Validation:** `type*` (`enum: ['problem', 'project', 'application', 'goal', 'skill', 'profile', 'round', 'quiz']`), `action*` (`enum: ['created', 'updated', 'completed', 'deleted']`), `message*`, `createdAt` (`Date`, default `now`), `timestamps: false`.
-- **Indexes:** Single-field on `userId`; **TTL index** `{ createdAt: 1 }` (`expireAfterSeconds: 7776000` = **90 days**).
+- **Indexes:** Single-field on `userId`; compound `{ userId: 1, createdAt: -1 }`; **TTL index** `{ createdAt: 1 }` (`expireAfterSeconds: 7776000` = **90 days**).
 
 ### 3.11 `ScoreSnapshot` (`server/models/ScoreSnapshot.js`)
 - **Purpose:** Daily readiness score snapshots for historical trends and weekly deltas.
@@ -172,9 +177,9 @@ Standalone Seeded / Cached Collections:
 
 ---
 
-## 4. Index Summary (44 Declared Indexes, Excluding `_id`)
+## 4. Index Summary (48 Declared Indexes, Excluding `_id`)
 - **Unique Indexes (12):** `User.email`, `CatalogJob.slug`, `GoalTemplate.key`, `Question.key`, `CatalogProblem.{sheet,slug}`, `LiveJob.{source,externalId}`, `QuestionProgress.{userId,questionId}`, `ScoreSnapshot.{userId,date}`, plus **4 partial unique** indexes (`DSAProblem.{userId,catalogId}`, `Application.{userId,catalogJobId}`, `Application.{userId,externalJobKey}`, `WeeklyGoal.{userId,templateKey,weekStart}`).
-- **Compound Indexes (16):** The `8` compound-unique indexes above plus `8` non-unique query indexes (`CatalogJob`, `CatalogProblem`, `GoalTemplate`, `LiveJob`, `Question`, `TestAttempt` ×2, `WeeklyGoal`).
+- **Compound Indexes (20):** The `8` compound-unique indexes above plus `12` non-unique query indexes (`Activity`, `Application`, `CatalogJob`, `CatalogProblem`, `DSAProblem`, `GoalTemplate`, `LiveJob`, `Project`, `Question`, `TestAttempt` ×2, `WeeklyGoal`).
 - **TTL Indexes (2):** `Activity.createdAt` (`90d`), `LiveJob.fetchedAt` (`48h`).
 - **Non-Unique Single-Field Indexes (22):** `21` field-level `index: true` properties + `CatalogProblem.{slug: 1}`.
 

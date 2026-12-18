@@ -1,6 +1,6 @@
 # CareerTrack — Architecture Gap & Quality Analysis (`ARCHITECTURE_GAP_ANALYSIS.md`)
 
-> **Scope & Evidence Basis:** All gaps, duplications, performance bottlenecks, test gaps, and counts below are **confirmed findings** observed directly in `HEAD` (`ecfa000`, `2026-12-16`) source files, `package.json`, `.github/workflows/ci.yml`, and local test/lint/build runs (`npm test`, `npm run test:integration`, `oxlint`, `vite build`). Runtime query timings under production MongoDB load were **not measured**, and `npm audit` was **not re-executed** during this offline verification pass (last observed `2026-12-14`, prior to adding 4 Vitest/RTL devDependencies in `client/`).
+> **Scope & Evidence Basis:** All gaps, duplications, performance bottlenecks, test gaps, and counts below are **confirmed findings** observed directly in the current repository source files, `package.json`, `.github/workflows/ci.yml`, and local test/lint/build/audit runs (`npm test`, `npm run test:integration`, `vitest run`, `oxlint`, `vite build`, `npm audit`). Runtime query timings under production MongoDB load were **not measured**.
 
 ---
 
@@ -31,32 +31,25 @@
 
 ## 3. Security Audit Findings
 
-### 3.1 Package Vulnerabilities (Historical `npm audit` Snapshot, `2026-12-14` — Live Re-Scan Unavailable Offline)
-- **`client/` (prior to adding 4 Vitest/RTL devDependencies) — 3 High Severity Vulnerabilities:**
-  - `react-router` / `react-router-dom` (`7.0.0 - 7.18.4`): Unauthenticated DoS (`GHSA-2rq8-3rm6-2w8f`) and Prototype Pollution (`GHSA-qhgm-jj2j-75wj`). Fix available via `npm audit fix`.
-  - `follow-redirects` (`1.16.0 - 1.16.1`): Cross-realm credential/header leak on redirect (`GHSA-mrwp-f3q8-3g9p`). Fix available via `npm audit fix`.
-- **`server/` — 25 Vulnerabilities (20 Moderate, 1 High, 4 Critical):**
-  - **Critical (4 via `mongodb` driver in `mongoose` & `mongodb-memory-server`):** SRV validation bypass (`GHSA-qmhq-mh7j-xr7c`), timeout response cross-user leak (`GHSA-77w5-j825-v4qm`), OIDC token leak (`GHSA-c5cf-gf4q-92vj`). Fix requires major bump (`--force` / `mongoose` upgrade evaluation).
-  - **High (1):** `body-parser <1.20.9` DoS (`GHSA-27r3-jxmh-p828`). Fix available via `npm audit fix`.
-  - **Moderate (20):** `qs` (`GHSA-6pq8-jhm2-2vcw`), plus dev-only `glob` / `minimatch` via `jest` and `nodemon`.
-- *Note:* Live `npm audit` against the npm registry was not re-executed during the `2026-12-16` offline pass; status of newly added client test devDependencies is unavailable offline.
+### 3.1 Package Vulnerabilities (`npm audit`, Current State)
+- **`client/` (full & production-only):** **0 vulnerabilities** (`vite`, `react-router-dom`, `follow-redirects` updated to patched compatible versions).
+- **`server/` production-only (`--omit=dev`):** **0 vulnerabilities** (`body-parser`, `qs`, `semver`, `mongoose` `^9.13.6`, `mongodb` `7.x` driver resolved cleanly).
+- **`server/` full (`npm audit`):** **19 moderate** development-only findings (`glob` and `minimatch` via `jest@30.5.2` and `nodemon@3.1.14`, monitor-only until upstream adopts `glob >=14.0.6` / `minimatch >=11.0.8`; zero production impact).
 
 ### 3.2 Application Security & Integrity Risks
-- **Dual Token Storage (`localStorage` + `httpOnly` Cookie):** `AuthContext.jsx` persists JWT in `localStorage` (`careertrack_token`) and `axios.js` injects it in `Authorization` headers. While convenient across cross-origin deployments, any future XSS would allow token exfiltration from `localStorage`.
-- **No Token Revocation / Password-Change Invalidation:** JWTs remain valid for 7 days (`generateToken.js`) even after a password change (`PUT /api/settings`), because `User` lacks a `passwordChangedAt` or `tokenVersion` check in `protect`.
-- **Unvalidated External URLs in Legacy/Freeform Redirects & ReDoS Care:** `escapeRegex` properly sanitizes `$regex` inputs in `dsaController`, `projectController`, `applicationController`, avoiding ReDoS. Good practice already in place.
-- **`unhandledRejection` Logs Without Process Exit (`server/server.js:216`):** Logs `[Unhandled Rejection]` and continues running with potentially corrupted in-memory state instead of failing fast or triggering graceful shutdown.
-- **Cross-Process / Multi-Instance Goal Cap & Null-Template Concurrency (`goalPlanService.js`):** `withUserGoalLock` serializes `acceptWeeklyPlanForUser` per user within a single Node.js process, and MongoDB's partial unique index handles concurrent identical `templateKey` inserts. However, across horizontally scaled instances or simultaneous `POST /api/goals` / `POST /api/goals/:id/repeat` calls near the `100`-goal cap, strict cross-process atomicity cannot be enforced without replica-set transactions or an atomic per-user counter lock.
+- **Resolved Controls:** Browser `httpOnly`-cookie authentication (zero `localStorage` JWT storage), strict `CLIENT_URL` `Origin` CSRF validation on cookie mutations, `tokenVersion` revocation on password/email change, current-password confirmation on email change, endpoint-specific rate limits (`jobReportLimiter`, `settingsUpdateLimiter`, `passwordChangeLimiter`, `accountDeleteLimiter`, `demoResetLimiter`, `adminLimiter`), `Cache-Control: no-store` + `etag: false`, SHA-256 `timingSafeEqual` + production strength check for `CRON_SECRET` and `JWT_SECRET`, fatal `unhandledRejection` / `uncaughtException` graceful shutdown (`server/utils/shutdown.js`), and atomic per-user deduplication + threshold promotion on shared catalog job reporting.
+- **Unchanged Edge Notes:**
+  - `escapeRegex` properly sanitizes `$regex` inputs in `dsaController`, `projectController`, `applicationController`, avoiding ReDoS.
+  - **Cross-Process / Multi-Instance Goal Cap & Null-Template Concurrency (`goalPlanService.js`):** `withUserGoalLock` serializes `acceptWeeklyPlanForUser` per user within a single Node.js process, and MongoDB's partial unique index handles concurrent identical `templateKey` inserts. Across horizontally scaled multi-instance deployments, strict cross-process atomicity near the `100`-goal cap would require replica-set transactions or a distributed lock.
 
 ---
 
 ## 4. Performance & Scalability Concerns
 
-1. **No Server-Side Pagination on User Lists:** `GET /api/dsa`, `GET /api/projects`, `GET /api/applications`, and `GET /api/goals` return entire collections per user. Currently bounded only by `USER_RESOURCE_LIMITS` (`500` problems, `200` apps, `100` goals, `100` projects), which limits catastrophic growth but still scales poorly on mobile/slow links if limits are raised.
-2. **Missing `.lean()` and Field Projections on Hot Read Endpoints:** `dashboardController.js` (`DSAProblem`, `Project`, `Application`, `WeeklyGoal`), `dsaController.js`, `projectController.js`, `applicationController.js`, `skillController.js`, `readinessController.js`, and `analyticsController.js` hydrate full Mongoose documents where read-only plain objects (`.lean()`) would halve memory & CPU overhead.
-3. **N+1 Sequential Writes on Quiz Submit (`interviewController.js:277–298`):** Iterates over `graded.results` performing sequential `QuestionProgress.findOne` + `progress.save()` per question instead of `bulkWrite` or parallel `Promise.all`. *(Compare with `mockController.js` which uses `Promise.all` or batch ops—still worth standardizing.)*
-4. **No Compression Middleware or In-Memory Catalog Cache:** Express responses do not use `compression()`, authenticated `GET` routes do not set `Cache-Control: no-store` (relying on weak ETags), and static catalog queries (`CatalogProblem`, `GoalTemplate`) hit MongoDB on every request rather than caching in memory with seed invalidation.
-5. **No Client Query Cache or Code Splitting Beyond Landing:**
+1. **No Server-Side Pagination on User Lists:** `GET /api/dsa`, `GET /api/projects`, `GET /api/applications`, and `GET /api/goals` return entire collections per user, bounded by `USER_RESOURCE_LIMITS` (`500` problems, `200` apps, `100` goals, `100` projects).
+2. **Missing `.lean()` on Remaining Read Endpoints:** `analyticsController.js` and `skillController.js` read-only queries now use `.lean()` (`-password`), while `dashboardController.js` (`DSAProblem`, `Project`, `Application`, `WeeklyGoal`), `dsaController.js`, `projectController.js`, `applicationController.js`, and `readinessController.js` still hydrate Mongoose documents. *(Compound `{ userId: 1, createdAt: -1 }` indexes were added to `Activity`, `Application`, `DSAProblem`, and `Project`, and `interviewController.submitQuiz` now batches `QuestionProgress` reads and saves in parallel.)*
+3. **No Compression Middleware or In-Memory Catalog Cache:** Express responses do not use `compression()`, and static catalog queries (`CatalogProblem`, `GoalTemplate`) hit MongoDB per request rather than caching in memory. *(All `/api` responses intentionally enforce `Cache-Control: no-store` and `etag: false` for data privacy.)*
+4. **No Client Query Cache or Code Splitting Beyond Landing:**
    - Zero `@tanstack/react-query` caching: navigating between `Dashboard`, `Analytics`, `Skills`, `DSA`, and `Goals` re-fetches all APIs on every route mount.
    - `client` bundle emits one large main JS chunk (`index-*.js`: **`1,125.07 kB` raw / `295.92 kB` gzip**, exceeding Vite's `500 kB` chunk warning because Recharts, Lucide, and all 12 authenticated pages are eagerly bundled together instead of `React.lazy` per route).
 6. **Cron Scalability (`snapshotService.js:142`):** `snapshotAllUsers` loads all `User` IDs and runs `takeSnapshotForUser` sequentially one user at a time (`O(N)` sequential DB queries per user), which will not scale to thousands of users within a single cron window.
@@ -71,17 +64,17 @@
 - **Linter Debt:** `npm --prefix client run lint` (`oxlint`) passes with `0` errors but reports **`51` warnings** across client files (unused imports, `set-state-in-effect`, `exhaustive-deps`, `Date` purity).
 
 ### Test Coverage & CI Gaps
-- **Server Tests (`15` unit files / `74` passing tests + `1` integration file / `21` passing tests):**
-  - Now covers `GET /api/analytics` & conversion formulas, `POST /api/settings/reset-demo` (both demo accounts), `/api/admin/*` (`CRON_SECRET` & `?domain=` validation), `PUT /api/dsa/:id`, `Project.checklist`, and Weekly Goals batch capacity/concurrency.
-  - **Remaining backend test gaps:** Rate limiting (`429`), CORS rejection (`403`), dedicated `staleDetector.js` unit tests, certification CRUD integration tests, and `POST /api/goals` / `POST /api/goals/:id/repeat` quota integration checks.
-- **Client Tests (`9` test files / `140` passing tests):**
-  - Vitest + React Testing Library (`npm --prefix client test` -> **`136/136` passed** across `8` component/context suites: `ToastContext`, `Projects`, `Applications`, `Skills`, `Dashboard`, `DSA`, `Goals`, `Analytics`), plus `node --test client/src/utils/profileDomain.test.js` (`4/4` passed).
-  - **Remaining client test gaps:** `Jobs.jsx`, `InterviewPrep.jsx`, `Account.jsx`, `Login.jsx`, `Register.jsx`, and `pages/landing/*` still have no component tests, and **GitHub Actions CI (`.github/workflows/ci.yml`) currently runs `oxlint` and `vite build` on `client/` but omits `npm --prefix client test`**.
+- **Server Tests (`19` unit files / `99` passing unit tests + `1` integration file / `32` passing integration tests):**
+  - Now covers `GET /api/analytics` & conversion formulas, `POST /api/settings/reset-demo` (both demo accounts), `/api/admin/*` (`CRON_SECRET` timing-safe/length validation & `?domain=` validation), `PUT /api/dsa/:id`, `Project.checklist`, Weekly Goals batch capacity/concurrency, CSRF Origin & cookie-only auth, `tokenVersion` session revocation, email-change `currentPassword` verification, endpoint rate limiters (`429`), Mongoose 9 hooks/options, `Cache-Control: no-store` / ETag removal, graceful shutdown guard (`503`), production `env.js` URL/placeholder checks, and shared catalog job reporting abuse protections.
+  - **Remaining backend test gaps:** CORS rejection (`403`), dedicated `staleDetector.js` unit tests, certification CRUD integration tests, and `POST /api/goals` / `POST /api/goals/:id/repeat` quota integration checks.
+- **Client Tests (`12` test files / `150` passing tests):**
+  - Vitest + React Testing Library (`npm --prefix client test` -> **`146/146` passed** across `11` component/context suites: `ToastContext`, `AuthContext`, `Projects`, `Applications`, `Skills`, `Dashboard`, `DSA`, `Goals`, `Analytics`, `Account`, `Jobs`), plus `node --test client/src/utils/profileDomain.test.js` (`4/4` passed).
+  - **Remaining client test gaps:** `InterviewPrep.jsx`, `Login.jsx`, `Register.jsx`, and `pages/landing/*` still have no component tests, and **GitHub Actions CI (`.github/workflows/ci.yml`) currently runs `oxlint` and `vite build` on `client/` and `npm test` on `server/`, but omits `npm --prefix client test` and `npm --prefix server run test:integration`**.
 
 ---
 
-## 6. Prioritized Recommendations (For Future Work — No Changes Made Here)
+## 6. Prioritized Recommendations (For Future Work)
 
-1. **Immediate (P0):** Add `npm --prefix client test` (and `node --test client/src/utils/profileDomain.test.js`) to `.github/workflows/ci.yml` so the 140 frontend tests run automatically on every push/PR; add component tests for `Account.jsx`, `Jobs.jsx`, and `InterviewPrep.jsx`.
-2. **Short-Term (P1):** Run `npm audit fix` on `client/` (`react-router-dom`, `follow-redirects`) and `server/` (`body-parser`, `qs`), plan `mongoose` major upgrade assessment for MongoDB driver advisories, add `tokenVersion`/`passwordChangedAt` invalidation in `protect`, and delete unused `client/src/components/Navbar.jsx`.
-3. **Medium-Term (P2):** Lazy-load heavy authenticated routes (`Analytics`, `InterviewPrep`, `DSA`, `Goals`) to split the `1.13 MB` JS bundle; add `.lean()`, `compression`, search debouncing (300ms), and React Query (or centralized cache); decouple write-on-read side effects out of `GET /api/goals` and `GET /api/dashboard`.
+1. **Immediate (P0):** Add `npm --prefix client test` and `node --test client/src/utils/profileDomain.test.js` to `.github/workflows/ci.yml` so the 150 frontend tests run automatically on every push/PR; add component tests for `InterviewPrep.jsx`, `Login.jsx`, and `Register.jsx`.
+2. **Short-Term (P1):** Monitor upstream Jest (`30.5.2`) / Nodemon (`3.1.14`) releases for clean dev-only `glob`/`minimatch` resolutions (production audit is already `0` vulnerabilities on both `server/` and `client/`); delete unused `client/src/components/Navbar.jsx`; expand backend integration coverage for `staleDetector.js`, CORS rejection, and certifications CRUD.
+3. **Medium-Term (P2):** Lazy-load heavy authenticated routes (`Analytics`, `InterviewPrep`, `DSA`, `Goals`) to split the `1.11 MB` (`1,113.67 kB`) main JS bundle; add `compression`, search debouncing (300ms), and React Query (or centralized cache); decouple write-on-read side effects out of `GET /api/goals` and `GET /api/dashboard`.

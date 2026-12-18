@@ -1,13 +1,14 @@
 # CareerTrack — Current API Documentation (`CURRENT_API_DOCUMENTATION.md`)
 
-> **Scope & Evidence Basis:** All **74 endpoints**, auth requirements, Zod schemas, rate limits, and status codes below are **confirmed findings** inspected directly in `server/server.js`, `server/routes/*.js`, `server/validators/schemas.js`, and `server/controllers/*.js`. Live runtime payloads depend on database state (e.g., seeded catalogs) and were verified in integration tests (`21/21` passing with `mongodb-memory-server`), not against a live external Atlas cluster.
+> **Scope & Evidence Basis:** All **74 endpoints**, auth requirements, Zod schemas, rate limits, and status codes below are **confirmed findings** inspected directly in `server/server.js`, `server/routes/*.js`, `server/validators/schemas.js`, and `server/controllers/*.js`. Live runtime payloads depend on database state (e.g., seeded catalogs) and were verified in integration tests (`32/32` passing with `mongodb-memory-server`), not against a live external Atlas cluster.
 
 ---
 
 ## 1. Global Conventions
 
 - **Base URL:** `/api` (Vite dev proxy forwards `/api/*` -> `http://localhost:5000`).
-- **Authentication:** `protect` middleware (`server/middleware/authMiddleware.js`) checks `Authorization: Bearer <token>` first, then falls back to `req.cookies.token` (`httpOnly` cookie, 7d TTL). Missing/invalid tokens return `401`.
+- **Authentication & CSRF:** Browser clients use `httpOnly` cookie authentication (`withCredentials: true`, no `localStorage` token); `protect` (`server/middleware/authMiddleware.js`) reads `Authorization: Bearer <token>` first and falls back to `req.cookies.token`, verifies signature + `tokenVersion`, and enforces strict `CLIENT_URL` `Origin` validation on unsafe cookie-authenticated mutations (`POST`/`PUT`/`PATCH`/`DELETE`, `403` on missing/untrusted origin). Missing, invalid, or revoked tokens return `401`.
+- **Caching & Shutdown Headers:** Express disables `ETag` generation (`app.set('etag', false)`), sets `Cache-Control: no-store` on all `/api` responses (including pre-route errors), and rejects new incoming requests during graceful/fatal shutdown with `503` + `Connection: close`.
 - **Validation Error Format (`server/middleware/validate.js`):**
   ```json
   {
@@ -16,9 +17,15 @@
     "errors": [{ "field": "fieldName", "message": "Validation error" }]
   }
   ```
-- **Rate Limits (`express-rate-limit`, disabled in `NODE_ENV=test`):**
-  - Auth login/register (`/api/auth/login`, `/api/auth/register`): **25 requests / 15 min**.
-  - General `/api` (excluding `/api/health`): **400 requests / 15 min**.
+- **Rate Limits (`express-rate-limit`, skipped in `NODE_ENV=test` unless `ENABLE_RATE_LIMIT_TESTS=true`):**
+  - Auth login/register (`/api/auth/login`, `/api/auth/register`): **25 requests / 15 min** (per IP).
+  - General `/api` (excluding `/api/health`): **400 requests / 15 min** (per IP).
+  - Sensitive settings/email updates (`PUT /api/settings`, email-bearing `PUT /api/profile`, `PATCH /api/me`): **20 requests / 15 min** (per user).
+  - Password changes (`PUT /api/settings` with `newPassword`): **10 requests / 15 min** (per user).
+  - Account deletion (`DELETE /api/me`): **5 requests / 1 hour** (per user).
+  - Demo account reset (`POST /api/settings/reset-demo`): **10 requests / 15 min** (per user).
+  - Shared catalog job reporting (`POST /api/jobs/catalog/:id/report-broken`): **15 requests / 15 min** (per user).
+  - Admin webhooks (`/api/admin/*`): **15 requests / 15 min** (per IP).
 - **Payload Size:** `100kb` JSON / URL-encoded body cap (`413` on overflow).
 
 ---
@@ -49,7 +56,7 @@
 | `PUT` | `/api/profile/certifications/:certId` | Private | `certParamsSchema`, `updateCertBodySchema` | Updates embedded certification |
 | `DELETE` | `/api/profile/certifications/:certId` | Private | `certParamsSchema` | Removes embedded certification |
 | `GET` | `/api/settings` | Private | `protect` | Returns `User` (`-password`) with normalized `domain` & `targetRole` |
-| `PUT` | `/api/settings` | Private | `updateSettingsBodySchema`, demo email/password lock (`403`) | Updates name/email/password (`currentPassword` verified); returns `200` (`_id`, `name`, `email`, `targetRole`) |
+| `PUT` | `/api/settings` | Private | `settingsUpdateLimiter`, `passwordChangeLimiter`, `updateSettingsBodySchema`, demo email/password lock (`403`) | Updates name/email/password (`currentPassword` verified for both email and password changes; increments `tokenVersion` and rotates cookie/token on email/password update); returns `200` |
 | `POST` | `/api/settings/reset-demo` | Private | Requires `isDemoEmail(email)` (`demo@careertrack.dev` or `analyst@careertrack.dev`; `403` otherwise) | Re-runs `seedUserData` (MERN) or `seedAnalystData` (Data Analyst) for `req.user._id` |
 
 ---
@@ -85,9 +92,9 @@
 | `POST` | `/api/applications/:id/rounds` | Private | `idParamSchema`, `createRoundBodySchema`, cap `30` rounds/app | Adds embedded round, logs activity, returns `201` |
 | `PUT` | `/api/applications/:id/rounds/:roundId` | Private | `roundParamsSchema`, `updateRoundBodySchema` | Updates embedded round |
 | `DELETE` | `/api/applications/:id/rounds/:roundId` | Private | `roundParamsSchema` | Removes embedded round |
-| `GET` | `/api/jobs/catalog` | Private | `catalogJobsQuerySchema` (`domain`, `search`, `location`, `level`, `sort`, `hideBroken`) | Returns active curated jobs enriched with `matchScore`, `matchedSkills`, `missingSkills`, `isSaved` |
+| `GET` | `/api/jobs/catalog` | Private | `catalogJobsQuerySchema` (`domain`, `search`, `location`, `level`, `sort`, `hideBroken`) | Returns active curated jobs enriched with `matchScore`, `matchedSkills`, `missingSkills`, `isSaved`, and `hasReported` (`reportedBy` stripped) |
 | `POST` | `/api/jobs/catalog/:id/save` | Private | `idParamSchema`, cap `200` apps | Idempotently saves curated job as `Saved` application (`201` created / `200` already saved) |
-| `POST` | `/api/jobs/catalog/:id/report-broken` | Private | `idParamSchema` | Increments `brokenReports` and sets `isBroken: true` on `CatalogJob` |
+| `POST` | `/api/jobs/catalog/:id/report-broken` | Private | `jobReportLimiter` (`15/15m`), `idParamSchema`, `reportBrokenJobBodySchema` (`.strict()`, optional `reason`) | Atomic per-user deduplication (`409` on repeat), `100`-report cap, promotes `isBroken: true` at `3` distinct user reports; returns `{ _id, brokenReports, isBroken, hasReported, lastReportedAt }` |
 | `GET` | `/api/jobs/live` | Private | `liveJobsQuerySchema` (`domain`, `search`, `location`, `refresh`) | Returns cached `LiveJob` openings (auto-refreshes if >6h stale) with inferred skill match & saved flags |
 | `POST` | `/api/jobs/live/:id/save` | Private | `idParamSchema`, cap `200` apps | Idempotently saves live job via `externalJobKey` as `Saved` application (`201`/`200`) |
 

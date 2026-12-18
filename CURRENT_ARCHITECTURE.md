@@ -8,22 +8,23 @@
 
 CareerTrack is a **monolithic three-tier MERN-stack Single-Page Application (SPA) paired with a modular REST API server**, organized as a dual-package repository:
 - **`client/`** — React 19 + Vite 8 + Tailwind CSS v4 SPA (port `5173` in dev, proxying `/api` to `http://localhost:5000` via `client/vite.config.js`).
-- **`server/`** — Node.js (ESM) + Express 4 + Mongoose 8 REST API server (default port `5000`), exporting `createApp()` for both HTTP execution and Jest/Supertest integration testing.
+- **`server/`** — Node.js (ESM) + Express 4 + Mongoose 9 REST API server (default port `5000`), exporting `createApp()` for both HTTP execution and Jest/Supertest integration testing.
 - **Root (`package.json`)** — Minimal orchestrator running `server` and `client` concurrently (`concurrently`) and forwarding `test`, `seed`, and `build` scripts.
 
 ```
 Browser (React 19 + Vite SPA)
-   │  HTTPS / HTTP + Axios (/api, withCredentials: true, Bearer token)
+   │  HTTPS / HTTP + Axios (/api, withCredentials: true — httpOnly cookie auth)
    ▼
 Express 4 API (server/server.js -> createApp())
-   ├─ Security & Sanitization: helmet, cors(CLIENT_URL), express.json(100kb), cookieParser, mongoSanitize, express-rate-limit
-   ├─ Auth Middleware: protect (JWT Bearer header primary -> httpOnly cookie fallback -> User lookup)
+   ├─ Security & Transport: helmet, /api Cache-Control: no-store, etag=false, 503 shutdown guard,
+   │  cors(CLIENT_URL), express.json(100kb), cookieParser, mongoSanitize, endpoint rate limiters
+   ├─ Auth & CSRF Middleware: protect (JWT Bearer or httpOnly cookie, tokenVersion check, strict Origin check)
    ├─ Validation Middleware: Zod validate({ body, query, params })
-   ├─ Route Modules (20) ──► Controllers (17) ──► Domain Services (16) & Utils
+   ├─ Route Modules (20) ──► Controllers (17) ──► Domain Services (16) & Utils (shutdown.js, etc.)
    └─ Central Error Pipeline: notFound -> errorHandler
    │
-   ├──► MongoDB via Mongoose 8 (server/config/db.js, 14 Collections)
-   ├──► Scheduled Jobs (node-cron): daily readiness snapshot (00:05) + demo reset
+   ├──► MongoDB via Mongoose 9 (server/config/db.js, 14 Collections)
+   ├──► Scheduled Jobs (node-cron): daily readiness snapshot (00:05) + demo reset (00:00 UTC)
    └──► External Job Providers (server/services/jobProviders/): Greenhouse, Lever, optional Adzuna
 ```
 
@@ -41,8 +42,8 @@ Express 4 API (server/server.js -> createApp())
 - **Frontend (`client/src/`)**
   - `api/axios.js` — Shared Axios instance + `>4s` slow-request wake banner pub/sub (`subscribeServerWaking`)
   - `config/domains.js` — Frontend domain definitions (`mern`, `data_analyst`), `DOMAIN_OPTIONS`, `getDomain`
-  - `context/` — `AuthContext.jsx`, `ThemeContext.jsx`, `ToastContext.jsx` (+ `ToastContext.test.jsx`)
-  - `pages/` — `Dashboard.jsx`, `DSA.jsx`, `Projects.jsx`, `Applications.jsx`, `Jobs.jsx`, `Skills.jsx`, `Goals.jsx`, `InterviewPrep.jsx`, `Analytics.jsx`, `Account.jsx`, `Login.jsx`, `Register.jsx`, `NotFound.jsx` (+ `7` Vitest page test files: `Analytics.test.jsx`, `Applications.test.jsx`, `Dashboard.test.jsx`, `DSA.test.jsx`, `Goals.test.jsx`, `Projects.test.jsx`, `Skills.test.jsx`)
+  - `context/` — `AuthContext.jsx`, `ThemeContext.jsx`, `ToastContext.jsx` (+ `2` Vitest context test files: `AuthContext.test.jsx`, `ToastContext.test.jsx`)
+  - `pages/` — `Dashboard.jsx`, `DSA.jsx`, `Projects.jsx`, `Applications.jsx`, `Jobs.jsx`, `Skills.jsx`, `Goals.jsx`, `InterviewPrep.jsx`, `Analytics.jsx`, `Account.jsx`, `Login.jsx`, `Register.jsx`, `NotFound.jsx` (+ `9` Vitest page test files: `Account.test.jsx`, `Analytics.test.jsx`, `Applications.test.jsx`, `Dashboard.test.jsx`, `DSA.test.jsx`, `Goals.test.jsx`, `Jobs.test.jsx`, `Projects.test.jsx`, `Skills.test.jsx`)
   - `pages/landing/` — Lazy-loaded landing page (`LandingPage.jsx`) and 9 section components (`LandingNavbar`, `HeroSection`, `FeaturesSection`, `HowItWorksSection`, `TracksSection`, `ScreenshotsSection`, `FaqSection`, `CtaBanner`, `LandingFooter`)
   - `components/` — Layout & shell (`AppLayout.jsx`, `Sidebar.jsx`, `TopHeader.jsx`, `CommandPalette.jsx`, `ProtectedRoute.jsx`, `LoadingSpinner.jsx`, unused legacy `Navbar.jsx`), `common/` (`ConfirmDialog`, `EmptyState`, `ErrorBoundary`, `NetworkErrorState`, `PageHeader`, `ServerWakeBanner`, `Skeleton`, `StatCard`, `StatusBadge`), `interview/` (`MockTestRunner`, `MockResultsView`)
   - `test/` — `setup.js` (Vitest + `@testing-library/jest-dom` setup)
@@ -50,13 +51,13 @@ Express 4 API (server/server.js -> createApp())
 - **Backend (`server/`)**
   - `server.js` — App factory (`createApp()`), middleware stack, route mounting, graceful shutdown & signal handlers
   - `config/` — `db.js`, `env.js`, `limits.js`, `domains.js`, `skillAliases.js`, `roleRequirements.js`, `jobSources.js`
-  - `middleware/` — `authMiddleware.js`, `validate.js`, `errorMiddleware.js`
+  - `middleware/` — `authMiddleware.js`, `rateLimiters.js`, `validate.js`, `errorMiddleware.js`
   - `validators/` — `schemas.js` (Zod validation schemas)
   - `models/` — 14 Mongoose schemas
   - `routes/` — 20 Express router files
   - `controllers/` — 17 controller modules
-  - `services/` — 13 domain services + 3 job provider adapters (`jobProviders/greenhouse.js`, `lever.js`, `adzuna.js`) + 15 unit test files (`*.test.js`)
-  - `utils/` — `asyncHandler.js`, `createActivity.js`, `generateToken.js`
+  - `services/` — 13 domain services + 3 job provider adapters (`jobProviders/greenhouse.js`, `lever.js`, `adzuna.js`) + 19 unit test files (`*.test.js`)
+  - `utils/` — `asyncHandler.js`, `createActivity.js`, `generateToken.js`, `shutdown.js`
   - `data/` — Static JSON seeds (`catalog.json`, `catalogJobs.json`, `goals/*.json`, `questions/*.json`)
   - `scripts/` — CLI seed/migration/debug scripts (`seedCatalog.js`, `seedJobs.js`, `seedGoals.js`, `seedQuestions.js`, `migrateCatalogLinks.js`, `debugJobs.js`)
   - `tests/` — Jest + Supertest + `mongodb-memory-server` integration suite (`tests/integration/api.integration.test.js`, `tests/jest.env.js`)
@@ -67,7 +68,7 @@ Express 4 API (server/server.js -> createApp())
 | --- | --- | --- |
 | **Root** | *(none)* | `concurrently` `^10.0.6` |
 | **Client (`client/package.json`)** | `react` `^19.2.8`, `react-dom` `^19.2.8`, `react-router-dom` `^7.18.4`, `axios` `^1.20.0`, `lucide-react` `^1.53.0`, `recharts` `^3.10.1`, `tailwindcss` `^4.3.3`, `@tailwindcss/vite` `^4.3.3` | `@testing-library/jest-dom` `^8.0.0`, `@testing-library/react` `^16.3.3`, `@types/react` `^19.2.18`, `@types/react-dom` `^19.2.7`, `@vitejs/plugin-react` `^6.1.1`, `jsdom` `^29.1.1`, `oxlint` `^1.81.0`, `vite` `^8.3.0`, `vitest` `^5.1.2` |
-| **Server (`server/package.json`)** | `express` `^4.21.2`, `mongoose` `^8.9.5`, `jsonwebtoken` `^9.0.2`, `bcryptjs` `^2.4.3`, `zod` `^4.6.7`, `helmet` `^8.3.0`, `cors` `^2.8.5`, `cookie-parser` `^1.4.7`, `express-mongo-sanitize` `^2.2.0`, `express-rate-limit` `^8.7.5`, `dotenv` `^16.4.7`, `node-cron` `^4.6.0` | `nodemon` `^3.1.9`, `jest` `^30.5.2`, `supertest` `^7.3.2`, `mongodb-memory-server` `^11.4.0` |
+| **Server (`server/package.json`)** | `express` `^4.21.2`, `mongoose` `^9.13.6`, `jsonwebtoken` `^9.0.2`, `bcryptjs` `^2.4.3`, `zod` `^4.6.7`, `helmet` `^8.3.0`, `cors` `^2.8.5`, `cookie-parser` `^1.4.7`, `express-mongo-sanitize` `^2.2.0`, `express-rate-limit` `^8.7.5`, `dotenv` `^16.4.7`, `node-cron` `^4.6.0` | `nodemon` `^3.1.9`, `jest` `^30.5.2`, `supertest` `^7.3.2`, `mongodb-memory-server` `^12.0.0` |
 
 ---
 
@@ -87,24 +88,24 @@ Express 4 API (server/server.js -> createApp())
   - `AuthContext` (`user`, `loading`, `error`, `login`, `register`, `logout`, `checkAuthStatus`, `refreshUser`, `updateUser`) acts as the **single source of truth** for the logged-in user and domain (`user.domain`). Note: `refreshUser()` uses silent revalidation (`loading` stays `false`) so `ProtectedRoute` does not unmount `AppLayout`.
   - `ThemeContext` (`theme`: `light | dark | system`, `resolvedTheme`: `light | dark`) persisted in `localStorage` (`careertrack_theme`) and applied via `.dark` class on `<html>`.
   - `ToastContext` exposes `{ success, error, info }`, consumed consistently across all pages and components (`useToast()`).
-- **Server-Data State:** `@tanstack/react-query` is **not** installed or used. Each feature page manages server state locally with `useState`/`useEffect` and calls the shared `API` Axios instance (`client/src/api/axios.js`), which attaches `Authorization: Bearer <careertrack_token>` from `localStorage`, sets `withCredentials: true`, enforces a `25000ms` timeout, emits `isServerWaking` notifications after `4000ms` (`ServerWakeBanner`), and marks network failures (`error.isNetworkError = true`).
+- **Server-Data State:** `@tanstack/react-query` is **not** installed or used. Each feature page manages server state locally with `useState`/`useEffect` and calls the shared `API` Axios instance (`client/src/api/axios.js`), which uses `httpOnly` cookie authentication via `withCredentials: true` (no `localStorage` JWT token), enforces a `25000ms` timeout, emits `isServerWaking` notifications after `4000ms` (`ServerWakeBanner`), and marks network failures (`error.isNetworkError = true`).
 - **Domain Reactivity:** `Sidebar`, `TopHeader`, `CommandPalette`, and `Account` read `user.domain` from `useAuth()`. Feature pages (`Dashboard`, `Analytics`, `Skills`, `Goals`, `Jobs`, `InterviewPrep`, `DSA`) watch `user?.domain` (or derived domain keys) in `useEffect` dependency arrays so domain switches trigger fresh data loads.
 
 ---
 
 ## 4. Backend Request–Response Flow & Security Layers
 
-1. **Startup Validation (`server/config/env.js`):** Before serving, `validateEnv()` fails fast if `MONGO_URI`, `JWT_SECRET`, or `CLIENT_URL` is missing, and requires `JWT_SECRET.length >= 32` in `production`. `CRON_SECRET` is optional (leaving it unset disables external `/api/admin/*` webhooks with `403`); when configured in `production`, it must contain at least `32` characters and not use the example placeholder (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
+1. **Startup Validation (`server/config/env.js`):** Before serving, `validateEnv()` fails fast if `MONGO_URI`, `JWT_SECRET`, or `CLIENT_URL` is missing. In `production`, it also requires valid `mongodb://`/`mongodb+srv://` URI scheme, `JWT_SECRET.length >= 32` (not the `.env.example` placeholder), and valid `http(s)` origins in `CLIENT_URL` (no wildcards). `CRON_SECRET` is optional (leaving it unset disables external `/api/admin/*` webhooks with `403`); when configured in `production`, it must contain at least `32` characters and not use the example placeholder (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
 2. **Global Express Stack (`server/server.js`):**
-   - `app.set('trust proxy', 1)` in `production`.
-   - `helmet()` security headers.
+   - `app.set('etag', false)` and `app.set('trust proxy', 1)` in `production`.
+   - `helmet()` security headers, `/api` `Cache-Control: no-store` middleware, and `503` + `Connection: close` shutdown request guard (`isShuttingDown`).
    - Strict `cors({ origin, credentials: true })` allowing `CLIENT_URL` origins (plus `http://localhost:5173` outside production, and no-origin server/CLI calls).
    - `express.json({ limit: '100kb' })`, `express.urlencoded({ extended: true, limit: '100kb' })`, `cookieParser()`, `mongoSanitize()`.
-   - Rate limiters (`express-rate-limit`, skipped in `NODE_ENV === 'test'`): `25 req / 15m` on `/api/auth/login` and `/api/auth/register`; `400 req / 15m` across `/api` (skipping `/api/health`).
-3. **Authentication (`server/middleware/authMiddleware.js`):** `protect` prefers `Authorization: Bearer <token>` and falls back to `req.cookies.token`, verifies via `JWT_SECRET`, loads `User.findById(decoded.id).select('-password')`, and rejects missing/expired/invalid tokens with `401`.
-4. **Validation (`server/middleware/validate.js`):** Routes pass Zod schemas (`server/validators/schemas.js`) for `body`, `query`, and `params` (including `adminRefreshJobsQuerySchema` on `/api/admin/refresh-jobs`). Failures return `400` with `{ success: false, message, errors: [{ field, message }] }`.
-5. **Authorization / Data Ownership & Concurrency Guards:** Every user-owned model stores `userId` (`ref: 'User'`), and controllers scope queries (`{ _id, userId: req.user._id }` or `{ userId: req.user._id }`). Resource creation checks per-user quotas (`server/config/limits.js`), while Weekly Goals batch acceptance (`goalPlanService.js`) enforces the `100`-goal ceiling after deduplication inside an in-process per-user mutex (`withUserGoalLock`) paired with `E11000` duplicate-key recovery. Demo accounts (`demo@careertrack.dev`, `analyst@careertrack.dev`) are blocked from changing email/password or deleting the account (`403`), and `/api/admin/*` rejects missing, empty, or whitespace-only `CRON_SECRET` (`403`).
-6. **Error Pipeline (`server/middleware/errorMiddleware.js`):** Unmatched routes hit `notFound` (`404`). `errorHandler` normalizes `entity.too.large` (`413`), JSON `SyntaxError` (`400`), Mongoose `CastError` (`400`), Mongoose `ValidationError` (`400`), Mongo `11000` duplicate key (`409`), and JWT errors (`401`), hiding 500 details and stack traces outside `development`.
+   - Endpoint-specific rate limiters (`express-rate-limit`, skipped in `NODE_ENV === 'test'` unless `ENABLE_RATE_LIMIT_TESTS=true`): auth (`25/15m`), general `/api` (`400/15m`, skipping `/api/health`), settings/email (`20/15m`), password change (`10/15m`), account delete (`5/1h`), demo reset (`10/15m`), shared job reporting (`15/15m`), admin webhooks (`15/15m`).
+3. **Authentication & CSRF (`server/middleware/authMiddleware.js`):** `protect` prefers `Authorization: Bearer <token>` and falls back to `req.cookies.token`, enforces strict `CLIENT_URL` `Origin` validation on unsafe cookie-authenticated requests (`403`), verifies JWT signature and `user.tokenVersion` (`401` when revoked), and loads `User.findById(decoded.id).select('-password')`.
+4. **Validation (`server/middleware/validate.js`):** Routes pass Zod schemas (`server/validators/schemas.js`) for `body`, `query`, and `params` (including `reportBrokenJobBodySchema` on `/api/jobs/catalog/:id/report-broken` and `adminRefreshJobsQuerySchema` on `/api/admin/refresh-jobs`). Failures return `400` with `{ success: false, message, errors: [{ field, message }] }`.
+5. **Authorization / Data Ownership & Concurrency Guards:** Every user-owned model stores `userId` (`ref: 'User'`), and controllers scope queries (`{ _id, userId: req.user._id }` or `{ userId: req.user._id }`). Resource creation checks per-user quotas (`server/config/limits.js`), Weekly Goals batch acceptance (`goalPlanService.js`) enforces the `100`-goal ceiling inside `withUserGoalLock` paired with `E11000` recovery, email/password updates require `currentPassword` and increment `tokenVersion`, shared catalog job reporting deduplicates atomically per user (`reportedBy`) with a `3`-user threshold for global `isBroken: true` and a `100`-report cap, demo accounts are blocked from email/password/delete changes (`403`), and `/api/admin/*` validates `x-cron-secret` via SHA-256 + `crypto.timingSafeEqual`.
+6. **Error Pipeline & Graceful Shutdown (`server/middleware/errorMiddleware.js`, `server/utils/shutdown.js`):** Unmatched routes hit `notFound` (`404`). `errorHandler` normalizes `entity.too.large` (`413`), JSON `SyntaxError` (`400`), Mongoose `CastError` (`400`), Mongoose `ValidationError` (`400`), Mongo `11000` duplicate key (`409`), and JWT errors (`401`), hiding 500 details and stack traces outside `development`. Outside `NODE_ENV=test`, `server/utils/shutdown.js` registers idempotent `SIGTERM`, `SIGINT`, `unhandledRejection` (`exit 1`), and `uncaughtException` (`exit 1` with escalation) handlers before `connectDB()`, stopping cron tasks, draining HTTP (`10s` graceful / `2s` fatal), closing MongoDB (`3s` graceful / `1.5s` fatal), and enforcing a referenced hard deadline (`15s` / `4s`).
 
 ---
 
