@@ -2586,3 +2586,37 @@ describe('HTTP Caching Security Headers (Cache-Control: no-store & No ETag)', ()
     }
   });
 });
+
+describe('Graceful Shutdown Request Guard (503 & Connection: close)', () => {
+  test('returns 503 with Connection: close and Cache-Control: no-store when shutting down while keeping normal app active', async () => {
+    let draining = false;
+    const drainingApp = createApp({ isShuttingDown: () => draining });
+
+    const activeHealth = await request(drainingApp).get('/api/health');
+    expect(activeHealth.status).toBe(200);
+    expect(activeHealth.body.status).toBe('ok');
+
+    draining = true;
+
+    const drainHealth = await request(drainingApp).get('/api/health');
+    expect(drainHealth.status).toBe(503);
+    expect(drainHealth.headers.connection).toBe('close');
+    expect(drainHealth.headers['cache-control']).toBe('no-store');
+    expect(drainHealth.body).toEqual({
+      success: false,
+      status: 'shutting_down',
+      message: 'Server is shutting down',
+    });
+
+    const drainApi = await request(drainingApp).get('/api/auth/me');
+    expect(drainApi.status).toBe(503);
+    expect(drainApi.headers.connection).toBe('close');
+    expect(drainApi.headers['cache-control']).toBe('no-store');
+    expect(drainApi.body.success).toBe(false);
+    expect(drainApi.body.status).toBe('shutting_down');
+
+    // Original app without shutdown guard remains unaffected
+    const mainAppHealth = await request(app).get('/api/health');
+    expect(mainAppHealth.status).toBe(200);
+  });
+});

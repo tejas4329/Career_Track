@@ -36,6 +36,7 @@ import { initSnapshotCron } from './services/snapshotService.js';
 import { initDemoResetCron } from './services/seedService.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import { authLimiter, apiLimiter } from './middleware/rateLimiters.js';
+import { createShutdownController, registerProcessHandlers } from './utils/shutdown.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,7 +56,7 @@ const normalizeOrigin = (url) =>
   typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
 const isProduction = process.env.NODE_ENV === 'production';
 
-export function createApp() {
+export function createApp({ isShuttingDown = () => false } = {}) {
   const app = express();
 
   app.set('etag', false);
@@ -71,6 +72,19 @@ export function createApp() {
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
+  });
+
+  // Reject new incoming requests once graceful/fatal shutdown has started
+  app.use((req, res, next) => {
+    if (typeof isShuttingDown === 'function' && isShuttingDown()) {
+      res.setHeader('Connection', 'close');
+      return res.status(503).json({
+        success: false,
+        status: 'shutting_down',
+        message: 'Server is shutting down',
+      });
+    }
+    return next();
   });
 
   // Allowed origins strictly from CLIENT_URL (allowing localhost dev port when non-prod)
@@ -152,67 +166,49 @@ export function createApp() {
 }
 
 if (process.env.NODE_ENV !== 'test') {
-  await connectDB();
-
-  const app = createApp();
-  const snapshotTask = initSnapshotCron();
-  const demoResetTask = initDemoResetCron();
+  const shutdownController = createShutdownController({
+    isDbConnected: () => mongoose.connection.readyState !== 0,
+    closeDb: () => mongoose.connection.close(false),
+  });
+  registerProcessHandlers(process, shutdownController);
 
   const PORT = process.env.PORT || 5000;
-  const server = app.listen(PORT, () => {
-    console.log(
-      `[CareerTrack Server]: Running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`
-    );
-  });
 
-  let shuttingDown = false;
-  const shutdown = async (signal, exitCode = 0) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    console.log(`[CareerTrack Server]: ${signal} received. Shutting down gracefully...`);
+  try {
+    await connectDB();
 
-    try {
-      snapshotTask?.stop?.();
-      demoResetTask?.stop?.();
-    } catch {
-      // ignore cron stop errors
-    }
+    if (!shutdownController.isShuttingDown()) {
+      const app = createApp({
+        isShuttingDown: () => shutdownController.isShuttingDown(),
+      });
 
-    await new Promise((resolve) => {
-      server.close(() => resolve());
-      setTimeout(resolve, 5000).unref();
-    });
+      shutdownController.addTask(initSnapshotCron());
+      shutdownController.addTask(initDemoResetCron());
 
-    try {
-      if (mongoose.connection.readyState !== 0) {
-        await mongoose.connection.close(false);
+      if (!shutdownController.isShuttingDown()) {
+        const server = app.listen(PORT, () => {
+          console.log(
+            `[CareerTrack Server]: Running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`
+          );
+        });
+        shutdownController.setServer(server);
+
+        server.on('error', (err) => {
+          if (err.code === 'EADDRINUSE') {
+            console.error(
+              `[CareerTrack Server]: Port ${PORT} is already in use.\n` +
+              `  → Stop the other process or set a different PORT in your .env file.`
+            );
+            shutdownController.shutdown('EADDRINUSE', 1);
+          } else {
+            console.error('[CareerTrack Server Error]:', err);
+            shutdownController.shutdown('serverError', 1);
+          }
+        });
       }
-    } catch (err) {
-      console.error('[Shutdown DB Error]:', err.message);
     }
-
-    process.exit(exitCode);
-  };
-
-  process.on('SIGTERM', () => shutdown('SIGTERM', 0));
-  process.on('SIGINT', () => shutdown('SIGINT', 0));
-  process.on('unhandledRejection', (reason) => {
-    console.error('[Unhandled Rejection]:', reason);
-  });
-  process.on('uncaughtException', (err) => {
-    console.error('[Uncaught Exception]:', err);
-    shutdown('uncaughtException', 1);
-  });
-
-  server.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(
-        `[CareerTrack Server]: Port ${PORT} is already in use.\n` +
-        `  → Stop the other process or set a different PORT in your .env file.`
-      );
-      process.exit(1);
-    } else {
-      throw err;
-    }
-  });
+  } catch (err) {
+    console.error('[Startup Error]:', err);
+    await shutdownController.shutdown('startupError', 1);
+  }
 }
