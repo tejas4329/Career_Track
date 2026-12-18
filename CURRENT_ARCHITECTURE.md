@@ -38,7 +38,7 @@ Express 4 API (server/server.js -> createApp())
   - `package.json` (`concurrently` `^10.0.6` dev dependency only)
   - `client/` — React frontend workspace
   - `server/` — Express/Mongoose backend workspace
-  - `.github/workflows/ci.yml` — CI running server syntax check, server unit tests, Jest+Supertest integration tests, client `oxlint`, and client `vite build` *(currently omits `npm --prefix client test`)*
+  - `.github/workflows/ci.yml` — CI running server syntax check (`node --check server/server.js`), server unit tests (`npm --prefix server test`), Jest+Supertest integration tests (`npm --prefix server run test:integration`), client Vitest suite (`npm --prefix client test`), `profileDomain.test.js`, client `oxlint`, and client `vite build` on Node 22 with `npm ci`
 - **Frontend (`client/src/`)**
   - `api/axios.js` — Shared Axios instance + `>4s` slow-request wake banner pub/sub (`subscribeServerWaking`)
   - `config/domains.js` — Frontend domain definitions (`mern`, `data_analyst`), `DOMAIN_OPTIONS`, `getDomain`

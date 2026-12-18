@@ -69,12 +69,12 @@
   - **Remaining backend test gaps:** CORS rejection (`403`), dedicated `staleDetector.js` unit tests, certification CRUD integration tests, and `POST /api/goals` / `POST /api/goals/:id/repeat` quota integration checks.
 - **Client Tests (`12` test files / `150` passing tests):**
   - Vitest + React Testing Library (`npm --prefix client test` -> **`146/146` passed** across `11` component/context suites: `ToastContext`, `AuthContext`, `Projects`, `Applications`, `Skills`, `Dashboard`, `DSA`, `Goals`, `Analytics`, `Account`, `Jobs`), plus `node --test client/src/utils/profileDomain.test.js` (`4/4` passed).
-  - **Remaining client test gaps:** `InterviewPrep.jsx`, `Login.jsx`, `Register.jsx`, and `pages/landing/*` still have no component tests, and **GitHub Actions CI (`.github/workflows/ci.yml`) currently runs `oxlint` and `vite build` on `client/` and `npm test` on `server/`, but omits `npm --prefix client test` and `npm --prefix server run test:integration`**.
+  - **Remaining client test gaps:** `InterviewPrep.jsx`, `Login.jsx`, `Register.jsx`, and `pages/landing/*` still have no component tests. `.github/workflows/ci.yml` now executes the full client suite (`npm --prefix client test`, `node --test client/src/utils/profileDomain.test.js`, `oxlint`, `vite build`) alongside server syntax/unit/integration verification.
 
 ---
 
 ## 6. Prioritized Recommendations (For Future Work)
 
-1. **Immediate (P0):** Add `npm --prefix client test` and `node --test client/src/utils/profileDomain.test.js` to `.github/workflows/ci.yml` so the 150 frontend tests run automatically on every push/PR; add component tests for `InterviewPrep.jsx`, `Login.jsx`, and `Register.jsx`.
+1. **Immediate (P0):** Add component tests for `InterviewPrep.jsx`, `Login.jsx`, and `Register.jsx`.
 2. **Short-Term (P1):** Monitor upstream Jest (`30.5.2`) / Nodemon (`3.1.14`) releases for clean dev-only `glob`/`minimatch` resolutions (production audit is already `0` vulnerabilities on both `server/` and `client/`); delete unused `client/src/components/Navbar.jsx`; expand backend integration coverage for `staleDetector.js`, CORS rejection, and certifications CRUD.
 3. **Medium-Term (P2):** Lazy-load heavy authenticated routes (`Analytics`, `InterviewPrep`, `DSA`, `Goals`) to split the `1.11 MB` (`1,113.67 kB`) main JS bundle; add `compression`, search debouncing (300ms), and React Query (or centralized cache); decouple write-on-read side effects out of `GET /api/goals` and `GET /api/dashboard`.
