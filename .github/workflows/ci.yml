@@ -39,7 +39,7 @@ jobs:
           CLIENT_URL: http://localhost:5173
 
   client-build:
-    name: Client Lint & Build
+    name: Client Tests, Lint & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -55,6 +55,12 @@ jobs:
 
       - name: Install client dependencies
         run: npm --prefix client ci
+
+      - name: Run frontend component tests
+        run: npm --prefix client test
+
+      - name: Run profile domain utility tests
+        run: node --test client/src/utils/profileDomain.test.js
 
       - name: Run oxlint
         run: npm --prefix client run lint
