@@ -7,6 +7,11 @@ export const USER_RESOURCE_LIMITS = {
   roundsPerApplication: 30,
 };
 
+export const JOB_REPORT_RULES = {
+  brokenThreshold: 3,
+  maxReportedByStored: 100,
+};
+
 export const RATE_LIMIT_CONFIG = {
   auth: {
     windowMs: 15 * 60 * 1000, // 15 minutes
@@ -37,6 +42,11 @@ export const RATE_LIMIT_CONFIG = {
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 10,
     message: 'Too many demo reset requests. Please try again later.',
+  },
+  jobReport: {
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 15,
+    message: 'Too many broken-link reports. Please try again later.',
   },
   admin: {
     windowMs: 15 * 60 * 1000, // 15 minutes

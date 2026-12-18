@@ -127,7 +127,7 @@ export const filterCatalogJobs = (
   const levelLower = String(level || '').trim().toLowerCase();
 
   return jobs.filter((job) => {
-    if (hideBroken && job.isBroken) return false;
+    if (hideBroken && (job.isBroken || job.hasReported)) return false;
     if (locationLower && !(job.location || '').toLowerCase().includes(locationLower)) {
       return false;
     }
@@ -195,7 +195,7 @@ export const seedCatalogJobsFromFile = async (
       filter: { slug: record.slug },
       update: {
         $set: record,
-        $setOnInsert: { brokenReports: 0, isBroken: false, lastReportedAt: null },
+        $setOnInsert: { brokenReports: 0, reportedBy: [], isBroken: false, lastReportedAt: null },
       },
       upsert: true,
     },

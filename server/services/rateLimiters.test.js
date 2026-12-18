@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { RATE_LIMIT_CONFIG } from '../config/limits.js';
+import { RATE_LIMIT_CONFIG, JOB_REPORT_RULES } from '../config/limits.js';
 import {
   userOrIpKeyGenerator,
   ipOnlyKeyGenerator,
@@ -16,6 +16,7 @@ test('RATE_LIMIT_CONFIG defines positive windowMs, max, and non-empty message fo
     'passwordChange',
     'accountDelete',
     'demoReset',
+    'jobReport',
     'admin',
   ];
 
@@ -29,6 +30,9 @@ test('RATE_LIMIT_CONFIG defines positive windowMs, max, and non-empty message fo
     assert.equal(typeof cfg.message, 'string');
     assert.ok(cfg.message.length > 0);
   }
+
+  assert.ok(JOB_REPORT_RULES.brokenThreshold >= 2);
+  assert.ok(JOB_REPORT_RULES.maxReportedByStored >= JOB_REPORT_RULES.brokenThreshold);
 });
 
 test('userOrIpKeyGenerator uses authenticated user._id and never leaks PII or trusts spoofed headers', () => {

@@ -55,6 +55,11 @@ const catalogJobSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    reportedBy: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: 'User',
+      default: [],
+    },
     isBroken: {
       type: Boolean,
       default: false,

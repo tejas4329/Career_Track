@@ -141,7 +141,7 @@ const Jobs = () => {
     const lvlLower = levelFilter.trim().toLowerCase();
 
     const list = jobs.filter((job) => {
-      if (hideBroken && job.isBroken) return false;
+      if (hideBroken && (job.isBroken || job.hasReported)) return false;
       if (locLower && !(job.location || '').toLowerCase().includes(locLower)) return false;
       if (lvlLower && (job.level || '').toLowerCase() !== lvlLower) return false;
       if (searchLower) {
@@ -274,7 +274,9 @@ const Jobs = () => {
   const handleReportBroken = async (job) => {
     try {
       setReportingId(job._id);
-      const res = await API.post(`/jobs/catalog/${job._id}/report-broken`);
+      const res = await API.post(`/jobs/catalog/${job._id}/report-broken`, {
+        reason: 'broken_link',
+      });
       if (res.data.success) {
         const updated = res.data.data || {};
         setJobs((prev) =>
@@ -282,16 +284,24 @@ const Jobs = () => {
             j._id === job._id
               ? {
                   ...j,
-                  isBroken: true,
+                  isBroken: updated.isBroken ?? j.isBroken,
+                  hasReported: updated.hasReported ?? true,
                   brokenReports: updated.brokenReports ?? (j.brokenReports || 0) + 1,
                 }
               : j
           )
         );
-        toast.info('Reported broken link. Thank you for the feedback!');
+        toast.info(res.data.message || 'Reported broken link. Thank you for the feedback!');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to report broken link');
+      if (err.response?.status === 409 || err.response?.data?.alreadyReported) {
+        setJobs((prev) =>
+          prev.map((j) => (j._id === job._id ? { ...j, hasReported: true } : j))
+        );
+        toast.info(err.response?.data?.message || 'You have already reported this job link.');
+      } else {
+        toast.error(err.response?.data?.message || 'Failed to report broken link');
+      }
     } finally {
       setReportingId(null);
     }
@@ -541,10 +551,10 @@ const Jobs = () => {
                             <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">
                               {job.level}
                             </span>
-                            {job.isBroken && (
+                            {(job.isBroken || job.hasReported) && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                                 <AlertTriangle className="w-3 h-3" />
-                                <span>Link reported</span>
+                                <span>{job.isBroken ? 'Link reported' : 'Reported by you'}</span>
                               </span>
                             )}
                           </div>
@@ -634,13 +644,19 @@ const Jobs = () => {
 
                       <button
                         type="button"
-                        disabled={reportingId === job._id}
+                        disabled={reportingId === job._id || Boolean(job.hasReported)}
                         onClick={() => handleReportBroken(job)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
-                        title="Report broken or outdated link"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-slate-500"
+                        title={job.hasReported ? 'You have already reported this link' : 'Report broken or outdated link'}
                       >
                         <Flag className="w-3.5 h-3.5" />
-                        <span>{reportingId === job._id ? 'Reporting...' : 'Report broken link'}</span>
+                        <span>
+                          {reportingId === job._id
+                            ? 'Reporting...'
+                            : job.hasReported
+                              ? 'Reported'
+                              : 'Report broken link'}
+                        </span>
                       </button>
                     </div>
                   </div>

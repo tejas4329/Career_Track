@@ -83,6 +83,11 @@ export const demoResetLimiter = createLimiter({
   keyGenerator: userOrIpKeyGenerator,
 });
 
+export const jobReportLimiter = createLimiter({
+  ...RATE_LIMIT_CONFIG.jobReport,
+  keyGenerator: userOrIpKeyGenerator,
+});
+
 export const adminLimiter = createLimiter({
   ...RATE_LIMIT_CONFIG.admin,
   keyGenerator: ipOnlyKeyGenerator,

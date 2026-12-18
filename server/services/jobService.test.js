@@ -91,6 +91,7 @@ describe('Stage 1 Curated Jobs (Discover) Service & Controller Tests', () => {
         level: 'Entry Level',
         skills: ['React', 'HTML'],
         isBroken: false,
+        hasReported: true,
       },
     ];
 
@@ -98,7 +99,7 @@ describe('Stage 1 Curated Jobs (Discover) Service & Controller Tests', () => {
     assert.equal(filterCatalogJobs(sampleJobs, { location: 'Remote' }).length, 2);
     assert.equal(filterCatalogJobs(sampleJobs, { level: 'Intern' }).length, 1);
     assert.equal(filterCatalogJobs(sampleJobs, { search: 'node.js' }).length, 1);
-    assert.equal(filterCatalogJobs(sampleJobs, { hideBroken: true }).length, 2);
+    assert.equal(filterCatalogJobs(sampleJobs, { hideBroken: true }).length, 1);
     assert.equal(
       filterCatalogJobs(sampleJobs, { location: 'India', hideBroken: true }).length,
       1

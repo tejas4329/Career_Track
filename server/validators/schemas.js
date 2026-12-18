@@ -212,6 +212,12 @@ export const liveJobsQuerySchema = z.object({
   refresh: z.enum(['true', 'false', '']).optional(),
 });
 
+export const reportBrokenJobBodySchema = z
+  .object({
+    reason: z.enum(['broken_link', 'expired', 'wrong_details', 'other']).optional(),
+  })
+  .strict();
+
 // ── Skills ────────────────────────────────────────────────────────────────────
 export const skillRatingBodySchema = z.object({
   skillName: z.string().trim().min(1, 'Skill name is required').max(80),

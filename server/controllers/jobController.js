@@ -18,7 +18,11 @@ import {
   inferSkillsFromJobTitle,
   saveLiveJobForUser,
 } from '../services/liveJobService.js';
-import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.js';
+import {
+  USER_RESOURCE_LIMITS,
+  JOB_REPORT_RULES,
+  checkUserResourceLimit,
+} from '../config/limits.js';
 
 // @desc    Get curated catalog jobs enriched with user matchScore and saved state
 // @route   GET /api/jobs/catalog?domain=&search=&location=&level=&sort=&hideBroken=
@@ -58,8 +62,12 @@ export const getCatalogJobs = async (req, res, next) => {
       );
       const savedApp = findDuplicateSavedApplication(applications, job);
 
+      const { reportedBy = [], ...publicJob } = job;
+      const hasReported = reportedBy.some((uid) => String(uid) === String(userId));
+
       return {
-        ...job,
+        ...publicJob,
+        hasReported,
         matchScore,
         matchedSkills,
         missingSkills,
@@ -142,6 +150,7 @@ export const saveCatalogJob = async (req, res, next) => {
 export const reportBrokenCatalogJob = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const userId = req.user._id;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -150,20 +159,74 @@ export const reportBrokenCatalogJob = async (req, res, next) => {
       });
     }
 
-    const updatedJob = await CatalogJob.findByIdAndUpdate(
-      id,
+    let updatedJob = await CatalogJob.findOneAndUpdate(
       {
+        _id: id,
+        active: true,
+        reportedBy: { $ne: userId },
+        brokenReports: { $lt: JOB_REPORT_RULES.maxReportedByStored },
+      },
+      {
+        $addToSet: { reportedBy: userId },
         $inc: { brokenReports: 1 },
-        $set: { isBroken: true, lastReportedAt: new Date() },
+        $set: { lastReportedAt: new Date() },
       },
       { returnDocument: 'after' }
     ).lean();
 
     if (!updatedJob) {
-      return res.status(404).json({
-        success: false,
-        message: 'Catalog job not found',
+      const existing = await CatalogJob.findById(id)
+        .select('_id active brokenReports isBroken lastReportedAt reportedBy')
+        .lean();
+
+      if (!existing || !existing.active) {
+        return res.status(404).json({
+          success: false,
+          message: 'Catalog job not found',
+        });
+      }
+
+      const alreadyReported = (existing.reportedBy || []).some(
+        (uid) => String(uid) === String(userId)
+      );
+      if (alreadyReported) {
+        return res.status(409).json({
+          success: false,
+          alreadyReported: true,
+          message: 'You have already reported this job link.',
+        });
+      }
+
+      return res.json({
+        success: true,
+        alreadyFlagged: true,
+        message: 'This job link has already been flagged for review.',
+        data: {
+          _id: existing._id,
+          brokenReports: existing.brokenReports,
+          isBroken: existing.isBroken,
+          hasReported: false,
+          lastReportedAt: existing.lastReportedAt,
+        },
       });
+    }
+
+    if (updatedJob.brokenReports >= JOB_REPORT_RULES.brokenThreshold && !updatedJob.isBroken) {
+      const promoted = await CatalogJob.findOneAndUpdate(
+        {
+          _id: id,
+          isBroken: false,
+          brokenReports: { $gte: JOB_REPORT_RULES.brokenThreshold },
+        },
+        { $set: { isBroken: true } },
+        { returnDocument: 'after' }
+      ).lean();
+
+      if (promoted) {
+        updatedJob = promoted;
+      } else {
+        updatedJob.isBroken = true;
+      }
     }
 
     return res.json({
@@ -173,6 +236,7 @@ export const reportBrokenCatalogJob = async (req, res, next) => {
         _id: updatedJob._id,
         brokenReports: updatedJob.brokenReports,
         isBroken: updatedJob.isBroken,
+        hasReported: true,
         lastReportedAt: updatedJob.lastReportedAt,
       },
     });

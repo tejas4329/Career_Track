@@ -2405,26 +2405,27 @@ describe('Mongoose 9 Compatibility Regression Tests', () => {
       expect(goalFromStart.weekStart.toISOString()).toBe(wStart.toISOString());
       expect(goalFromStart.weekEnd.toISOString()).toBe(wEnd.toISOString());
 
-      // 4. CatalogJob.findByIdAndUpdate with returnDocument:'after' returns updated brokenReports & isBroken
+      // 4. CatalogJob.findOneAndUpdate with returnDocument:'after' returns updated brokenReports & hasReported
       const jobId = seededCatalogJob._id;
       const report1 = await request(app)
         .post(`/api/jobs/catalog/${jobId}/report-broken`)
-        .set('Authorization', `Bearer ${token}`);
+        .set('Authorization', `Bearer ${token}`)
+        .send({ reason: 'broken_link' });
       expect(report1.status).toBe(200);
       expect(report1.body.data.brokenReports).toBe(1);
-      expect(report1.body.data.isBroken).toBe(true);
+      expect(report1.body.data.isBroken).toBe(false);
+      expect(report1.body.data.hasReported).toBe(true);
       expect(report1.body.data.lastReportedAt).toBeTruthy();
 
       const report2 = await request(app)
         .post(`/api/jobs/catalog/${jobId}/report-broken`)
         .set('Authorization', `Bearer ${token}`);
-      expect(report2.status).toBe(200);
-      expect(report2.body.data.brokenReports).toBe(2);
-      expect(report2.body.data.isBroken).toBe(true);
+      expect(report2.status).toBe(409);
+      expect(report2.body.alreadyReported).toBe(true);
     } finally {
       await CatalogJob.updateOne(
         { _id: seededCatalogJob._id },
-        { $set: { brokenReports: 0, isBroken: false, lastReportedAt: null } }
+        { $set: { brokenReports: 0, reportedBy: [], isBroken: false, lastReportedAt: null } }
       );
       await ScoreSnapshot.deleteMany({ userId });
       await WeeklyGoal.deleteMany({ userId });
@@ -2618,5 +2619,176 @@ describe('Graceful Shutdown Request Guard (503 & Connection: close)', () => {
     // Original app without shutdown guard remains unaffected
     const mainAppHealth = await request(app).get('/api/health');
     expect(mainAppHealth.status).toBe(200);
+  });
+});
+
+describe('Shared Catalog Job Reporting Abuse Protections', () => {
+  test('enforces auth, strict validation, per-user deduplication, concurrency safety, threshold promotion, privacy, and rate limits', async () => {
+    const origEnable = process.env.ENABLE_RATE_LIMIT_TESTS;
+    const regUser = async (name, email) => {
+      const r = await request(app).post('/api/auth/register').send({
+        name,
+        email,
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+        domain: 'mern',
+      });
+      expect(r.status).toBe(201);
+      return { id: r.body.data._id, token: r.body.data.token };
+    };
+
+    const u1 = await regUser('Job Abuse One', 'job-abuse-1@example.com');
+    const u2 = await regUser('Job Abuse Two', 'job-abuse-2@example.com');
+    const u3 = await regUser('Job Abuse Three', 'job-abuse-3@example.com');
+    const u4 = await regUser('Job Abuse Observer', 'job-abuse-4@example.com');
+
+    const inactiveJob = await CatalogJob.create({
+      company: 'Example Corp Hidden',
+      slug: 'example-corp-inactive-report-test',
+      title: 'Inactive Role',
+      domain: 'mern',
+      active: false,
+      order: 99,
+    });
+
+    try {
+      const jobId = String(seededCatalogJob._id);
+
+      // 1. Anonymous user blocked (401)
+      const anonRes = await request(app).post(`/api/jobs/catalog/${jobId}/report-broken`);
+      expect(anonRes.status).toBe(401);
+
+      // 2. Invalid ObjectId and nonexistent/inactive jobs
+      const badIdRes = await request(app)
+        .post('/api/jobs/catalog/not-an-id/report-broken')
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(badIdRes.status).toBe(400);
+
+      const missingId = new mongoose.Types.ObjectId();
+      const missingRes = await request(app)
+        .post(`/api/jobs/catalog/${missingId}/report-broken`)
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(missingRes.status).toBe(404);
+
+      const inactiveRes = await request(app)
+        .post(`/api/jobs/catalog/${inactiveJob._id}/report-broken`)
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(inactiveRes.status).toBe(404);
+
+      // 3. Rejects arbitrary/admin fields & invalid reasons (mass assignment / oversized data)
+      for (const badPayload of [
+        { isBroken: false },
+        { brokenReports: 999 },
+        { reportedBy: [] },
+        { active: false },
+        { reason: 'broken_link', extraField: 'x'.repeat(200) },
+        { reason: 'arbitrary_invalid_reason' },
+      ]) {
+        const invalidBodyRes = await request(app)
+          .post(`/api/jobs/catalog/${jobId}/report-broken`)
+          .set('Authorization', `Bearer ${u1.token}`)
+          .send(badPayload);
+        expect(invalidBodyRes.status).toBe(400);
+      }
+
+      // 4. First valid report by u1: increments to 1, does NOT globally flip isBroken yet
+      const r1 = await request(app)
+        .post(`/api/jobs/catalog/${jobId}/report-broken`)
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({ reason: 'broken_link' });
+      expect(r1.status).toBe(200);
+      expect(r1.body.data.brokenReports).toBe(1);
+      expect(r1.body.data.isBroken).toBe(false);
+      expect(r1.body.data.hasReported).toBe(true);
+      expect(r1.body.data.reportedBy).toBeUndefined();
+
+      // Repeat report by u1 is rejected (409) and counter remains 1
+      const r1Dup = await request(app)
+        .post(`/api/jobs/catalog/${jobId}/report-broken`)
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({ reason: 'expired' });
+      expect(r1Dup.status).toBe(409);
+      expect(r1Dup.body.alreadyReported).toBe(true);
+
+      // 5. Concurrent duplicate submissions by u2 -> exactly 1 succeeds, others 409, count becomes 2
+      const parallelU2 = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          request(app)
+            .post(`/api/jobs/catalog/${jobId}/report-broken`)
+            .set('Authorization', `Bearer ${u2.token}`)
+            .send({})
+        )
+      );
+      const u2Statuses = parallelU2.map((r) => r.status).sort();
+      expect(u2Statuses).toEqual([200, 409, 409, 409, 409]);
+
+      const afterU2 = await CatalogJob.findById(jobId).lean();
+      expect(afterU2.brokenReports).toBe(2);
+      expect(afterU2.isBroken).toBe(false);
+      expect(afterU2.reportedBy.length).toBe(2);
+
+      // 6. 3rd distinct user report promotes isBroken=true globally at threshold (3)
+      const r3 = await request(app)
+        .post(`/api/jobs/catalog/${jobId}/report-broken`)
+        .set('Authorization', `Bearer ${u3.token}`)
+        .send({ reason: 'broken_link' });
+      expect(r3.status).toBe(200);
+      expect(r3.body.data.brokenReports).toBe(3);
+      expect(r3.body.data.isBroken).toBe(true);
+      expect(r3.body.data.hasReported).toBe(true);
+
+      // 7. GET /api/jobs/catalog strips reportedBy (no PII/userId leak) & reflects per-user hasReported
+      const catU1 = await request(app)
+        .get('/api/jobs/catalog?domain=mern')
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(catU1.status).toBe(200);
+      const jobItemU1 = catU1.body.data.find((j) => String(j._id) === jobId);
+      expect(jobItemU1).toBeTruthy();
+      expect(jobItemU1.reportedBy).toBeUndefined();
+      expect(jobItemU1.hasReported).toBe(true);
+      expect(jobItemU1.isBroken).toBe(true);
+
+      const catObserver = await request(app)
+        .get('/api/jobs/catalog?domain=mern')
+        .set('Authorization', `Bearer ${u4.token}`);
+      expect(catObserver.status).toBe(200);
+      const jobItemObserver = catObserver.body.data.find((j) => String(j._id) === jobId);
+      expect(jobItemObserver.reportedBy).toBeUndefined();
+      expect(jobItemObserver.hasReported).toBe(false);
+
+      // 8. Dedicated per-user rate limit (max 15 per 15m) returns 429 for u1 while leaving u2 unblocked
+      await resetAllRateLimitersForTest();
+      process.env.ENABLE_RATE_LIMIT_TESTS = 'true';
+      for (let i = 0; i < RATE_LIMIT_CONFIG.jobReport.max; i++) {
+        const res = await request(app)
+          .post(`/api/jobs/catalog/${jobId}/report-broken`)
+          .set('Authorization', `Bearer ${u1.token}`)
+          .send({});
+        expect(res.status).toBe(409);
+      }
+      const blockedReport = await request(app)
+        .post(`/api/jobs/catalog/${jobId}/report-broken`)
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({});
+      expect(blockedReport.status).toBe(429);
+      expect(blockedReport.body.message).toBe(RATE_LIMIT_CONFIG.jobReport.message);
+
+      const u2StillAllowed = await request(app)
+        .post(`/api/jobs/catalog/${jobId}/report-broken`)
+        .set('Authorization', `Bearer ${u2.token}`)
+        .send({});
+      expect(u2StillAllowed.status).toBe(409);
+    } finally {
+      await resetAllRateLimitersForTest();
+      if (origEnable === undefined) delete process.env.ENABLE_RATE_LIMIT_TESTS;
+      else process.env.ENABLE_RATE_LIMIT_TESTS = origEnable;
+
+      await CatalogJob.updateOne(
+        { _id: seededCatalogJob._id },
+        { $set: { brokenReports: 0, reportedBy: [], isBroken: false, lastReportedAt: null } }
+      );
+      await CatalogJob.deleteOne({ _id: inactiveJob._id });
+      await User.deleteMany({ _id: { $in: [u1.id, u2.id, u3.id, u4.id] } });
+    }
   });
 });
