@@ -31,6 +31,9 @@ const activitySchema = new mongoose.Schema(
   { timestamps: false }
 );
 
+// Fast lookup of recent activities per user
+activitySchema.index({ userId: 1, createdAt: -1 });
+
 // 90-day MongoDB TTL index (90 * 24 * 60 * 60 = 7776000 seconds)
 activitySchema.index({ createdAt: 1 }, { expireAfterSeconds: 7776000 });
 

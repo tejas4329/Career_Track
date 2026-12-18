@@ -13,10 +13,10 @@ export const getAnalytics = async (req, res, next) => {
     const userId = req.user._id;
 
     const [user, applications, dsaProblems, projects] = await Promise.all([
-      User.findById(userId),
-      Application.find({ userId }),
-      DSAProblem.find({ userId }),
-      Project.find({ userId }),
+      User.findById(userId, '-password', { lean: true }),
+      Application.find({ userId }, null, { lean: true }),
+      DSAProblem.find({ userId }, null, { lean: true }),
+      Project.find({ userId }, null, { lean: true }),
     ]);
 
     // 1. Application Conversion Metrics

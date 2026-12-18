@@ -60,11 +60,38 @@ describe('Environment validation (validateEnv)', () => {
     );
   });
 
-  it('preserves required env var and production JWT_SECRET checks', () => {
+  it('preserves required env var and production JWT_SECRET checks and validates URL/placeholder formats', () => {
     assert.throws(() => validateEnv({ NODE_ENV: 'production' }), /MONGO_URI, JWT_SECRET, CLIENT_URL/);
     assert.throws(
       () => validateEnv({ ...BASE_PROD_ENV, JWT_SECRET: 'short-jwt' }),
       /JWT_SECRET must be at least 32 characters long in production\./
+    );
+    assert.throws(
+      () =>
+        validateEnv({
+          ...BASE_PROD_ENV,
+          JWT_SECRET: 'replace_with_a_long_random_secret',
+        }),
+      /JWT_SECRET must not use the example placeholder value in production\./
+    );
+    assert.throws(
+      () => validateEnv({ ...BASE_PROD_ENV, MONGO_URI: 'http://not-mongo' }),
+      /MONGO_URI must start with mongodb:\/\/ or mongodb\+srv:\/\/ in production\./
+    );
+    assert.throws(
+      () => validateEnv({ ...BASE_PROD_ENV, CLIENT_URL: '*' }),
+      /CLIENT_URL must contain valid comma-separated http\(s\) origins/
+    );
+    assert.throws(
+      () => validateEnv({ ...BASE_PROD_ENV, CLIENT_URL: 'not-a-valid-url' }),
+      /CLIENT_URL must contain valid comma-separated http\(s\) origins/
+    );
+    assert.doesNotThrow(() =>
+      validateEnv({
+        ...BASE_PROD_ENV,
+        MONGO_URI: 'mongodb+srv://cluster.example.com/careertrack',
+        CLIENT_URL: 'https://careertrack.example.com, https://app.careertrack.example.com',
+      })
     );
   });
 });

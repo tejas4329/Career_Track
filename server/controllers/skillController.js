@@ -12,9 +12,9 @@ export const getSkills = async (req, res, next) => {
     const userId = req.user._id;
 
     const [user, projects, dsaProblems] = await Promise.all([
-      User.findById(userId),
-      Project.find({ userId }),
-      DSAProblem.find({ userId }),
+      User.findById(userId).select('-password').lean(),
+      Project.find({ userId }).lean(),
+      DSAProblem.find({ userId }).lean(),
     ]);
 
     if (!user) {

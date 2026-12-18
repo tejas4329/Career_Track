@@ -112,6 +112,8 @@ applicationSchema.virtual('rounds').get(function () {
   this.interviewRounds = val;
 });
 
+applicationSchema.index({ userId: 1, createdAt: -1 });
+
 applicationSchema.index(
   { userId: 1, catalogJobId: 1 },
   { unique: true, partialFilterExpression: { catalogJobId: { $type: 'objectId' } } }

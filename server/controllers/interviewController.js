@@ -273,29 +273,40 @@ export const submitQuiz = async (req, res, next) => {
     attempt.submittedAt = now;
     await attempt.save();
 
-    // Update per-question progress for the user
-    for (const r of graded.results) {
-      let progress = await QuestionProgress.findOne({ userId, questionId: r.questionId });
-      if (!progress) {
-        progress = new QuestionProgress({ userId, questionId: r.questionId });
-      }
-      progress.attempts += 1;
-      if (r.isCorrect) progress.correctCount += 1;
-      progress.lastAttemptAt = now;
+    // Batch-load existing progress records, then update & save in parallel
+    const resultQuestionIds = graded.results.map((r) => r.questionId);
+    const existingProgressDocs = await QuestionProgress.find({
+      userId,
+      questionId: { $in: resultQuestionIds },
+    });
+    const progressByQuestionId = new Map(
+      existingProgressDocs.map((doc) => [String(doc.questionId), doc])
+    );
 
-      if (r.selfRatedConfidence !== null) {
-        progress.confidence = r.selfRatedConfidence;
-      }
+    await Promise.all(
+      graded.results.map((r) => {
+        let progress = progressByQuestionId.get(String(r.questionId));
+        if (!progress) {
+          progress = new QuestionProgress({ userId, questionId: r.questionId });
+        }
+        progress.attempts += 1;
+        if (r.isCorrect) progress.correctCount += 1;
+        progress.lastAttemptAt = now;
 
-      const schedule = computeRevisionSchedule({
-        isCorrect: r.isCorrect,
-        confidence: r.selfRatedConfidence ?? progress.confidence,
-        now,
-      });
-      progress.status = schedule.status;
-      progress.nextReviewDate = schedule.nextReviewDate;
-      await progress.save();
-    }
+        if (r.selfRatedConfidence !== null) {
+          progress.confidence = r.selfRatedConfidence;
+        }
+
+        const schedule = computeRevisionSchedule({
+          isCorrect: r.isCorrect,
+          confidence: r.selfRatedConfidence ?? progress.confidence,
+          now,
+        });
+        progress.status = schedule.status;
+        progress.nextReviewDate = schedule.nextReviewDate;
+        return progress.save();
+      })
+    );
 
     await logActivity(
       userId,

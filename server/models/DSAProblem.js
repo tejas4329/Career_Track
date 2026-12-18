@@ -76,6 +76,8 @@ const dsaProblemSchema = new mongoose.Schema(
   }
 );
 
+dsaProblemSchema.index({ userId: 1, createdAt: -1 });
+
 dsaProblemSchema.index(
   { userId: 1, catalogId: 1 },
   { unique: true, partialFilterExpression: { catalogId: { $type: 'objectId' } } }
