@@ -1,6 +1,6 @@
 # CareerTrack Project Statistics Report
 
-Generated directly from the repository (`HEAD` commit `ecfa000`, `2026-12-16`) without modifying any application source code. Every count below includes the exact inspection method used. Items unavailable in the repository (for example, React Query or standalone `client/src/hooks/`) are explicitly marked rather than estimated.
+Generated directly from the repository without modifying application source code. Test, index, middleware, and production build counts reflect the verified state on `main` (`2026-12-18`), while the granular LOC breakdown in Section 6 records the baseline measurement from commit `ecfa000` (`2026-12-16`). Items unavailable in the repository (for example, React Query or standalone `client/src/hooks/`) are explicitly marked rather than estimated.
 
 ---
 
@@ -14,22 +14,22 @@ Generated directly from the repository (`HEAD` commit `ecfa000`, `2026-12-16`) w
 | **Frontend** | Custom hooks | `0` in `client/src/hooks/` (directory absent); `3` context hooks (`useAuth`, `useTheme`, `useToast`) | File listing + `Select-String` `export const use` |
 | **Frontend** | React Query query keys | `0` (`@tanstack/react-query` not installed or used) | Read `client/package.json` & search `client/src/` |
 | **Backend** | Express endpoints | 74 (`1` direct `GET /api/health` + `73` across `20` route files) | Parsed `server/server.js` + `server/routes/*.js` |
-| **Backend** | Route files / Controllers / Services / Middleware | `20` routes, `17` controllers, `16` service modules (`13` core + `3` job providers), `3` middleware | Directory listing of `server/` |
+| **Backend** | Route files / Controllers / Services / Middleware | `20` routes, `17` controllers, `16` service modules (`13` core + `3` job providers) + `accountSecurity.js`, `4` middleware | Directory listing of `server/` |
 | **Database** | Mongoose models | 14 models | Directory listing of `server/models/` |
-| **Database** | Declared indexes (excl. `_id`) | 44 total (`12` unique, `16` compound, `2` TTL, `22` non-unique single-field; `8` overlap as compound-unique) | Parsed `unique`, `index`, `Schema.index` across `server/models/*.js` |
+| **Database** | Declared indexes (excl. `_id`) | 48 total (`12` unique, `20` compound, `2` TTL, `22` non-unique single-field; `8` overlap as compound-unique) | Parsed `unique`, `index`, `Schema.index` across `server/models/*.js` |
 | **Seeded Content** | Catalog problems | 105 (`core75`: `75`, `sql30`: `30`) | Parsed `server/data/catalog.json` |
 | **Seeded Content** | Interview questions | 16 (`mern`: `8`, `data_analyst`: `8`) | Parsed `server/data/questions/*.json` |
 | **Seeded Content** | Goal/task templates | 31 (`mern`: `11`, `data_analyst`: `10`, `java_backend`: `10`) | Parsed `server/data/goals/*.json` |
 | **Seeded Content** | Curated jobs & live sources | 9 curated jobs (`5` MERN, `4` Data Analyst); 3 configured live sources | Parsed `server/data/catalogJobs.json` & `server/config/jobSources.js` |
 | **Seeded Content** | Configured domains & skills | 2 domains (`mern`: `11` skills, `data_analyst`: `6` skills) | Imported `server/config/domains.js` |
-| **Tests** | Test files & test cases | 25 files, 235 cases (`15` server unit files / `74` cases; `1` server integration / `21` cases; `8` Vitest client files / `136` cases; `1` client Node helper / `4` cases) | Test file listing + runner execution |
-| **Tests** | `npm test` (server) | **PASS** (`74/74` passed across `10` suites; `21/21` integration passed) | Ran `npm --prefix server test` & `test:integration` |
-| **Tests** | `npm test` (client) | **PASS** (`136/136` Vitest passed across `8` files; plus `4/4` `profileDomain.test.js`) | Ran `npm --prefix client test` & `node --test` |
-| **Code Size** | Client LOC (excl. `node_modules`, `dist`, lockfiles) | 22,505 lines across `67` code/config files (`22,396` in `client/src` JS/JSX/CSS) | Node line counter over `client/` |
-| **Code Size** | Server LOC (excl. `node_modules`, lockfiles, seed JSON) | 18,994 lines across `109` files (`13,695` JS excluding tests) | Node line counter over `server/` |
+| **Tests** | Test files & test cases | 32 files, 281 cases (`19` server unit files / `99` cases; `1` server integration / `32` cases; `11` Vitest client files / `146` cases; `1` client Node helper / `4` cases) | Test file listing + runner execution |
+| **Tests** | `npm test` (server) | **PASS** (`99/99` passed across `12` suites; `32/32` integration passed) | Ran `npm --prefix server test` & `test:integration` |
+| **Tests** | `npm test` (client) | **PASS** (`146/146` Vitest passed across `11` files; plus `4/4` `profileDomain.test.js`) | Ran `npm --prefix client test` & `node --test` |
+| **Code Size** | Client LOC (excl. `node_modules`, `dist`, lockfiles) | 22,505 lines across `67` code/config files (`22,396` in `client/src` JS/JSX/CSS — measured `2026-12-16`) | Node line counter over `client/` (`ecfa000`) |
+| **Code Size** | Server LOC (excl. `node_modules`, lockfiles, seed JSON) | 18,994 lines across `109` files (`13,695` JS excluding tests — measured `2026-12-16`) | Node line counter over `server/` (`ecfa000`) |
 | **Dependencies** | Direct dependencies (`package.json`) | Root: `1` (`0` deps + `1` dev); Client: `17` (`8` + `9`); Server: `16` (`12` + `4`) | Parsed root, `client/`, `server/` `package.json` |
-| **Git** | Commits & date range | 34 commits; first: `2026-10-14T17:47:15+05:30`; latest: `2026-12-16T18:05:55+05:30` | `git rev-list --count HEAD` & `git log` |
-| **Build** | Client production bundle (gzip) | `304.46 kB` JS (`295.92 kB` main + `8.54 kB` landing), `14.00 kB` CSS, `0.75 kB` HTML (`319.21 kB` total) | Ran `npm run build` (`vite build`) |
+| **Git** | Commits & date range | 49+ commits on `main`; first: `2026-10-14T17:47:15+05:30` | `git rev-list --count HEAD` & `git log` |
+| **Build** | Client production bundle (`vite build`) | `1,113.67 kB` main JS + `36.04 kB` landing JS + `87.30 kB` CSS + `1.86 kB` HTML (raw) | Ran `npm --prefix client run build` |
 
 ---
 

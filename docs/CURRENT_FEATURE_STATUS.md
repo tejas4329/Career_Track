@@ -1,6 +1,6 @@
 # CareerTrack — Current Feature Status (`CURRENT_FEATURE_STATUS.md`)
 
-> **Scope & Evidence Basis:** All feature statuses, APIs, database dependencies, and remaining issues below are **confirmed findings** observed directly across `client/src/pages/*.jsx`, `server/controllers/*.js`, `server/services/*.js`, `server/models/*.js`, and test suites at `HEAD` (`ecfa000`, `2026-12-16`). Interactive UI behavior is verified via Vitest + React Testing Library (`136/136` tests) and Jest integration tests (`21/21`), not a live manual browser walkthrough during this documentation pass.
+> **Scope & Evidence Basis:** All feature statuses, APIs, database dependencies, and remaining issues below are **confirmed findings** observed directly across `client/src/pages/*.jsx`, `server/controllers/*.js`, `server/services/*.js`, `server/models/*.js`, and test suites on `main` (`2026-12-18`). Interactive behavior is verified via Vitest + React Testing Library (`146/146` tests), Node `profileDomain` helper tests (`4/4`), server unit tests (`99/99`), and Jest + `mongodb-memory-server` integration tests (`32/32`).
 
 ---
 
@@ -137,10 +137,10 @@
   - **Change Password** (`PUT /api/settings`, disabled on demo accounts both in UI and `403` on backend).
   - **Export Your Data** (`GET /api/me/export` downloads full JSON snapshot of 9 collections).
   - **Reset Demo Data** (`POST /api/settings/reset-demo`, enabled for both `demo@careertrack.dev` via `seedUserData` and `analyst@careertrack.dev` via `seedAnalystData` using `isDemoEmail`).
-  - **Sign Out** (`POST /api/auth/logout` + clears local token).
+  - **Sign Out** (`POST /api/auth/logout` clears the `httpOnly` `token` cookie).
   - **Delete Account** (`DELETE /api/me` with password confirmation modal, cascading delete across all collections; blocked for demo accounts).
 - **Partially Implemented Features:** *(none)*
-- **Missing Features:** Theme selector in Settings (theme switching lives in Sidebar footer and Landing Navbar); active session/device revocation (JWTs are stateless 7-day tokens).
+- **Missing Features:** Theme selector in Settings (theme switching lives in Sidebar footer and Landing Navbar); per-device session listing/selective revocation (password or email changes increment `user.tokenVersion`, which revokes all prior tokens globally).
 - **Working APIs:** `GET /api/settings`, `PUT /api/settings`, `POST /api/settings/reset-demo`, `GET /api/me/export`, `DELETE /api/me`.
 - **Database Dependencies:** `User` + all 8 user collections on export/delete (`DSAProblem`, `Project`, `Application`, `WeeklyGoal`, `Activity`, `ScoreSnapshot`, `QuestionProgress`, `TestAttempt`).
 - **Known Issues:** `PUT /api/settings` response (`data: { _id, name, email, targetRole }`) omits `domain`.
