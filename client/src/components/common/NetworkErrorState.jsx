@@ -7,7 +7,7 @@ const NetworkErrorState = ({
   onRetry,
 }) => {
   return (
-    <div className="max-w-lg mx-auto my-10 bg-white dark:bg-[#131B2E] border border-rose-200 dark:border-rose-500/30 rounded-2xl p-6 text-center shadow-xs space-y-4">
+    <div className="max-w-lg mx-auto my-10 bg-white dark:bg-[#131B2E] border border-rose-200 dark:border-rose-500/30 rounded-2xl p-6 text-center shadow-xs space-y-4 ct-app-card-enter">
       <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
         <WifiOff className="w-5 h-5" />
       </div>

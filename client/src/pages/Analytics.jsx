@@ -302,7 +302,7 @@ const Analytics = () => {
         <>
           {/* Stale Activity Heads Up Card */}
           {!headsUpDismissed && headsUpReasons.length > 0 && (
-            <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-900 text-sm flex items-start justify-between gap-3">
+            <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-900 text-sm flex items-start justify-between gap-3 ct-panel-reveal">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="space-y-1.5">
@@ -368,7 +368,7 @@ const Analytics = () => {
           </div>
 
           {/* Readiness Trend Line Chart */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
               <div>
                 <h3 className="font-bold text-base text-slate-900">Readiness Trend</h3>
@@ -458,7 +458,7 @@ const Analytics = () => {
           {/* Charts Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Application Funnel Chart */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 className="font-bold text-base text-slate-900">Application Pipeline Funnel</h3>
                 <span className="text-xs text-slate-600 font-medium">Status Breakdown</span>
@@ -482,7 +482,7 @@ const Analytics = () => {
             </div>
 
             {/* DSA Difficulty Distribution */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 className="font-bold text-base text-slate-900">DSA Difficulty Distribution</h3>
                 <span className="text-xs text-slate-600 font-medium">Solved Problems</span>
@@ -520,7 +520,7 @@ const Analytics = () => {
             </div>
 
             {/* Top DSA Topics */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 className="font-bold text-base text-slate-900">Top DSA Topics Practiced</h3>
                 <span className="text-xs text-slate-600 font-medium">By Problem Count</span>
@@ -550,7 +550,7 @@ const Analytics = () => {
             </div>
 
             {/* Project Technologies */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 className="font-bold text-base text-slate-900">Project Technologies</h3>
                 <span className="text-xs text-slate-600 font-medium">Applied In Repositories</span>

@@ -4,7 +4,43 @@
 
 :root {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ct-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ct-ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+  --ct-ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --ct-dur-control: 170ms;
+  --ct-dur-card: 210ms;
+  --ct-dur-dropdown: 180ms;
+  --ct-dur-modal: 220ms;
+  --ct-dur-page: 210ms;
+  --ct-dur-toast: 210ms;
+  --ct-dur-theme: 180ms;
   color-scheme: light;
+}
+
+@layer base {
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--ct-dur-control);
+    transition-timing-function: var(--ct-ease-move);
+  }
+}
+
+/* Scope color cross-fade strictly to active theme switches to prevent load flash */
+.ct-theme-transitioning body,
+.ct-theme-transitioning aside,
+.ct-theme-transitioning header,
+.ct-theme-transitioning main,
+.ct-theme-transitioning .bg-white,
+.ct-theme-transitioning .bg-slate-50,
+.ct-theme-transitioning .bg-slate-100 {
+  transition:
+    background-color var(--ct-dur-theme) var(--ct-ease-move),
+    border-color var(--ct-dur-theme) var(--ct-ease-move),
+    color var(--ct-dur-theme) var(--ct-ease-move);
 }
 
 :root.dark {
@@ -257,16 +293,345 @@ body {
 }
 
 .ct-tour-fade {
-  animation: ct-tour-fade 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: ct-tour-fade var(--ct-dur-page) var(--ct-ease-enter);
 }
 
 .ct-shimmer-sweep {
   animation: ct-shimmer 1.4s ease-in-out infinite;
 }
 
+/* Unified CareerTrack Motion Keyframes & Utilities */
+@keyframes ct-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ct-panel-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ct-modal-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ct-dot-pulse {
+  0%, 100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.ct-app-card-enter {
+  animation: ct-card-rise var(--ct-dur-card) var(--ct-ease-enter) both;
+}
+
+.ct-panel-reveal {
+  animation: ct-panel-reveal var(--ct-dur-dropdown) var(--ct-ease-enter) both;
+}
+
+.ct-modal-pop {
+  animation: ct-modal-pop var(--ct-dur-modal) var(--ct-ease-enter) both;
+}
+
+.ct-dot-pulse {
+  animation: ct-dot-pulse 2.4s ease-in-out infinite;
+}
+
+.ct-job-card {
+  transition:
+    transform var(--ct-dur-card) var(--ct-ease-move),
+    box-shadow var(--ct-dur-card) var(--ct-ease-move),
+    border-color var(--ct-dur-card) var(--ct-ease-move);
+}
+
+.ct-job-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 26px -14px rgba(30, 115, 232, 0.16),
+    0 4px 10px -4px rgba(15, 23, 42, 0.05);
+}
+
+.dark .ct-job-card:hover {
+  box-shadow:
+    0 12px 28px -12px rgba(37, 99, 235, 0.25),
+    0 4px 10px -4px rgba(2, 6, 23, 0.5);
+}
+
+.ct-stage-pill {
+  transition:
+    transform var(--ct-dur-control) var(--ct-ease-move),
+    box-shadow var(--ct-dur-control) var(--ct-ease-move),
+    border-color var(--ct-dur-control) var(--ct-ease-move),
+    background-color var(--ct-dur-control) var(--ct-ease-move);
+}
+
+.ct-stage-pill:hover {
+  transform: translateY(-1px);
+}
+
+.ct-stage-pill-active {
+  background: linear-gradient(135deg, #ff7a2f 0%, #f97316 100%);
+  border-color: #ea580c;
+  color: #ffffff;
+  box-shadow: 0 10px 20px -10px rgba(249, 115, 22, 0.5);
+}
+
+/* Jobs (Discover) Pastel Grid & Indigo Filter Bar */
+.ct-lucky-darkbar input,
+.ct-lucky-darkbar select {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: #f8fafc !important;
+}
+
+.ct-lucky-darkbar input::placeholder {
+  color: #94a3b8 !important;
+}
+
+.ct-lucky-darkbar select option {
+  background-color: #27375f;
+  color: #f8fafc;
+}
+
+.ct-lucky-promo-bg {
+  background-color: #27375f;
+  background-image:
+    radial-gradient(circle at 85% 20%, rgba(125, 211, 252, 0.18) 0%, transparent 48%),
+    radial-gradient(circle at 15% 85%, rgba(129, 140, 248, 0.18) 0%, transparent 45%),
+    linear-gradient(135deg, #27375f 0%, #314475 55%, #233359 100%);
+}
+
+.ct-pastel-peach {
+  background-color: #ffe1cc;
+}
+.ct-pastel-mint {
+  background-color: #d4f6ed;
+}
+.ct-pastel-lavender {
+  background-color: #e4dcff;
+}
+.ct-pastel-sky {
+  background-color: #dff0fd;
+}
+.ct-pastel-pink {
+  background-color: #fce3f1;
+}
+.ct-pastel-mist {
+  background-color: #eceff4;
+}
+
+.dark .ct-pastel-peach {
+  background-color: rgba(251, 146, 60, 0.16);
+}
+.dark .ct-pastel-mint {
+  background-color: rgba(52, 211, 153, 0.15);
+}
+.dark .ct-pastel-lavender {
+  background-color: rgba(167, 139, 250, 0.17);
+}
+.dark .ct-pastel-sky {
+  background-color: rgba(56, 189, 248, 0.16);
+}
+.dark .ct-pastel-pink {
+  background-color: rgba(244, 114, 182, 0.16);
+}
+.dark .ct-pastel-mist {
+  background-color: rgba(148, 163, 184, 0.14);
+}
+
+.ct-lucky-card {
+  transition:
+    transform var(--ct-dur-card) var(--ct-ease-move),
+    box-shadow var(--ct-dur-card) var(--ct-ease-move),
+    border-color var(--ct-dur-card) var(--ct-ease-move);
+}
+
+.ct-lucky-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 28px -14px rgba(15, 23, 42, 0.14),
+    0 4px 10px -4px rgba(15, 23, 42, 0.05);
+}
+
+.dark .ct-lucky-card:hover {
+  box-shadow:
+    0 14px 28px -12px rgba(2, 6, 23, 0.6),
+    0 4px 10px -4px rgba(56, 189, 248, 0.1);
+}
+
+/* Global Section-to-Section Page, Drawer & Toast Transitions */
+@keyframes ct-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ct-drawer-slide {
+  from {
+    opacity: 0.4;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ct-drawer-slide-right {
+  from {
+    opacity: 0.4;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ct-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ct-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(12px) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) translateY(0);
+  }
+}
+
+@keyframes ct-toast-exit {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+.ct-page-enter {
+  animation: ct-page-enter var(--ct-dur-page) var(--ct-ease-enter) both;
+}
+
+.ct-drawer-slide {
+  animation: ct-drawer-slide var(--ct-dur-modal) var(--ct-ease-enter) both;
+}
+
+.ct-drawer-slide-right {
+  animation: ct-drawer-slide-right var(--ct-dur-modal) var(--ct-ease-enter) both;
+}
+
+.ct-backdrop-fade {
+  animation: ct-backdrop-fade 200ms ease-out both;
+}
+
+.ct-toast-enter {
+  animation: ct-toast-enter var(--ct-dur-toast) var(--ct-ease-enter) both;
+}
+
+.ct-toast-exit {
+  animation: ct-toast-exit 200ms var(--ct-ease-exit) forwards;
+}
+
+.ct-card-hover {
+  transition:
+    transform var(--ct-dur-card) var(--ct-ease-move),
+    box-shadow var(--ct-dur-card) var(--ct-ease-move),
+    border-color var(--ct-dur-card) var(--ct-ease-move);
+}
+
+.ct-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 24px -14px rgba(79, 70, 229, 0.14),
+    0 4px 10px -4px rgba(15, 23, 42, 0.04);
+}
+
+.dark .ct-card-hover:hover {
+  box-shadow:
+    0 12px 26px -12px rgba(99, 102, 241, 0.22),
+    0 4px 10px -4px rgba(2, 6, 23, 0.5);
+}
+
+.ct-nav-item {
+  transition:
+    transform var(--ct-dur-control) var(--ct-ease-move),
+    background-color var(--ct-dur-control) var(--ct-ease-move),
+    color var(--ct-dur-control) var(--ct-ease-move),
+    box-shadow var(--ct-dur-control) var(--ct-ease-move);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ct-tour-fade,
-  .ct-shimmer-sweep {
+  .ct-shimmer-sweep,
+  .ct-app-card-enter,
+  .ct-panel-reveal,
+  .ct-modal-pop,
+  .ct-dot-pulse,
+  .ct-page-enter,
+  .ct-drawer-slide,
+  .ct-drawer-slide-right,
+  .ct-backdrop-fade,
+  .ct-toast-enter,
+  .ct-toast-exit {
     animation: none !important;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  .ct-theme-transitioning body,
+  .ct-theme-transitioning aside,
+  .ct-theme-transitioning header,
+  .ct-theme-transitioning main,
+  .ct-theme-transitioning .bg-white,
+  .ct-theme-transitioning .bg-slate-50,
+  .ct-theme-transitioning .bg-slate-100,
+  .ct-job-card,
+  .ct-stage-pill,
+  .ct-lucky-card,
+  .ct-card-hover,
+  .ct-nav-item {
+    transition: none !important;
+    transform: none !important;
   }
 }

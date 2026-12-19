@@ -204,10 +204,10 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen, onOpenCommandPalette }) => {
                       onClick={closeMobile}
                       title={collapsed ? displayName : undefined}
                       className={({ isActive }) =>
-                        `flex items-center rounded-lg text-sm font-medium transition-all ${
+                        `flex items-center rounded-lg text-sm font-medium ct-nav-item ${
                           collapsed
                             ? 'justify-center p-2.5'
-                            : 'justify-between px-3 py-2'
+                            : 'justify-between px-3 py-2 hover:translate-x-0.5'
                         } ${
                           isActive
                             ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-xs'
@@ -239,10 +239,10 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen, onOpenCommandPalette }) => {
                 onClick={closeMobile}
                 title={collapsed ? 'Account' : undefined}
                 className={({ isActive }) =>
-                  `flex items-center rounded-lg text-sm font-medium transition-all ${
+                  `flex items-center rounded-lg text-sm font-medium ct-nav-item ${
                     collapsed
                       ? 'justify-center p-2.5'
-                      : 'justify-between px-3 py-2'
+                      : 'justify-between px-3 py-2 hover:translate-x-0.5'
                   } ${
                     isActive
                       ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-xs'
@@ -387,11 +387,11 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen, onOpenCommandPalette }) => {
         <div className="fixed inset-0 z-50 md:hidden">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs ct-backdrop-fade"
             onClick={closeMobile}
           />
           {/* Slide-over Drawer Panel */}
-          <div className="fixed inset-y-0 left-0 w-[270px] max-w-[85vw] shadow-2xl z-50 animate-in slide-in-from-left duration-250">
+          <div className="fixed inset-y-0 left-0 w-[270px] max-w-[85vw] shadow-2xl z-50 ct-drawer-slide">
             {renderContent(true)}
           </div>
         </div>

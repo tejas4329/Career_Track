@@ -1247,8 +1247,8 @@ const DSA = () => {
 
       {/* Catalog Notes Modal */}
       {notesModalItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-4 ct-modal-pop">
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900">{notesModalItem.title}</h3>
@@ -1335,8 +1335,8 @@ const DSA = () => {
 
       {/* Add / Edit Custom Problem Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl p-6 space-y-5 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">
                 {editingProblem

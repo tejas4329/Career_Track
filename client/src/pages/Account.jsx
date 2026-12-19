@@ -1088,9 +1088,9 @@ const Account = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="cert-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
         >
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-4 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 id="cert-modal-title" className="text-base font-bold text-slate-900">
                 {editingCert ? 'Edit Certification' : 'Add Certification'}
@@ -1251,9 +1251,9 @@ const Account = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-account-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
         >
-          <div className="bg-white rounded-2xl border border-rose-200 w-full max-w-md shadow-xl p-6 space-y-4">
+          <div className="bg-white rounded-2xl border border-rose-200 w-full max-w-md shadow-xl p-6 space-y-4 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />

@@ -1179,14 +1179,14 @@ const Goals = () => {
       {isDrawerOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs ct-backdrop-fade"
             onClick={() => setIsDrawerOpen(false)}
           />
           <aside
             role="dialog"
             aria-modal="true"
             aria-label="Browse goal templates"
-            className="relative z-10 w-full max-w-lg bg-white border-l border-slate-200 h-full flex flex-col shadow-2xl"
+            className="relative z-10 w-full max-w-lg bg-white border-l border-slate-200 h-full flex flex-col shadow-2xl ct-drawer-slide-right"
           >
             <div className="p-5 border-b border-slate-200 flex items-center justify-between">
               <div>
@@ -1345,9 +1345,9 @@ const Goals = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="goal-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
         >
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-5">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-5 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 id="goal-modal-title" className="text-lg font-bold text-slate-900">
                 {editingGoal ? 'Edit Weekly Goal' : 'Create Weekly Goal'}

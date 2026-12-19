@@ -17,7 +17,7 @@ const EmptyState = ({
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-dashed border-slate-300 p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-2xs ${className}`}
+      className={`bg-white rounded-2xl border border-dashed border-slate-300 p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-2xs ct-app-card-enter ${className}`}
     >
       <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-2xs">
         <Icon className="w-7 h-7" />

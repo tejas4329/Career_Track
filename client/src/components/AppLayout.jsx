@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopHeader from './TopHeader';
 import CommandPalette from './CommandPalette';
 
 const AppLayout = () => {
+  const location = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
@@ -38,9 +39,11 @@ const AppLayout = () => {
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         />
 
-        {/* Page Content */}
+        {/* Page Content with smooth transition across all sections */}
         <main className="flex-1 min-w-0 overflow-y-auto">
-          <Outlet />
+          <div key={location.pathname} className="ct-page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 

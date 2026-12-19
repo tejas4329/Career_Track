@@ -11,7 +11,7 @@ const StatCard = ({
   className = '',
 }) => {
   return (
-    <div className={`bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs transition-shadow hover:shadow-sm ${className}`}>
+    <div className={`bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs ct-card-hover ${className}`}>
       <div className="flex items-center justify-between gap-3 mb-3">
         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
           {title}

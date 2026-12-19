@@ -1,8 +1,10 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 
 const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
+  const isFirstRender = useRef(true);
+  const transitionTimerRef = useRef(null);
   const [theme, setTheme] = useState(() => {
     try {
       const saved = localStorage.getItem('careertrack_theme');
@@ -34,6 +36,15 @@ export const ThemeProvider = ({ children }) => {
 
       setResolvedTheme(effectiveTheme);
 
+      if (!isFirstRender.current) {
+        root.classList.add('ct-theme-transitioning');
+        if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+        transitionTimerRef.current = setTimeout(() => {
+          root.classList.remove('ct-theme-transitioning');
+          transitionTimerRef.current = null;
+        }, 220);
+      }
+
       if (effectiveTheme === 'dark') {
         root.classList.add('dark');
         root.style.colorScheme = 'dark';
@@ -44,6 +55,7 @@ export const ThemeProvider = ({ children }) => {
     };
 
     applyTheme(theme);
+    isFirstRender.current = false;
 
     try {
       localStorage.setItem('careertrack_theme', theme);
@@ -58,7 +70,13 @@ export const ThemeProvider = ({ children }) => {
     };
 
     mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
+    return () => {
+      mediaQuery.removeEventListener('change', handleChange);
+      if (transitionTimerRef.current) {
+        clearTimeout(transitionTimerRef.current);
+        transitionTimerRef.current = null;
+      }
+    };
   }, [theme]);
 
   return (

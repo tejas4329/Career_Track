@@ -339,7 +339,7 @@ const Skills = () => {
                     {category.items.map((skill) => (
                       <div
                         key={skill.name}
-                        className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-4"
+                        className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs hover:border-slate-300 ct-card-hover flex flex-col justify-between space-y-4"
                       >
                         <div className="space-y-4">
                           {/* Header: Skill Name & Score */}
@@ -501,9 +501,9 @@ const Skills = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="rating-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
         >
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-sm shadow-xl p-6 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-sm shadow-xl p-6 space-y-4 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 id="rating-modal-title" className="text-base font-bold text-slate-900">
                 Update Rating for {ratingSkill.name}

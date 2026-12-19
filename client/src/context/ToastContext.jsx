@@ -1,26 +1,65 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
+  const timersRef = useRef(new Map());
 
-  const removeToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+  const clearToastTimers = useCallback((id) => {
+    const entry = timersRef.current.get(id);
+    if (entry) {
+      if (entry.exitTimer) clearTimeout(entry.exitTimer);
+      if (entry.removeTimer) clearTimeout(entry.removeTimer);
+      timersRef.current.delete(id);
+    }
   }, []);
 
-  const addToast = useCallback((message, type = 'success', duration = 3500) => {
-    const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
-    setToasts((prev) => [...prev, { id, message, type }]);
+  useEffect(() => {
+    const activeTimers = timersRef.current;
+    return () => {
+      activeTimers.forEach((entry) => {
+        if (entry.exitTimer) clearTimeout(entry.exitTimer);
+        if (entry.removeTimer) clearTimeout(entry.removeTimer);
+      });
+      activeTimers.clear();
+    };
+  }, []);
 
-    if (duration > 0) {
-      setTimeout(() => {
-        removeToast(id);
-      }, duration);
-    }
-    return id;
-  }, [removeToast]);
+  const removeToast = useCallback(
+    (id) => {
+      clearToastTimers(id);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    },
+    [clearToastTimers]
+  );
+
+  const addToast = useCallback(
+    (message, type = 'success', duration = 3500) => {
+      const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
+      setToasts((prev) => [...prev, { id, message, type, exiting: false }]);
+
+      if (duration > 0) {
+        const exitDelay = Math.max(0, duration - 200);
+        const exitTimer =
+          exitDelay < duration
+            ? setTimeout(() => {
+                setToasts((prev) =>
+                  prev.map((t) => (t.id === id ? { ...t, exiting: true } : t))
+                );
+              }, exitDelay)
+            : null;
+        const removeTimer = setTimeout(() => {
+          removeToast(id);
+        }, duration);
+
+        timersRef.current.set(id, { exitTimer, removeTimer });
+      }
+      return id;
+    },
+    [removeToast]
+  );
 
   const toast = {
     success: (msg, duration) => addToast(msg, 'success', duration),
@@ -44,7 +83,9 @@ export const ToastProvider = ({ children }) => {
             <div
               key={item.id}
               role={isError ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border shadow-lg backdrop-blur-xs transition-all animate-in slide-in-from-top-2 duration-200 ${
+              className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border shadow-lg backdrop-blur-xs transition-all duration-200 ${
+                item.exiting ? 'ct-toast-exit' : 'ct-toast-enter'
+              } ${
                 isSuccess
                   ? 'bg-emerald-50/95 border-emerald-200 text-emerald-900 shadow-emerald-500/10'
                   : isError

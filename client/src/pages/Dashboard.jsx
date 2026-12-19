@@ -271,7 +271,7 @@ const Dashboard = () => {
       {/* 1. Header & Hero Readiness Card */}
       <div className="space-y-6">
         {/* Top Greeting */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ct-app-card-enter">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -287,14 +287,14 @@ const Dashboard = () => {
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <Link
               to="/dsa"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 shadow-xs"
             >
               <Code2 className="w-3.5 h-3.5" />
               <span>+ {user?.domain === 'data_analyst' ? 'Practice SQL/Python' : 'Practice DSA'}</span>
             </Link>
             <Link
               to="/applications"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 shadow-xs"
             >
               <Briefcase className="w-3.5 h-3.5 text-slate-500" />
               <span>Add Application</span>
@@ -303,7 +303,10 @@ const Dashboard = () => {
         </div>
 
         {/* Hero Card: Placement Readiness */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs relative overflow-hidden">
+        <div
+          style={{ animationDelay: '30ms' }}
+          className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs relative overflow-hidden ct-card-hover ct-app-card-enter"
+        >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
             <div className="space-y-4 max-w-xl">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
@@ -523,13 +526,16 @@ const Dashboard = () => {
       {/* 2. 4 Compact Summary Metrics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Practice Summary */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+        <div
+          style={{ animationDelay: '50ms' }}
+          className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+        >
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 {readiness?.practiceLabel || (user?.domain === 'data_analyst' ? 'SQL & Python Practice' : 'DSA Practice')}
               </span>
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
                 <Code2 className="w-4 h-4" />
               </div>
             </div>
@@ -545,13 +551,16 @@ const Dashboard = () => {
         </div>
 
         {/* Projects Summary */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+        <div
+          style={{ animationDelay: '70ms' }}
+          className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+        >
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 Projects
               </span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
                 <FolderGit2 className="w-4 h-4" />
               </div>
             </div>
@@ -567,13 +576,16 @@ const Dashboard = () => {
         </div>
 
         {/* Applications Summary */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+        <div
+          style={{ animationDelay: '90ms' }}
+          className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+        >
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 Applications
               </span>
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
                 <Briefcase className="w-4 h-4" />
               </div>
             </div>
@@ -602,13 +614,16 @@ const Dashboard = () => {
             unfinished.find((g) => g.kind === 'task') || unfinished[0] || null;
 
           return (
-            <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+            <div
+              style={{ animationDelay: '110ms' }}
+              className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+            >
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     Weekly Goals
                   </span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
                     <Target className="w-4 h-4" />
                   </div>
                 </div>
@@ -625,7 +640,7 @@ const Dashboard = () => {
                     ? `Next: ${nextUnfinished.title}`
                     : 'All goals completed!'}
                 </span>
-                <Link to="/goals" className="text-indigo-600 font-semibold hover:underline shrink-0">
+                <Link to="/goals" className="text-indigo-600 font-semibold hover:underline shrink-0 transition-colors">
                   Manage →
                 </Link>
               </div>
@@ -635,7 +650,10 @@ const Dashboard = () => {
       </div>
 
       {/* Interview Prep Highlight Card */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div
+        style={{ animationDelay: '125ms' }}
+        className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ct-card-hover ct-app-card-enter"
+      >
         <div className="flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
             <GraduationCap className="w-5 h-5 text-indigo-600" />
@@ -686,7 +704,7 @@ const Dashboard = () => {
                 setStartingDailyFive(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5 text-amber-600" />
             {startingDailyFive ? 'Starting...' : 'Daily 5'}
@@ -698,10 +716,10 @@ const Dashboard = () => {
                 ? `/interview?tab=quizzes&topic=${encodeURIComponent(interviewSummary.weakestTopics[0].topic)}`
                 : '/interview?tab=quizzes'
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+            className="group inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200"
           >
             Take a quick quiz
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-200" />
           </Link>
         </div>
       </div>
@@ -709,7 +727,10 @@ const Dashboard = () => {
       {/* 3. Readiness Breakdown & Skill Gap Analysis */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Readiness Breakdown (Horizontal Progress Bars) */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-5">
+        <div
+          style={{ animationDelay: '140ms' }}
+          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-5 ct-card-hover ct-app-card-enter"
+        >
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -759,7 +780,10 @@ const Dashboard = () => {
         </div>
 
         {/* Skill Gap Analysis */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-5">
+        <div
+          style={{ animationDelay: '155ms' }}
+          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-5 ct-card-hover ct-app-card-enter"
+        >
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -776,7 +800,7 @@ const Dashboard = () => {
                 readiness.skillGaps.map((item) => (
                   <div
                     key={item.skillName}
-                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 space-y-2 text-xs"
+                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-white hover:border-indigo-200/80 transition-all duration-200 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-800 text-sm">{item.skillName}</span>
@@ -791,7 +815,7 @@ const Dashboard = () => {
 
                     <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${
+                        className={`h-full rounded-full transition-all duration-700 ease-out ${
                           item.priority === 'Strong' ? 'bg-emerald-500' : item.priority === 'High Priority' ? 'bg-rose-500' : 'bg-amber-500'
                         }`}
                         style={{ width: `${Math.min(100, item.currentLevel)}%` }}
@@ -822,7 +846,10 @@ const Dashboard = () => {
         }
 
         return (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+          <div
+            style={{ animationDelay: '170ms' }}
+            className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover ct-app-card-enter"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-emerald-600" />
@@ -905,7 +932,10 @@ const Dashboard = () => {
       })()}
 
       {/* 5. Recommended Next Steps (Actionable Cards) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+      <div
+        style={{ animationDelay: '180ms' }}
+        className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover ct-app-card-enter"
+      >
         <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
           <Sparkles className="w-4 h-4 text-indigo-600" />
           <h3 className="text-base font-bold text-slate-900">Recommended Next Steps</h3>
@@ -916,7 +946,7 @@ const Dashboard = () => {
             suggestions.map((sug) => (
               <div
                 key={sug.id}
-                className="rounded-xl border border-slate-200/80 p-4 bg-slate-50/50 hover:bg-white hover:shadow-xs transition-all flex flex-col justify-between space-y-3"
+                className="rounded-xl border border-slate-200/80 p-4 bg-slate-50/50 hover:bg-white hover:-translate-y-0.5 hover:border-indigo-200/80 hover:shadow-xs transition-all duration-200 flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -934,10 +964,10 @@ const Dashboard = () => {
                 {sug.actionUrl && (
                   <Link
                     to={sug.actionUrl}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors pt-1 cursor-pointer"
+                    className="group inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors pt-1 cursor-pointer"
                   >
                     <span>{sug.actionLabel || 'Take Action'}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform duration-200" />
                   </Link>
                 )}
               </div>
@@ -951,7 +981,10 @@ const Dashboard = () => {
       {/* 6. Recent Activity Log & Upcoming Interviews */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Activity Log */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+        <div
+          style={{ animationDelay: '190ms' }}
+          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover ct-app-card-enter"
+        >
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <ActivityIcon className="w-4 h-4 text-indigo-600" />
@@ -1005,7 +1038,10 @@ const Dashboard = () => {
         </div>
 
         {/* Upcoming Interviews */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+        <div
+          style={{ animationDelay: '200ms' }}
+          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover ct-app-card-enter"
+        >
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-600" />
@@ -1021,7 +1057,7 @@ const Dashboard = () => {
               upcomingInterviews.map((item) => (
                 <div
                   key={item.roundId}
-                  className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 space-y-1.5 text-xs"
+                  className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-indigo-200/80 transition-all duration-200 space-y-1.5 text-xs"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900 text-sm">{item.company}</span>
@@ -1045,12 +1081,12 @@ const Dashboard = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs ct-backdrop-fade"
             onClick={() => setIsCalculationModalOpen(false)}
           />
 
           {/* Modal Card */}
-          <div className="relative bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col z-10 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="relative bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col z-10 overflow-hidden ct-modal-pop">
             {/* Modal Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between bg-slate-50/60">
               <div className="flex items-center gap-3">

@@ -38,12 +38,12 @@ const ConfirmDialog = ({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs ct-backdrop-fade"
         onClick={loading ? undefined : onCancel}
       />
 
       {/* Modal Dialog */}
-      <div className="relative bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-md w-full p-6 z-10 animate-in fade-in zoom-in-95 duration-150 space-y-5">
+      <div className="relative bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-md w-full p-6 z-10 ct-modal-pop space-y-5">
         <div className="flex items-start gap-4">
           <div
             className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
