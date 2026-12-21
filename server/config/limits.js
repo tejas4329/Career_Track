@@ -5,7 +5,10 @@ export const USER_RESOURCE_LIMITS = {
   projects: 100,
   certifications: 50,
   roundsPerApplication: 30,
+  resumes: 30,
 };
+
+export const MAX_RESUME_PDF_BYTES = 2 * 1024 * 1024; // 2 MB
 
 export const JOB_REPORT_RULES = {
   brokenThreshold: 3,
@@ -20,7 +23,7 @@ export const RATE_LIMIT_CONFIG = {
   },
   api: {
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 400,
+    max: 1200,
     message: 'Too many requests. Please slow down and try again.',
   },
   settingsUpdate: {

@@ -363,6 +363,39 @@ describe('Analytics page', () => {
       expect(await screen.findByText('Route: /dsa')).toBeInTheDocument();
     });
 
+    it('5b. renders Data Analyst empty state copy and links to /dsa without DSA wording', async () => {
+      useAuth.mockReturnValue({
+        user: {
+          _id: 'user-analyst',
+          name: 'Analyst User',
+          domain: 'data_analyst',
+          targetRole: 'Data Analyst',
+        },
+      });
+      stubAnalyticsApis({
+        analytics: {
+          success: true,
+          data: {
+            applicationMetrics: { total: 0, applied: 0 },
+            dsaAnalytics: { difficulty: { easy: 0, medium: 0, hard: 0 }, topicDistribution: {} },
+            projectAnalytics: { techDistribution: {} },
+            staleNotices: [],
+          },
+        },
+        history: { success: true, data: [] },
+      });
+
+      renderAnalyticsPage();
+
+      expect(await screen.findByText('No analytics data available yet')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Start logging your SQL & Python exercises/i)
+      ).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: 'Log SQL / Python Exercise' });
+      expect(link).toHaveAttribute('href', '/dsa');
+      expect(screen.queryByRole('link', { name: 'Log DSA Problem' })).not.toBeInTheDocument();
+    });
+
     it('6. renders section-level fallback messages when only applications exist and history has < 2 points', async () => {
       stubAnalyticsApis({
         analytics: {
@@ -709,9 +742,10 @@ describe('Analytics page', () => {
         ).toBeGreaterThan(history90CallsBefore);
       });
 
-      // Verify current Analytics.jsx retains DSA chart headings even in Data Analyst domain
-      expect(screen.getByText('DSA Difficulty Distribution')).toBeInTheDocument();
-      expect(screen.getByText('Top DSA Topics Practiced')).toBeInTheDocument();
+      // Verify Analytics chart headings update to Data Analyst practice terminology
+      expect(screen.getByText('Practice Difficulty Distribution')).toBeInTheDocument();
+      expect(screen.getByText('Top Practice Topics')).toBeInTheDocument();
+      expect(screen.queryByText('DSA Difficulty Distribution')).not.toBeInTheDocument();
     });
   });
 });

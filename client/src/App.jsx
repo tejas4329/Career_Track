@@ -5,29 +5,56 @@ import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider } from './context/ThemeContext';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import ServerWakeBanner from './components/common/ServerWakeBanner';
+import ScrollToTop from './components/common/ScrollToTop';
 import AppLayout from './components/AppLayout';
 import ProtectedRoute from './components/ProtectedRoute';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import DSA from './pages/DSA';
-import Projects from './pages/Projects';
-import Applications from './pages/Applications';
-import Jobs from './pages/Jobs';
-import Account from './pages/Account';
-import Skills from './pages/Skills';
-import Goals from './pages/Goals';
-import InterviewPrep from './pages/InterviewPrep';
-import Analytics from './pages/Analytics';
-import NotFound from './pages/NotFound';
+import { routeLoaders } from './utils/routeModules';
 
-const LandingPage = lazy(() => import('./pages/landing/LandingPage'));
+const LandingPage = lazy(routeLoaders['/']);
+const Login = lazy(routeLoaders['/login']);
+const Register = lazy(routeLoaders['/register']);
+const Dashboard = lazy(routeLoaders['/dashboard']);
+const DSA = lazy(routeLoaders['/dsa']);
+const Projects = lazy(routeLoaders['/projects']);
+const Applications = lazy(routeLoaders['/applications']);
+const Resumes = lazy(routeLoaders['/resumes']);
+const Jobs = lazy(routeLoaders['/jobs']);
+const Skills = lazy(routeLoaders['/skills']);
+const Goals = lazy(routeLoaders['/goals']);
+const InterviewPrep = lazy(routeLoaders['/interview']);
+const Analytics = lazy(routeLoaders['/analytics']);
+const Account = lazy(routeLoaders['/account']);
+const NotFound = lazy(() => import('./pages/NotFound'));
 
-const PageBoundary = ({ children }) => {
+const RouteFallback = ({ fullScreen = false }) => (
+  <div
+    className={
+      fullScreen
+        ? 'min-h-screen bg-[#F4F7FB] dark:bg-[#0B1120] flex items-center justify-center'
+        : 'relative min-h-[45vh] w-full'
+    }
+    aria-busy="true"
+    aria-label="Loading view"
+  >
+    {fullScreen ? (
+      <div className="w-8 h-8 rounded-full border-2 border-[#0EA5E9] border-t-transparent animate-spin" />
+    ) : (
+      <div className="sticky top-0 left-0 right-0 h-0.5 overflow-hidden bg-sky-100/70 dark:bg-sky-950/60">
+        <div className="h-full w-1/2 bg-gradient-to-r from-[#0EA5E9] via-[#38BDF8] to-[#0284C7] ct-route-bar" />
+      </div>
+    )}
+  </div>
+);
+
+const PageBoundary = ({ children, fullScreen = false }) => {
   const { pathname } = useLocation();
   return (
     <ErrorBoundary key={pathname} scope="page">
-      {children}
+      <Suspense fallback={<RouteFallback fullScreen={fullScreen} />}>
+        <div key={pathname} className="ct-page-enter">
+          {children}
+        </div>
+      </Suspense>
     </ErrorBoundary>
   );
 };
@@ -36,17 +63,7 @@ const HomeRedirect = () => {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (user) return <Navigate to="/dashboard" replace />;
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-[#6c5ce7] border-t-transparent animate-spin" />
-        </div>
-      }
-    >
-      <LandingPage />
-    </Suspense>
-  );
+  return <LandingPage />;
 };
 
 function App() {
@@ -56,12 +73,13 @@ function App() {
         <AuthProvider>
           <ToastProvider>
             <Router>
-              <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans selection:bg-indigo-600 selection:text-white">
+              <ScrollToTop />
+              <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 font-sans selection:bg-[#0EA5E9] selection:text-white">
                 <ServerWakeBanner />
                 <Routes>
-                  <Route path="/" element={<PageBoundary><HomeRedirect /></PageBoundary>} />
-                  <Route path="/login" element={<PageBoundary><Login /></PageBoundary>} />
-                  <Route path="/register" element={<PageBoundary><Register /></PageBoundary>} />
+                  <Route path="/" element={<PageBoundary fullScreen><HomeRedirect /></PageBoundary>} />
+                  <Route path="/login" element={<PageBoundary fullScreen><Login /></PageBoundary>} />
+                  <Route path="/register" element={<PageBoundary fullScreen><Register /></PageBoundary>} />
 
                   {/* Protected Routes wrapped in AppLayout */}
                   <Route element={<ProtectedRoute />}>
@@ -70,6 +88,7 @@ function App() {
                       <Route path="/dsa"          element={<PageBoundary><DSA /></PageBoundary>} />
                       <Route path="/projects"     element={<PageBoundary><Projects /></PageBoundary>} />
                       <Route path="/applications" element={<PageBoundary><Applications /></PageBoundary>} />
+                      <Route path="/resumes"      element={<PageBoundary><Resumes /></PageBoundary>} />
                       <Route path="/jobs"         element={<PageBoundary><Jobs /></PageBoundary>} />
                       <Route path="/skills"       element={<PageBoundary><Skills /></PageBoundary>} />
                       <Route path="/goals"        element={<PageBoundary><Goals /></PageBoundary>} />

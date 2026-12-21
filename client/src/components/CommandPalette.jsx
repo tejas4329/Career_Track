@@ -22,6 +22,7 @@ import {
   CornerDownLeft,
   X,
   GraduationCap,
+  FileText,
 } from 'lucide-react';
 
 const CommandPalette = ({ isOpen, setIsOpen }) => {
@@ -70,6 +71,17 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
       badgeColor: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
       keywords: ['job', 'application', 'apply', 'company', 'interview', 'add'],
       perform: () => navigate('/applications?action=add'),
+    },
+    {
+      id: 'action-resume',
+      category: 'Quick Actions',
+      title: 'Add Resume to Vault',
+      subtitle: 'Upload a PDF or save a tailored resume link by domain',
+      icon: Plus,
+      badge: 'Action',
+      badgeColor: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
+      keywords: ['resume', 'cv', 'vault', 'pdf', 'upload', 'add'],
+      perform: () => navigate('/resumes?action=add'),
     },
     {
       id: 'action-goal',
@@ -133,6 +145,16 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
       badge: 'Page',
       keywords: ['applications', 'jobs', 'pipeline', 'interviews', 'status'],
       perform: () => navigate('/applications'),
+    },
+    {
+      id: 'page-resumes',
+      category: 'Pages',
+      title: 'Resume Vault',
+      subtitle: 'Store and manage domain-tailored PDFs and resume links',
+      icon: FileText,
+      badge: 'Page',
+      keywords: ['resumes', 'cv', 'vault', 'pdf', 'domains'],
+      perform: () => navigate('/resumes'),
     },
     {
       id: 'page-skills',
@@ -288,9 +310,9 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
       />
 
       {/* Palette Modal */}
-      <div className="relative bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-xl w-full z-10 overflow-hidden ct-modal-pop flex flex-col max-h-[80vh]">
+      <div className="relative bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xl max-w-xl w-full z-10 overflow-hidden ct-modal-pop flex flex-col max-h-[80dvh]">
         {/* Search Input Bar */}
-        <div className="p-3.5 border-b border-slate-200/80 flex items-center gap-3 bg-slate-50/50">
+        <div className="p-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-3 bg-slate-50/50 dark:bg-slate-900/60">
           <Search className="w-5 h-5 text-slate-400 shrink-0 ml-1" />
           <input
             ref={inputRef}
@@ -302,7 +324,7 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
             }}
             onKeyDown={handleKeyDown}
             placeholder="Type a page, command, or action (e.g. 'Add problem')..."
-            className="flex-1 bg-transparent border-none text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:ring-0"
+            className="flex-1 bg-transparent border-none text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-0"
           />
           {query && (
             <button
@@ -346,15 +368,15 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-indigo-50 text-indigo-950 font-medium'
+                      ? 'bg-sky-50 text-sky-950 font-medium'
                       : 'hover:bg-slate-50 text-slate-700'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border transition-colors ${
                         isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          ? 'bg-[#0EA5E9] text-white border-[#0EA5E9]'
                           : 'bg-slate-100 text-slate-500 border-slate-200'
                       }`}
                     >
@@ -366,7 +388,7 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
                           {item.title}
                         </span>
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.2 rounded-md ${
+                          className={`text-[10px] font-semibold px-2 py-0.2 rounded-full ${
                             item.badgeColor || 'bg-slate-100 text-slate-600'
                           }`}
                         >
@@ -381,7 +403,7 @@ const CommandPalette = ({ isOpen, setIsOpen }) => {
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {isSelected && (
-                      <span className="text-[11px] font-semibold text-indigo-600 flex items-center gap-1">
+                      <span className="text-[11px] font-semibold text-[#0284C7] flex items-center gap-1">
                         <span>Select</span>
                         <CornerDownLeft className="w-3 h-3" />
                       </span>

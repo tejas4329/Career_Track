@@ -91,7 +91,7 @@ const MockResultsView = ({ result, onRetake, onViewProgress }) => {
           <button
             type="button"
             onClick={onRetake}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] cursor-pointer shadow-xs"
           >
             <RotateCcw className="w-4 h-4" />
             New Mock Test
@@ -99,7 +99,7 @@ const MockResultsView = ({ result, onRetake, onViewProgress }) => {
           <button
             type="button"
             onClick={onViewProgress}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             My progress
             <ArrowRight className="w-4 h-4" />
@@ -109,7 +109,7 @@ const MockResultsView = ({ result, onRetake, onViewProgress }) => {
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+        <div className="bg-white/95 border border-slate-200/80 rounded-2xl p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)]">
           <p className="text-xs font-medium text-slate-500">Accuracy</p>
           <p className="text-2xl font-bold text-slate-900 mt-1">{result.accuracy ?? result.score}%</p>
           <p className="text-xs text-slate-400 mt-0.5">
@@ -156,7 +156,7 @@ const MockResultsView = ({ result, onRetake, onViewProgress }) => {
                       'Accuracy',
                     ]}
                   />
-                  <Bar dataKey="accuracy" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="accuracy" fill="#0EA5E9" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -214,7 +214,7 @@ const MockResultsView = ({ result, onRetake, onViewProgress }) => {
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="text-xs font-medium text-indigo-600 hover:underline"
+            className="text-xs font-semibold text-[#0284C7] hover:underline cursor-pointer"
           >
             {showAll ? 'Show wrong answers only' : 'Show all questions'}
           </button>

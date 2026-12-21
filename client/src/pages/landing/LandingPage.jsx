@@ -32,7 +32,7 @@ const LandingPage = () => {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen overflow-x-hidden bg-transparent text-slate-900 dark:text-slate-100">
       <LandingNavbar />
       <main>
         <HeroSection onTryDemo={handleTryDemo} demoLoading={demoLoading} />

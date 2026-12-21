@@ -31,6 +31,7 @@ import quizRoutes from './routes/quizRoutes.js';
 import interviewRoutes from './routes/interviewRoutes.js';
 import mockRoutes from './routes/mockRoutes.js';
 import meRoutes from './routes/meRoutes.js';
+import resumeRoutes from './routes/resumeRoutes.js';
 
 import { initSnapshotCron } from './services/snapshotService.js';
 import { initDemoResetCron } from './services/seedService.js';
@@ -113,7 +114,8 @@ export function createApp({ isShuttingDown = () => false } = {}) {
     })
   );
 
-  // Body parsers with strict 100kb limit + NoSQL operator sanitization
+  // Allow up to 3mb JSON payloads strictly for base64 PDF uploads on /api/resumes; enforce 100kb everywhere else
+  app.use('/api/resumes', express.json({ limit: '3mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: true, limit: '100kb' }));
   app.use(cookieParser());
@@ -158,6 +160,7 @@ export function createApp({ isShuttingDown = () => false } = {}) {
   app.use('/api/quizzes', quizRoutes);
   app.use('/api/interview', interviewRoutes);
   app.use('/api/mocks', mockRoutes);
+  app.use('/api/resumes', resumeRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

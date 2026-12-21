@@ -93,6 +93,17 @@ const applicationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    resumeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Resume',
+      default: null,
+      index: true,
+    },
+    resumeTitle: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     interviewRounds: {
       type: [interviewRoundSchema],
       alias: 'rounds',

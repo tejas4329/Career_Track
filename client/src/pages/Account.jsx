@@ -1,21 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import PageHeader from '../components/common/PageHeader';
+import { useTheme } from '../context/ThemeContext';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import NetworkErrorState from '../components/common/NetworkErrorState';
+import ProfilePhotoModal from '../components/common/ProfilePhotoModal';
 import { SkeletonCard } from '../components/common/Skeleton';
 import { useToast } from '../context/ToastContext';
 import {
   User as UserIcon,
   Mail,
-  Target,
-  FileText,
-  Globe,
   Award,
+  Layers,
+  GraduationCap,
+  Landmark,
+  Eye,
   Plus,
   Edit2,
+  Pencil,
+  Camera,
   Trash2,
   ExternalLink,
   Save,
@@ -28,6 +32,20 @@ import {
   RotateCcw,
   Download,
   AlertTriangle,
+  SlidersHorizontal,
+  History,
+  Zap,
+  FileText,
+  ArrowRight,
+  CheckCircle2,
+  TrendingUp,
+  Trophy,
+  Sun,
+  Moon,
+  Monitor,
+  Code2,
+  Briefcase,
+  Globe,
 } from 'lucide-react';
 
 import { DOMAIN_OPTIONS, getDomain } from '../config/domains';
@@ -39,18 +57,81 @@ import {
   getProfileSaveToastMessage,
 } from '../utils/profileDomain';
 
+const getCertificationType = (cert) => {
+  const haystack = `${cert?.organization || ''} ${cert?.name || ''}`;
+  return /\b(university|institute|college|iit|nit|iiit|mit|stanford|harvard|academy)\b/i.test(
+    haystack
+  )
+    ? 'university'
+    : 'course';
+};
+
+const formatCertIssueDate = (dateInput) => {
+  if (!dateInput) return '';
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
 const TABS = [
-  { id: 'profile',  label: 'Profile',  icon: UserIcon },
+  { id: 'profile', label: 'Profile', icon: UserIcon },
   { id: 'security', label: 'Security', icon: ShieldCheck },
+  { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
+  { id: 'activity', label: 'Activity', icon: History },
 ];
+
+const ReadinessDonut = ({ score = 0, size = 104 }) => {
+  const clamped = Math.max(0, Math.min(100, Number(score) || 0));
+  const stroke = 9;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (clamped / 100) * circumference;
+
+  return (
+    <div
+      className="relative inline-flex items-center justify-center shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="rgba(255,255,255,0.14)"
+          strokeWidth={stroke}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="#10B981"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          className="transition-all duration-500"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-2xl font-extrabold text-white leading-none">{clamped}%</span>
+      </div>
+    </div>
+  );
+};
 
 const Account = () => {
   const { user: authUser, updateUser, refreshUser, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // derive active tab from URL (?tab=security) or default to 'profile'
   const tabParam = searchParams.get('tab');
   const activeTab = TABS.find((t) => t.id === tabParam)?.id ?? 'profile';
 
@@ -58,11 +139,19 @@ const Account = () => {
     setSearchParams({ tab: id }, { replace: true });
   };
 
-  // ── Profile tab state ──────────────────────────────────────────────────────
+  // ── Profile & Readiness state ──────────────────────────────────────────────
   const [profile, setProfile] = useState(null);
+  const [readiness, setReadiness] = useState(null);
+  const [activities, setActivities] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [profileErrors, setProfileErrors] = useState({});
+  const [isEditingPersonal, setIsEditingPersonal] = useState(false);
+  const [isEditingCareer, setIsEditingCareer] = useState(false);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+  const [savingPhoto, setSavingPhoto] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -94,16 +183,44 @@ const Account = () => {
   const [deleteCertConfirmId, setDeleteCertConfirmId] = useState(null);
   const [certErrors, setCertErrors] = useState({});
   const [certFormData, setCertFormData] = useState({
-    name: '', organization: '',
+    name: '',
+    organization: '',
     issueDate: new Date().toISOString().split('T')[0],
-    credentialUrl: '', relatedSkills: '',
+    credentialUrl: '',
+    relatedSkills: '',
   });
+  const [certFilter, setCertFilter] = useState('all');
 
   const demoEmails = ['demo@careertrack.dev', 'analyst@careertrack.dev'];
-  const currentUser = authUser || profile;
+  const currentUser = profile ? { ...authUser, ...profile } : authUser;
   const isDemoUser =
     demoEmails.includes((authUser?.email || '').toLowerCase()) ||
     demoEmails.includes((profile?.email || '').toLowerCase());
+
+  const fetchReadinessSummary = async () => {
+    try {
+      const res = await API.get('/readiness');
+      if (res?.data?.success) {
+        setReadiness(res.data.data);
+      }
+    } catch {
+      // Non-blocking readiness widget fallback
+    }
+  };
+
+  const fetchActivities = async () => {
+    try {
+      setActivityLoading(true);
+      const res = await API.get('/activity?limit=15');
+      if (res?.data?.success) {
+        setActivities(res.data.data || []);
+      }
+    } catch {
+      // Non-blocking activity feed fallback
+    } finally {
+      setActivityLoading(false);
+    }
+  };
 
   const fetchProfile = async () => {
     try {
@@ -115,6 +232,7 @@ const Account = () => {
         setProfile(d);
         if (updateUser) updateUser(d);
         setFormData(buildProfileFormData(d));
+        fetchReadinessSummary();
       }
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to fetch profile';
@@ -125,7 +243,15 @@ const Account = () => {
     }
   };
 
-  useEffect(() => { fetchProfile(); }, []);
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'activity' && activities.length === 0) {
+      fetchActivities();
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     if (!authUser) return;
@@ -159,7 +285,11 @@ const Account = () => {
     if (profileSubmitting) return;
 
     const savedUser = authUser || profile;
-    if (!hasProfileFormChanges(formData, savedUser)) return;
+    if (!hasProfileFormChanges(formData, savedUser)) {
+      setIsEditingPersonal(false);
+      setIsEditingCareer(false);
+      return;
+    }
     if (!validateProfile()) return;
 
     const previousDomain = resolveUserDomainKey(savedUser);
@@ -175,7 +305,12 @@ const Account = () => {
         linkedinUrl: formData.linkedinUrl,
         resumeUrl: formData.resumeUrl,
         targets: {
-          dsaProblems: Number(formData.dsaTarget) > 0 ? Number(formData.dsaTarget) : (formData.domain === 'data_analyst' ? 100 : 150),
+          dsaProblems:
+            Number(formData.dsaTarget) > 0
+              ? Number(formData.dsaTarget)
+              : formData.domain === 'data_analyst'
+              ? 100
+              : 150,
         },
       };
       const res = await API.patch('/me', payload);
@@ -184,13 +319,54 @@ const Account = () => {
         if (updateUser) updateUser(updatedUser);
         setProfile(updatedUser);
         setFormData(buildProfileFormData(updatedUser));
-        toast.success(getProfileSaveToastMessage(previousDomain, updatedUser));
+        setIsEditingPersonal(false);
+        setIsEditingCareer(false);
+        fetchReadinessSummary();
+
+        const toastMsg = getProfileSaveToastMessage(previousDomain, updatedUser);
+        toast.success(toastMsg);
       }
     } catch (err) {
       setFormData((prev) => rollbackDomainFields(prev, savedUser));
       toast.error(err.response?.data?.message || 'Failed to update profile');
     } finally {
       setProfileSubmitting(false);
+    }
+  };
+
+  const handleSavePhoto = async (avatarUrl) => {
+    try {
+      setSavingPhoto(true);
+      const res = await API.patch('/me', { avatarUrl });
+      if (res.data.success) {
+        const updatedUser = res.data.data;
+        if (updateUser) updateUser(updatedUser);
+        setProfile(updatedUser);
+        setIsPhotoModalOpen(false);
+        toast.success('Profile picture updated!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save profile picture');
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    try {
+      setSavingPhoto(true);
+      const res = await API.patch('/me', { avatarUrl: '' });
+      if (res.data.success) {
+        const updatedUser = res.data.data;
+        if (updateUser) updateUser(updatedUser);
+        setProfile(updatedUser);
+        setIsPhotoModalOpen(false);
+        toast.success('Profile picture removed!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to remove profile picture');
+    } finally {
+      setSavingPhoto(false);
     }
   };
 
@@ -215,7 +391,13 @@ const Account = () => {
   const handleOpenAddCert = () => {
     setEditingCert(null);
     setCertErrors({});
-    setCertFormData({ name: '', organization: '', issueDate: new Date().toISOString().split('T')[0], credentialUrl: '', relatedSkills: '' });
+    setCertFormData({
+      name: '',
+      organization: '',
+      issueDate: new Date().toISOString().split('T')[0],
+      credentialUrl: '',
+      relatedSkills: '',
+    });
     setIsCertModalOpen(true);
   };
 
@@ -223,9 +405,9 @@ const Account = () => {
     setEditingCert(cert);
     setCertErrors({});
     setCertFormData({
-      name:          cert.name,
-      organization:  cert.organization,
-      issueDate:     cert.issueDate ? new Date(cert.issueDate).toISOString().split('T')[0] : '',
+      name: cert.name,
+      organization: cert.organization,
+      issueDate: cert.issueDate ? new Date(cert.issueDate).toISOString().split('T')[0] : '',
       credentialUrl: cert.credentialUrl || '',
       relatedSkills: Array.isArray(cert.relatedSkills) ? cert.relatedSkills.join(', ') : '',
     });
@@ -252,7 +434,10 @@ const Account = () => {
       const payload = {
         ...certFormData,
         relatedSkills: certFormData.relatedSkills
-          ? certFormData.relatedSkills.split(',').map((s) => s.trim()).filter(Boolean)
+          ? certFormData.relatedSkills
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
           : [],
       };
       if (editingCert) {
@@ -294,7 +479,9 @@ const Account = () => {
   const savedEmail = (currentUser?.email || '').trim();
   const emailInputValue = emailDraft ?? savedEmail;
   const normalizedEmailInput = emailInputValue.trim().toLowerCase();
-  const isEmailChange = Boolean(normalizedEmailInput && normalizedEmailInput !== savedEmail.toLowerCase());
+  const isEmailChange = Boolean(
+    normalizedEmailInput && normalizedEmailInput !== savedEmail.toLowerCase()
+  );
 
   const validateEmailChange = () => {
     const errs = {};
@@ -321,11 +508,10 @@ const Account = () => {
 
     try {
       setEmailLoading(true);
-      const payload = { email: normalizedEmailInput };
-      if (isEmailChange) {
-        payload.currentPassword = emailCurrentPassword;
-      }
-      const res = await API.put('/settings', payload);
+      const res = await API.put('/settings', {
+        email: normalizedEmailInput,
+        currentPassword: emailCurrentPassword,
+      });
       if (res.data.success) {
         const updated = res.data.data || {};
         const nextEmail = updated.email || normalizedEmailInput;
@@ -443,16 +629,62 @@ const Account = () => {
 
   const getInitials = (name) => {
     if (!name) return 'CT';
-    const parts = name.trim().split(' ');
-    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+    const parts = name.trim().split(/\s+/);
+    return parts.length >= 2
+      ? (parts[0][0] + parts[1][0]).toUpperCase()
+      : name.slice(0, 2).toUpperCase();
   };
 
   const certs = profile?.certifications || [];
+  const courseCount = certs.filter((c) => getCertificationType(c) === 'course').length;
+  const universityCount = certs.length - courseCount;
+  const latestCertYear = certs.reduce((latest, cert) => {
+    if (!cert.issueDate) return latest;
+    const yr = new Date(cert.issueDate).getFullYear();
+    return Number.isFinite(yr) && yr > latest ? yr : latest;
+  }, 0);
+  const filteredCerts =
+    certFilter === 'all' ? certs : certs.filter((c) => getCertificationType(c) === certFilter);
+
+  const profileCompletion = useMemo(() => {
+    const checks = [
+      Boolean(currentUser?.name?.trim()),
+      Boolean(currentUser?.email?.trim()),
+      Boolean(currentUser?.bio?.trim()),
+      Boolean(currentUser?.githubUrl?.trim()),
+      Boolean(currentUser?.linkedinUrl?.trim()),
+      Boolean(currentUser?.resumeUrl?.trim()),
+      certs.length > 0,
+    ];
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  }, [currentUser, certs.length]);
+
+  const domainInfo = getDomain(resolveUserDomainKey(currentUser));
+  const readinessScore = Math.round(readiness?.overallScore ?? 0);
+
+  const readinessHighlights = useMemo(() => {
+    if (!readiness?.breakdown) {
+      return [
+        'Track practice sheets cleanly',
+        'Showcase verified projects',
+        'Sync domain skill evidence',
+      ];
+    }
+    const entries = [
+      { label: 'Active coding & sheet practice', score: readiness.breakdown.dsa ?? 0 },
+      { label: 'Strong portfolio project coverage', score: readiness.breakdown.projects ?? 0 },
+      { label: 'Real job application momentum', score: readiness.breakdown.applications ?? 0 },
+      { label: 'Core domain skill evidence', score: readiness.breakdown.skills ?? 0 },
+    ];
+    return [...entries]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map((e) => e.label);
+  }, [readiness]);
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <PageHeader title="Account" subtitle="Manage your profile, links, certifications, and security settings." />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <SkeletonCard />
         <SkeletonCard />
       </div>
@@ -461,355 +693,881 @@ const Account = () => {
 
   if (loadError && !profile) {
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <PageHeader title="Account" subtitle="Manage your profile, links, certifications, and security settings." />
-        <NetworkErrorState title="Could not load your account" message={loadError} onRetry={fetchProfile} />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <NetworkErrorState
+          title="Could not load your account"
+          message={loadError}
+          onRetry={fetchProfile}
+        />
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Page Header */}
-      <PageHeader
-        title="Account"
-        subtitle="Manage your profile, links, certifications, and security settings."
-      />
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* ── Top Dark Navy-Azure Profile Hero Banner ── */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#0B2347] to-[#0E3A6E] text-white p-6 sm:p-8 shadow-md ct-app-card-enter">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 rounded-full bg-sky-400/20 blur-3xl"
+        />
 
-      {/* Avatar + name summary */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-600 text-white font-bold text-xl flex items-center justify-center shadow-xs shrink-0">
-              {getInitials(currentUser?.name)}
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+            <div className="relative shrink-0">
+              <div className="w-20 h-20 rounded-full overflow-hidden bg-gradient-to-br from-[#0EA5E9] to-[#0284C7] text-white font-extrabold text-2xl flex items-center justify-center shadow-lg ring-4 ring-white/15">
+                {currentUser?.avatarUrl ? (
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt={`${currentUser?.name || 'User'} profile`}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  getInitials(currentUser?.name)
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPhotoModalOpen(true)}
+                aria-label="Change profile photo"
+                className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-white text-[#0284C7] hover:bg-sky-50 shadow-sm flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+
+            <div className="space-y-1.5">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 {currentUser?.name || 'Student Candidate'}
-              </h2>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                <span className="font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                  {getDomain(resolveUserDomainKey(currentUser)).name}
-                </span>
-                <span className="flex items-center gap-1">
-                  <Mail className="w-3.5 h-3.5 text-slate-500" />
-                  {currentUser?.email}
-                </span>
+              </h1>
+              <p className="text-xs sm:text-sm text-sky-200 font-medium">
+                {domainInfo.name} • {currentUser?.targetRole || 'Placement Candidate'}
+              </p>
+              <div className="inline-flex items-center gap-2 text-xs text-slate-300">
+                <Mail className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span>{currentUser?.email}</span>
               </div>
             </div>
           </div>
+
+          <div className="hidden lg:flex items-center gap-6 pr-2 border-l border-white/15 pl-8">
+            <p className="text-sm italic font-medium text-sky-100/90 tracking-wide">
+              &ldquo;Build. Learn. Grow.&rdquo;
+            </p>
+          </div>
         </div>
+      </section>
+
+      {/* ── Navigation Pills (Profile | Security | Preferences | Activity) ── */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        {TABS.map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => switchTab(id)}
+              aria-selected={active}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
+                active
+                  ? 'bg-[#0369A1] border-[#0369A1] text-white shadow-xs shadow-sky-600/20'
+                  : 'bg-white dark:bg-[#131B2E] border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-sky-200 hover:bg-sky-50/40'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Navigation tabs */}
-      <div className="flex border-b border-slate-200 gap-2">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            onClick={() => switchTab(id)}
-            aria-selected={activeTab === id}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-              activeTab === id
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-            }`}
-          >
-            <Icon className="w-4 h-4" />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Profile tab ──────────────────────────────────────────────────────── */}
+      {/* ── Profile Tab ──────────────────────────────────────────────────────── */}
       {activeTab === 'profile' && (
-        <div className="space-y-6">
-          {/* Profile details form */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center gap-2 pb-4 border-b border-slate-100">
-              <UserIcon className="w-4 h-4 text-indigo-600" />
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Personal Information</h3>
-                <p className="text-xs text-slate-600 mt-0.5">Your core candidate profile and primary target role</p>
-              </div>
-            </div>
-
-            <form onSubmit={handleProfileSubmit} className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) => {
-                      setFormData({ ...formData, name: e.target.value });
-                      if (profileErrors.name) setProfileErrors({ ...profileErrors, name: '' });
-                    }}
-                    placeholder="Your Full Name"
-                    className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
-                      profileErrors.name
-                        ? 'border-rose-400 focus-visible:ring-rose-500'
-                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
-                    }`}
-                  />
-                  {profileErrors.name && (
-                    <p className="text-xs text-rose-600 mt-1 font-medium">{profileErrors.name}</p>
-                  )}
+        <div key="tab-profile" className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start ct-section-enter">
+          {/* Left Column: Personal Info + Career Details + Certifications */}
+          <div className="xl:col-span-8 space-y-6">
+            {/* 1. Personal Information Card */}
+            <section className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-400 flex items-center justify-center shrink-0">
+                    <UserIcon className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      Personal Information
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Your basic details
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    disabled
-                    value={formData.email}
-                    className="w-full bg-slate-100/70 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-500 cursor-not-allowed outline-none"
-                  />
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Need to change your login email? Update it in the{' '}
+                <button
+                  type="button"
+                  onClick={() => setIsEditingPersonal((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-slate-900 hover:bg-sky-50 text-slate-700 dark:text-slate-200 hover:text-[#0284C7] border border-slate-200/90 dark:border-slate-700 transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{isEditingPersonal ? 'Close Edit' : 'Edit Profile'}</span>
+                </button>
+              </div>
+
+              {!isEditingPersonal ? (
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center pt-1">
+                  {/* Avatar Tile */}
+                  <div className="md:col-span-3 flex flex-col items-center justify-center gap-2">
+                    <div className="relative">
+                      <div className="w-20 h-20 rounded-full overflow-hidden bg-gradient-to-br from-[#0EA5E9] to-[#0284C7] text-white font-extrabold text-2xl flex items-center justify-center shadow-sm">
+                        {currentUser?.avatarUrl ? (
+                          <img
+                            src={currentUser.avatarUrl}
+                            alt={`${currentUser?.name || 'User'} avatar`}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          getInitials(currentUser?.name)
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsPhotoModalOpen(true)}
+                        aria-label="Upload or crop profile picture"
+                        className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-[#0284C7] flex items-center justify-center shadow-xs cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => switchTab('security')}
-                      className="text-indigo-600 hover:underline font-semibold cursor-pointer"
+                      onClick={() => setIsPhotoModalOpen(true)}
+                      className="text-xs font-semibold text-[#0284C7] dark:text-sky-400 hover:underline cursor-pointer"
                     >
-                      Security tab
+                      Change Photo
                     </button>
-                    .
+                  </div>
+
+                  {/* Clean Details Table */}
+                  <div className="md:col-span-5 space-y-2.5 text-xs sm:text-sm">
+                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100 dark:border-slate-800/80">
+                      <span className="text-slate-500 dark:text-slate-400">Full Name</span>
+                      <span className="font-semibold text-slate-900 dark:text-white text-right">
+                        {currentUser?.name || '—'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100 dark:border-slate-800/80">
+                      <span className="text-slate-500 dark:text-slate-400">Email Address</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 text-right truncate max-w-[180px]">
+                        {currentUser?.email || '—'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100 dark:border-slate-800/80">
+                      <span className="text-slate-500 dark:text-slate-400">Career Domain</span>
+                      <span className="font-semibold text-[#0284C7] dark:text-sky-400 text-right">
+                        {domainInfo.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-1">
+                      <span className="text-slate-500 dark:text-slate-400">Target Role</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 text-right">
+                        {currentUser?.targetRole || domainInfo.name}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Profile Complete Widget */}
+                  <div className="md:col-span-4 rounded-2xl bg-sky-50/75 dark:bg-sky-500/10 border border-sky-200/70 dark:border-sky-500/30 p-4 text-center space-y-2">
+                    <div className="w-9 h-9 rounded-xl bg-amber-100/90 dark:bg-amber-500/20 text-amber-600 flex items-center justify-center mx-auto">
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
+                      {profileCompletion}%
+                    </p>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Profile Complete
+                    </p>
+                    <div className="h-2 rounded-full bg-white dark:bg-slate-800 overflow-hidden border border-sky-100 dark:border-slate-700">
+                      <div
+                        className="h-full rounded-full bg-[#0284C7] transition-all duration-500"
+                        style={{ width: `${profileCompletion}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleProfileSubmit} className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Full Name *
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.name}
+                        onChange={(e) => {
+                          setFormData({ ...formData, name: e.target.value });
+                          if (profileErrors.name) setProfileErrors({ ...profileErrors, name: '' });
+                        }}
+                        placeholder="Your Full Name"
+                        className={`w-full bg-slate-50 dark:bg-slate-900 border rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:bg-white outline-none ${
+                          profileErrors.name
+                            ? 'border-rose-400'
+                            : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
+                        }`}
+                      />
+                      {profileErrors.name && (
+                        <p className="text-xs text-rose-600 mt-1 font-medium">{profileErrors.name}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        {formData.domain === 'data_analyst'
+                          ? 'Practice Target (SQL & Python)'
+                          : 'DSA Target (Problems)'}
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000"
+                        value={formData.dsaTarget}
+                        onChange={(e) => setFormData({ ...formData, dsaTarget: e.target.value })}
+                        placeholder={formData.domain === 'data_analyst' ? 'e.g. 100' : 'e.g. 150'}
+                        aria-label="Set practice target problems"
+                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#0EA5E9] outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                      Career Domain & Target Role
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {DOMAIN_OPTIONS.map((opt) => {
+                        const isSelected = formData.domain === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                domain: opt.key,
+                                targetRole: opt.name,
+                                dsaTarget:
+                                  prev.domain !== opt.key
+                                    ? opt.key === 'data_analyst'
+                                      ? 100
+                                      : 150
+                                    : prev.dsaTarget,
+                              }))
+                            }
+                            className={`flex flex-col text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                              isSelected
+                                ? 'border-[#0EA5E9] bg-sky-50/70 dark:bg-sky-500/15 text-sky-950 dark:text-white ring-1 ring-[#0EA5E9]'
+                                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200'
+                            }`}
+                          >
+                            <span className="text-sm font-bold">{opt.name}</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {opt.description}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData(buildProfileFormData(currentUser));
+                        setIsEditingPersonal(false);
+                      }}
+                      className="px-4 py-2 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={profileSubmitting}
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {profileSubmitting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5" />
+                      )}
+                      <span>{profileSubmitting ? 'Saving…' : 'Save Profile'}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
+
+            {/* 2. Career, Bio & Portfolio Links Card */}
+            <section className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-400 flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      Career &amp; Portfolio Details
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Your placement background, summary, and external links
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsEditingCareer((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-slate-900 hover:bg-sky-50 text-slate-700 dark:text-slate-200 hover:text-[#0284C7] border border-slate-200/90 dark:border-slate-700 transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{isEditingCareer ? 'Close' : 'Update Details'}</span>
+                </button>
+              </div>
+
+              {!isEditingCareer ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                    <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                      <Briefcase className="w-4 h-4 text-[#0284C7] mt-0.5 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Target Track
+                        </p>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                          {domainInfo.name}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                      <Code2 className="w-4 h-4 text-[#0284C7] mt-0.5 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Practice Goal
+                        </p>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                          {currentUser?.targets?.dsaProblems ||
+                            (domainInfo.key === 'data_analyst' ? 100 : 150)}{' '}
+                          Problems
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                      <Globe className="w-4 h-4 text-[#0284C7] mt-0.5 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Portfolio Links
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          {currentUser?.githubUrl && (
+                            <a
+                              href={currentUser.githubUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-semibold text-[#0284C7] hover:underline inline-flex items-center gap-0.5"
+                            >
+                              GitHub <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {currentUser?.linkedinUrl && (
+                            <a
+                              href={currentUser.linkedinUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-semibold text-[#0284C7] hover:underline inline-flex items-center gap-0.5"
+                            >
+                              LinkedIn <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {!currentUser?.githubUrl && !currentUser?.linkedinUrl && (
+                            <span className="text-xs text-slate-400">None added</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {currentUser?.bio && (
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 bg-slate-50/60 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-3.5 leading-relaxed">
+                      {currentUser.bio}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={handleProfileSubmit} className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                      Bio / Summary
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={formData.bio}
+                      onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                      placeholder="Tell recruiters about yourself and your technical interests..."
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#0EA5E9] outline-none resize-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    {[
+                      { key: 'githubUrl', label: 'GitHub URL', placeholder: 'https://github.com/…' },
+                      { key: 'linkedinUrl', label: 'LinkedIn URL', placeholder: 'https://linkedin.com/in/…' },
+                      { key: 'resumeUrl', label: 'Resume URL', placeholder: 'https://drive.google.com/…' },
+                    ].map(({ key, label, placeholder }) => (
+                      <div key={key}>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                          {label}
+                        </label>
+                        <input
+                          type="url"
+                          value={formData[key]}
+                          onChange={(e) => {
+                            setFormData({ ...formData, [key]: e.target.value });
+                            if (profileErrors[key]) setProfileErrors({ ...profileErrors, [key]: '' });
+                          }}
+                          placeholder={placeholder}
+                          className={`w-full bg-slate-50 dark:bg-slate-900 border rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white outline-none ${
+                            profileErrors[key]
+                              ? 'border-rose-400'
+                              : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
+                          }`}
+                        />
+                        {profileErrors[key] && (
+                          <p className="text-xs text-rose-600 mt-1 font-medium">{profileErrors[key]}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData(buildProfileFormData(currentUser));
+                        setIsEditingCareer(false);
+                      }}
+                      className="px-4 py-2 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={profileSubmitting}
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {profileSubmitting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5" />
+                      )}
+                      <span>{profileSubmitting ? 'Saving…' : 'Save Career Details'}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
+
+            {/* 3. Certifications Showcase */}
+            <section className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-5">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200/80 dark:border-sky-500/30 flex items-center justify-center text-[#0284C7] dark:text-sky-400 shrink-0 shadow-2xs">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                        Certifications
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Showcase your verified learning and skill development.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenAddCert}
+                    aria-label="Add certification"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white shadow-xs shadow-sky-500/20 transition-colors cursor-pointer shrink-0 ml-auto whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Certification</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100/80 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                    {[
+                      { key: 'all', label: `All (${certs.length})` },
+                      { key: 'course', label: `Course (${courseCount})` },
+                      { key: 'university', label: `University (${universityCount})` },
+                    ].map((tab) => {
+                      const active = certFilter === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setCertFilter(tab.key)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#0369A1] text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 rounded-2xl bg-slate-50/80 dark:bg-slate-900/55 border border-slate-200/75 dark:border-slate-800 p-4 sm:px-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-400 flex items-center justify-center shrink-0">
+                    <Layers className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white leading-none">
+                      {certs.length}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
+                      Total Certificates
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-400 flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white leading-none">
+                      {courseCount}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
+                      Course Certs
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100/80 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Landmark className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white leading-none">
+                      {universityCount}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
+                      University Certs
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-400 flex items-center justify-center shrink-0">
+                    <Calendar className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white leading-none">
+                      {latestCertYear || '—'}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Latest Earned
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {certs.length === 0 ? (
+                <div className="text-center py-10 text-slate-600 dark:text-slate-400 text-xs rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
+                  <Award className="w-9 h-9 text-slate-400 mx-auto mb-2.5" />
+                  <p className="font-semibold text-sm text-slate-800 dark:text-slate-200">
+                    No certifications added yet
+                  </p>
+                  <p className="mt-1">
+                    Click &quot;Add Certification&quot; to showcase verified course and university credentials.
+                  </p>
+                </div>
+              ) : filteredCerts.length === 0 ? (
+                <div className="text-center py-10 text-slate-600 dark:text-slate-400 text-xs rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <p className="font-semibold text-sm text-slate-800 dark:text-slate-200">
+                    No {certFilter === 'university' ? 'University' : 'Course'} certifications found
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCertFilter('all')}
+                    className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sky-50 text-[#0284C7] border border-sky-200 hover:bg-sky-100 cursor-pointer"
+                  >
+                    Show All Certifications
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredCerts.map((cert) => {
+                    const certType = getCertificationType(cert);
+                    const isUniversity = certType === 'university';
+                    const formattedDate = formatCertIssueDate(cert.issueDate);
+
+                    return (
+                      <article
+                        key={cert._id}
+                        className="p-5 rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-[#0F172A]/70 hover:border-sky-200/90 dark:hover:border-sky-500/40 shadow-xs ct-card-hover flex flex-col justify-between space-y-4 transition-all"
+                      >
+                        <div className="space-y-3.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div
+                                className={`w-11 h-11 rounded-xl flex items-center justify-center text-white shrink-0 shadow-xs ${
+                                  isUniversity ? 'bg-emerald-600' : 'bg-[#0284C7]'
+                                }`}
+                              >
+                                {isUniversity ? (
+                                  <Landmark className="w-5 h-5" />
+                                ) : (
+                                  <GraduationCap className="w-5 h-5" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className="font-bold text-[15px] text-slate-900 dark:text-white leading-snug">
+                                  {cert.name}
+                                </h4>
+                                <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+                                  <span className="truncate font-medium">{cert.organization}</span>
+                                  {cert.credentialUrl && (
+                                    <a
+                                      href={cert.credentialUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-slate-400 hover:text-[#0284C7] transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] rounded"
+                                      title="Verify credential"
+                                      aria-label={`Verify credential for ${cert.name}`}
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+                                isUniversity
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30'
+                                  : 'bg-sky-50 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-300 border-sky-200/80 dark:border-sky-500/30'
+                              }`}
+                            >
+                              {isUniversity ? 'University' : 'Course'}
+                            </span>
+                          </div>
+
+                          {formattedDate && (
+                            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>Issued on: {formattedDate}</span>
+                            </div>
+                          )}
+
+                          {cert.relatedSkills?.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {cert.relatedSkills.map((sk, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-2.5 py-0.5 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700"
+                                >
+                                  {sk}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                          {cert.credentialUrl ? (
+                            <a
+                              href={cert.credentialUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#0284C7] dark:hover:text-sky-400 transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-[#0284C7] dark:text-sky-400" />
+                              <span>View Credential</span>
+                              <ExternalLink className="w-3 h-3 text-slate-400" />
+                            </a>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>No credential link</span>
+                            </span>
+                          )}
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditCert(cert)}
+                              className="p-1.5 text-slate-500 hover:text-[#0284C7] hover:bg-sky-50 dark:hover:bg-sky-500/15 rounded-full transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+                              title="Edit certification"
+                              aria-label={`Edit ${cert.name}`}
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteCertConfirmId(cert._id)}
+                              className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 rounded-full transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                              title="Delete certification"
+                              aria-label={`Delete ${cert.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right Column: Dark Placement Readiness + Quick Actions */}
+          <div className="xl:col-span-4 space-y-6">
+            {/* Dark Navy-Azure Placement Readiness Card */}
+            <aside className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#0B2347] to-[#0E3A6E] text-white p-6 shadow-md space-y-5">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -bottom-10 w-40 h-40 rounded-full bg-sky-400/20 blur-2xl"
+              />
+
+              <div className="relative z-10 flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-sky-300" />
+                <h2 className="text-base font-bold text-white">Placement Readiness</h2>
+              </div>
+
+              <div className="relative z-10 flex items-center gap-4">
+                <ReadinessDonut score={readinessScore} />
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-white">
+                    {readinessScore >= 60
+                      ? "You're on track!"
+                      : readinessScore >= 30
+                      ? 'Building momentum!'
+                      : 'Getting started'}
+                  </p>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Weighted across {domainInfo.name} practice, projects, applications, and skills.
                   </p>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
-                  Career Domain & Target Role
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {DOMAIN_OPTIONS.map((opt) => {
-                    const isSelected = formData.domain === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            domain: opt.key,
-                            targetRole: opt.name,
-                            dsaTarget: prev.domain !== opt.key ? (opt.key === 'data_analyst' ? 100 : 150) : prev.dsaTarget,
-                          }))
-                        }
-                        className={`flex flex-col text-left p-3.5 rounded-xl border transition-all ${
-                          isSelected
-                            ? 'border-indigo-600 bg-indigo-50/70 text-indigo-950 shadow-sm ring-1 ring-indigo-500'
-                            : 'border-slate-200 bg-slate-50 hover:bg-slate-100/70 text-slate-800'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="text-sm font-bold">{opt.name}</span>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              isSelected ? 'border-indigo-600 bg-indigo-600' : 'border-slate-300 bg-white'
-                            }`}
-                          >
-                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                          </span>
-                        </div>
-                        <span className="text-xs text-slate-500 mt-1">{opt.description}</span>
-                      </button>
-                    );
-                  })}
+              <div className="relative z-10 flex items-end justify-between gap-3 pt-1">
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-sky-200">Key Highlights</p>
+                  <ul className="space-y-1.5 text-xs text-slate-200">
+                    {readinessHighlights.map((hl) => (
+                      <li key={hl} className="flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>{hl}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                  {formData.domain === 'data_analyst' ? 'Practice Target (SQL & Python Exercises)' : 'DSA Target (Problems)'}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="1000"
-                  value={formData.dsaTarget}
-                  onChange={(e) => setFormData({ ...formData, dsaTarget: e.target.value })}
-                  placeholder={formData.domain === 'data_analyst' ? 'e.g. 100' : 'e.g. 150'}
-                  aria-label="Set practice target problems"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
-                />
-                <p className="text-xs text-slate-500 mt-1">
-                  Changing domain keeps all your logs and projects, seeds missing domain skills, and recalculates readiness.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Bio / Summary
-                </label>
-                <textarea
-                  rows={3}
-                  value={formData.bio}
-                  onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                  placeholder="Tell recruiters about yourself and your technical interests..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none resize-none"
-                />
-              </div>
-
-              {/* External Links */}
-              <div className="pt-2 border-t border-slate-100 space-y-4">
-                <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                  Professional & Portfolio Links
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {[
-                    { key: 'githubUrl',   label: 'GitHub URL',   placeholder: 'https://github.com/…' },
-                    { key: 'linkedinUrl', label: 'LinkedIn URL', placeholder: 'https://linkedin.com/in/…' },
-                    { key: 'resumeUrl',   label: 'Resume URL',   placeholder: 'https://drive.google.com/…' },
-                  ].map(({ key, label, placeholder }) => (
-                    <div key={key}>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">{label}</label>
-                      <input
-                        type="url"
-                        value={formData[key]}
-                        onChange={(e) => {
-                          setFormData({ ...formData, [key]: e.target.value });
-                          if (profileErrors[key]) setProfileErrors({ ...profileErrors, [key]: '' });
-                        }}
-                        placeholder={placeholder}
-                        className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
-                          profileErrors[key]
-                            ? 'border-rose-400 focus-visible:ring-rose-500'
-                            : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
-                        }`}
-                      />
-                      {profileErrors[key] && (
-                        <p className="text-xs text-rose-600 mt-1 font-medium">{profileErrors[key]}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-2">
                 <button
-                  type="submit"
-                  disabled={profileSubmitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  type="button"
+                  onClick={() => navigate('/analytics')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-sm transition-colors cursor-pointer shrink-0"
                 >
-                  {profileSubmitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Save className="w-4 h-4" />
-                  )}
-                  {profileSubmitting ? 'Saving…' : 'Save Profile'}
+                  <span>View Insights</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </form>
-          </div>
+            </aside>
 
-          {/* Certifications */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Verified Certifications</h3>
-                <p className="text-xs text-slate-600 mt-0.5">Certifications strengthen your verified skill ratings</p>
+            {/* Quick Actions Card */}
+            <aside className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-[#0284C7]" />
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Quick Actions
+                </h2>
               </div>
-              <button
-                onClick={handleOpenAddCert}
-                aria-label="Add certification"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Certification
-              </button>
-            </div>
 
-            {certs.length === 0 ? (
-              <div className="text-center py-8 text-slate-600 text-xs">
-                <Award className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <p>No certifications added yet. Click "+ Add Certification" to verify course credentials.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/resumes')}
+                  className="p-3 rounded-2xl bg-sky-50/75 dark:bg-sky-500/10 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 border border-sky-200/70 dark:border-sky-500/30 text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#0284C7] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    Resume Vault
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/resumes?tab=checker')}
+                  className="p-3 rounded-2xl bg-sky-50/75 dark:bg-sky-500/10 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 border border-sky-200/70 dark:border-sky-500/30 text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-[#0284C7] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    Run ATS Check
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsEditingPersonal(true)}
+                  className="p-3 rounded-2xl bg-sky-50/75 dark:bg-sky-500/10 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 border border-sky-200/70 dark:border-sky-500/30 text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4 text-[#0284C7] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    Update Profile
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => switchTab('activity')}
+                  className="p-3 rounded-2xl bg-sky-50/75 dark:bg-sky-500/10 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 border border-sky-200/70 dark:border-sky-500/30 text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <History className="w-4 h-4 text-[#0284C7] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    View Activity
+                  </span>
+                </button>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {certs.map((cert) => (
-                  <div
-                    key={cert._id}
-                    className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white transition-all flex flex-col justify-between space-y-3"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-bold text-sm text-slate-900 leading-snug">{cert.name}</h4>
-                        {cert.credentialUrl && (
-                          <a
-                            href={cert.credentialUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-slate-500 hover:text-indigo-600 transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
-                            title="Verify credential"
-                            aria-label={`Verify credential for ${cert.name}`}
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        )}
-                      </div>
-                      <div className="text-xs text-slate-600">
-                        Issuer: <strong className="text-slate-800">{cert.organization}</strong>
-                      </div>
-                      {cert.issueDate && (
-                        <div className="text-xs text-slate-600 flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-slate-500" />
-                          Issued: {new Date(cert.issueDate).toLocaleDateString()}
-                        </div>
-                      )}
-                      {cert.relatedSkills?.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {cert.relatedSkills.map((sk, idx) => (
-                            <span
-                              key={idx}
-                              className="px-2 py-0.5 rounded text-[11px] font-medium bg-white text-slate-700 border border-slate-200"
-                            >
-                              {sk}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-end gap-1 pt-2 border-t border-slate-100">
-                      <button
-                        onClick={() => handleOpenEditCert(cert)}
-                        className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                        title="Edit certification"
-                        aria-label={`Edit ${cert.name}`}
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setDeleteCertConfirmId(cert._id)}
-                        className="p-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-                        title="Delete certification"
-                        aria-label={`Delete ${cert.name}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            </aside>
           </div>
         </div>
       )}
 
       {/* ── Security tab ─────────────────────────────────────────────────────── */}
       {activeTab === 'security' && (
-        <div className="space-y-6">
+        <div key="tab-security" className="space-y-6 ct-section-enter">
           {/* Change Email */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center gap-2 pb-4 border-b border-slate-100">
-              <Mail className="w-4 h-4 text-indigo-600" />
+          <div className="bg-white dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-6">
+            <div className="flex items-center gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <Mail className="w-4 h-4 text-[#0284C7]" />
               <div>
-                <h3 className="text-base font-bold text-slate-900">Change Email Address</h3>
-                <p className="text-xs text-slate-600 mt-0.5">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Change Email Address
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   Requires your current password and signs out older sessions
                 </p>
               </div>
@@ -819,7 +1577,7 @@ const Account = () => {
               <div>
                 <label
                   htmlFor="settings-email-input"
-                  className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
                 >
                   Email Address *
                 </label>
@@ -839,10 +1597,10 @@ const Account = () => {
                     }
                   }}
                   placeholder="you@example.com"
-                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none disabled:bg-slate-100/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border rounded-xl text-slate-900 dark:text-white text-sm focus:bg-white outline-none disabled:bg-slate-100/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
                     emailErrors.email
-                      ? 'border-rose-400 focus-visible:ring-rose-500'
-                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                      ? 'border-rose-400'
+                      : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                   }`}
                 />
                 {emailErrors.email && (
@@ -854,7 +1612,7 @@ const Account = () => {
                 <div>
                   <label
                     htmlFor="settings-email-current-password"
-                    className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
                   >
                     Current Password (to confirm email change) *
                   </label>
@@ -869,10 +1627,10 @@ const Account = () => {
                       }
                     }}
                     placeholder="Enter your current password"
-                    className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border rounded-xl text-slate-900 dark:text-white text-sm focus:bg-white outline-none ${
                       emailErrors.currentPassword
-                        ? 'border-rose-400 focus-visible:ring-rose-500'
-                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                        ? 'border-rose-400'
+                        : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                     }`}
                   />
                   {emailErrors.currentPassword && (
@@ -887,28 +1645,36 @@ const Account = () => {
                 <button
                   type="submit"
                   disabled={emailLoading || isDemoUser}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Mail className="w-4 h-4 text-slate-500" />
-                  {isDemoUser ? 'Disabled for Demo Account' : emailLoading ? 'Updating…' : 'Update Email'}
+                  {isDemoUser
+                    ? 'Disabled for Demo Account'
+                    : emailLoading
+                    ? 'Updating…'
+                    : 'Update Email'}
                 </button>
               </div>
             </form>
           </div>
 
           {/* Change Password */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center gap-2 pb-4 border-b border-slate-100">
-              <ShieldCheck className="w-4 h-4 text-indigo-600" />
+          <div className="bg-white dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-6">
+            <div className="flex items-center gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <ShieldCheck className="w-4 h-4 text-[#0284C7]" />
               <div>
-                <h3 className="text-base font-bold text-slate-900">Change Password</h3>
-                <p className="text-xs text-slate-600 mt-0.5">Use a strong password you don't use elsewhere</p>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Change Password
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  Use a strong password you don&apos;t use elsewhere
+                </p>
               </div>
             </div>
 
             <form onSubmit={handleUpdatePassword} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                   Current Password *
                 </label>
                 <input
@@ -916,23 +1682,26 @@ const Account = () => {
                   value={currentPassword}
                   onChange={(e) => {
                     setCurrentPassword(e.target.value);
-                    if (passwordErrors.currentPassword) setPasswordErrors({ ...passwordErrors, currentPassword: '' });
+                    if (passwordErrors.currentPassword)
+                      setPasswordErrors({ ...passwordErrors, currentPassword: '' });
                   }}
                   placeholder="••••••••"
-                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border rounded-xl text-slate-900 dark:text-white text-sm focus:bg-white outline-none ${
                     passwordErrors.currentPassword
-                      ? 'border-rose-400 focus-visible:ring-rose-500'
-                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                      ? 'border-rose-400'
+                      : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                   }`}
                 />
                 {passwordErrors.currentPassword && (
-                  <p className="text-xs text-rose-600 mt-1 font-medium">{passwordErrors.currentPassword}</p>
+                  <p className="text-xs text-rose-600 mt-1 font-medium">
+                    {passwordErrors.currentPassword}
+                  </p>
                 )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     New Password *
                   </label>
                   <input
@@ -940,22 +1709,25 @@ const Account = () => {
                     value={newPassword}
                     onChange={(e) => {
                       setNewPassword(e.target.value);
-                      if (passwordErrors.newPassword) setPasswordErrors({ ...passwordErrors, newPassword: '' });
+                      if (passwordErrors.newPassword)
+                        setPasswordErrors({ ...passwordErrors, newPassword: '' });
                     }}
                     placeholder="At least 6 characters"
-                    className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border rounded-xl text-slate-900 dark:text-white text-sm focus:bg-white outline-none ${
                       passwordErrors.newPassword
-                        ? 'border-rose-400 focus-visible:ring-rose-500'
-                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                        ? 'border-rose-400'
+                        : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                     }`}
                   />
                   {passwordErrors.newPassword && (
-                    <p className="text-xs text-rose-600 mt-1 font-medium">{passwordErrors.newPassword}</p>
+                    <p className="text-xs text-rose-600 mt-1 font-medium">
+                      {passwordErrors.newPassword}
+                    </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Confirm New Password *
                   </label>
                   <input
@@ -963,17 +1735,20 @@ const Account = () => {
                     value={confirmPassword}
                     onChange={(e) => {
                       setConfirmPassword(e.target.value);
-                      if (passwordErrors.confirmPassword) setPasswordErrors({ ...passwordErrors, confirmPassword: '' });
+                      if (passwordErrors.confirmPassword)
+                        setPasswordErrors({ ...passwordErrors, confirmPassword: '' });
                     }}
                     placeholder="Repeat new password"
-                    className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-slate-900 text-sm focus:bg-white focus-visible:ring-2 outline-none ${
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border rounded-xl text-slate-900 dark:text-white text-sm focus:bg-white outline-none ${
                       passwordErrors.confirmPassword
-                        ? 'border-rose-400 focus-visible:ring-rose-500'
-                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                        ? 'border-rose-400'
+                        : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                     }`}
                   />
                   {passwordErrors.confirmPassword && (
-                    <p className="text-xs text-rose-600 mt-1 font-medium">{passwordErrors.confirmPassword}</p>
+                    <p className="text-xs text-rose-600 mt-1 font-medium">
+                      {passwordErrors.confirmPassword}
+                    </p>
                   )}
                 </div>
               </div>
@@ -982,24 +1757,30 @@ const Account = () => {
                 <button
                   type="submit"
                   disabled={passLoading || isDemoUser}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Lock className="w-4 h-4 text-slate-500" />
-                  {isDemoUser ? 'Disabled for Demo Account' : passLoading ? 'Updating…' : 'Update Password'}
+                  {isDemoUser
+                    ? 'Disabled for Demo Account'
+                    : passLoading
+                    ? 'Updating…'
+                    : 'Update Password'}
                 </button>
               </div>
             </form>
           </div>
 
           {/* Export Data */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Download className="w-4 h-4 text-indigo-600" />
-                <h3 className="text-sm font-bold text-slate-900">Export Your Data</h3>
+                <Download className="w-4 h-4 text-[#0284C7]" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Export Your Data
+                </h3>
               </div>
-              <p className="text-xs text-slate-600">
-                Download a complete JSON copy of your profile, problems, projects, applications, goals, and test attempts.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Download a complete JSON copy of your profile, problems, projects, applications, resumes, and analyses.
               </p>
             </div>
             <button
@@ -1007,29 +1788,33 @@ const Account = () => {
               type="button"
               onClick={handleExportData}
               disabled={exportingData}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               {exportingData ? 'Exporting…' : 'Download JSON'}
             </button>
           </div>
 
-          {/* Demo User Data Reset (Visible only for demo user) */}
+          {/* Demo User Data Reset */}
           {isDemoUser && (
-            <div className="bg-amber-50/60 rounded-2xl border border-amber-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="bg-amber-50/60 dark:bg-amber-500/10 rounded-3xl border border-amber-200 dark:border-amber-500/30 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <RotateCcw className="w-4 h-4 text-amber-600" />
-                  <h3 className="text-sm font-bold text-slate-900">Reset Demo Data</h3>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Reset Demo Data
+                  </h3>
                 </div>
-                <p className="text-xs text-slate-600">Re-runs the default seed for this demo account, resetting all problems, projects, applications, and goals.</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Re-runs the default seed for this demo account, restoring problems, projects, applications, goals, and Resume Vault items.
+                </p>
               </div>
               <button
                 id="reset-demo-data-btn"
                 type="button"
                 onClick={() => setIsResetDemoConfirmOpen(true)}
                 disabled={resettingDemo}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50"
               >
                 <RotateCcw className={`w-3.5 h-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
                 {resettingDemo ? 'Resetting…' : 'Reset Demo Data'}
@@ -1038,31 +1823,37 @@ const Account = () => {
           )}
 
           {/* Sign out */}
-          <div className="bg-white rounded-2xl border border-rose-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#131B2E] rounded-3xl border border-rose-200 dark:border-rose-500/30 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-slate-900">Sign Out of Session</h3>
-              <p className="text-xs text-slate-600">Safely terminate your current authenticated session on this browser.</p>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Sign Out of Session
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Safely terminate your current authenticated session on this browser.
+              </p>
             </div>
             <button
               id="account-sign-out-btn"
               onClick={handleLogout}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
             >
               <LogOut className="w-4 h-4" /> Sign Out
             </button>
           </div>
 
           {/* Delete Account */}
-          <div className="bg-rose-50/40 rounded-2xl border border-rose-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="bg-rose-50/40 dark:bg-rose-500/10 rounded-3xl border border-rose-200 dark:border-rose-500/30 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-600" />
-                <h3 className="text-sm font-bold text-slate-900">Delete Account</h3>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Delete Account
+                </h3>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 {isDemoUser
                   ? 'Demo accounts cannot be deleted. Use Reset Demo Data above instead.'
-                  : 'Permanently delete your account and all problems, projects, applications, goals, and activity records.'}
+                  : 'Permanently delete your account and all problems, projects, applications, goals, resumes, and activity records.'}
               </p>
             </div>
             <button
@@ -1082,6 +1873,181 @@ const Account = () => {
         </div>
       )}
 
+      {/* ── Preferences tab ──────────────────────────────────────────────────── */}
+      {activeTab === 'preferences' && (
+        <div key="tab-preferences" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ct-section-enter">
+          <form
+            onSubmit={handleProfileSubmit}
+            className="lg:col-span-7 bg-white dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-5"
+          >
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <SlidersHorizontal className="w-4 h-4 text-[#0284C7]" />
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Domain &amp; Practice Preferences
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Switch active career tracks without losing your logged history
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {DOMAIN_OPTIONS.map((opt) => {
+                const isSelected = formData.domain === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        domain: opt.key,
+                        targetRole: opt.name,
+                        dsaTarget:
+                          prev.domain !== opt.key
+                            ? opt.key === 'data_analyst'
+                              ? 100
+                              : 150
+                            : prev.dsaTarget,
+                      }))
+                    }
+                    className={`flex flex-col text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-[#0EA5E9] bg-sky-50/70 dark:bg-sky-500/15 text-sky-950 dark:text-white ring-1 ring-[#0EA5E9]'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <span className="text-sm font-bold">{opt.name}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {opt.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                {formData.domain === 'data_analyst'
+                  ? 'SQL & Python Exercise Target'
+                  : 'DSA Problem Target'}
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="1000"
+                value={formData.dsaTarget}
+                onChange={(e) => setFormData({ ...formData, dsaTarget: e.target.value })}
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-[#0EA5E9] outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={profileSubmitting}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{profileSubmitting ? 'Saving…' : 'Save Preferences'}</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="lg:col-span-5 bg-white dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Workspace Appearance
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Choose your preferred theme across all CareerTrack views.
+            </p>
+            <div className="grid grid-cols-3 gap-2.5 pt-1">
+              {[
+                { key: 'light', label: 'Light', icon: Sun },
+                { key: 'dark', label: 'Dark', icon: Moon },
+                { key: 'system', label: 'System', icon: Monitor },
+              ].map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTheme(key)}
+                  className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    theme === key
+                      ? 'border-[#0EA5E9] bg-sky-50 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-300'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Activity tab ─────────────────────────────────────────────────────── */}
+      {activeTab === 'activity' && (
+        <section key="tab-activity" className="bg-white dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-5 ct-section-enter">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <History className="w-4 h-4 text-[#0284C7]" />
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Recent Account Activity
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Your latest milestones across DSA, Projects, Resumes, and Applications
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={fetchActivities}
+              className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sky-50 text-[#0284C7] hover:bg-sky-100 border border-sky-200/80 cursor-pointer"
+            >
+              Refresh
+            </button>
+          </div>
+
+          {activityLoading ? (
+            <div className="space-y-3">
+              <SkeletonCard />
+            </div>
+          ) : activities.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">
+              No recent activity logged yet. Start solving problems, tracking applications, or running ATS checks!
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {activities.map((item) => (
+                <li
+                  key={item._id}
+                  className="py-3 flex items-center justify-between gap-4 text-xs sm:text-sm"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-sky-50 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-300 border border-sky-200/80 shrink-0">
+                      {item.type}
+                    </span>
+                    <span className="text-slate-800 dark:text-slate-200 font-medium truncate">
+                      {item.message}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-400 shrink-0">
+                    {new Date(item.createdAt).toLocaleDateString('en-GB', {
+                      day: '2-digit',
+                      month: 'short',
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {/* ── Cert Modal ────────────────────────────────────────────────────────── */}
       {isCertModalOpen && (
         <div
@@ -1090,15 +2056,15 @@ const Account = () => {
           aria-labelledby="cert-modal-title"
           className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
         >
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-4 ct-modal-pop">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 id="cert-modal-title" className="text-base font-bold text-slate-900">
+          <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-4 ct-modal-pop">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 id="cert-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
                 {editingCert ? 'Edit Certification' : 'Add Certification'}
               </h3>
               <button
                 onClick={() => setIsCertModalOpen(false)}
                 aria-label="Close modal"
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1106,7 +2072,7 @@ const Account = () => {
 
             <form onSubmit={handleCertSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                   Certification Name *
                 </label>
                 <input
@@ -1117,10 +2083,8 @@ const Account = () => {
                     if (certErrors.name) setCertErrors({ ...certErrors, name: '' });
                   }}
                   placeholder="e.g. AWS Certified Developer"
-                  className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
-                    certErrors.name
-                      ? 'border-rose-400 focus-visible:ring-rose-500'
-                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  className={`w-full bg-slate-50 dark:bg-slate-900 border rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white outline-none ${
+                    certErrors.name ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                   }`}
                 />
                 {certErrors.name && (
@@ -1129,7 +2093,7 @@ const Account = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                   Issuing Organization *
                 </label>
                 <input
@@ -1140,10 +2104,8 @@ const Account = () => {
                     if (certErrors.organization) setCertErrors({ ...certErrors, organization: '' });
                   }}
                   placeholder="e.g. Amazon Web Services / Coursera"
-                  className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
-                    certErrors.organization
-                      ? 'border-rose-400 focus-visible:ring-rose-500'
-                      : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                  className={`w-full bg-slate-50 dark:bg-slate-900 border rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white outline-none ${
+                    certErrors.organization ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                   }`}
                 />
                 {certErrors.organization && (
@@ -1153,18 +2115,18 @@ const Account = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                     Issue Date
                   </label>
                   <input
                     type="date"
                     value={certFormData.issueDate}
                     onChange={(e) => setCertFormData({ ...certFormData, issueDate: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-[#0EA5E9] outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                     Credential Link
                   </label>
                   <input
@@ -1175,10 +2137,8 @@ const Account = () => {
                       setCertFormData({ ...certFormData, credentialUrl: e.target.value });
                       if (certErrors.credentialUrl) setCertErrors({ ...certErrors, credentialUrl: '' });
                     }}
-                    className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-sm text-slate-900 focus:bg-white focus-visible:ring-2 outline-none ${
-                      certErrors.credentialUrl
-                        ? 'border-rose-400 focus-visible:ring-rose-500'
-                        : 'border-slate-200 focus:border-indigo-500 focus-visible:ring-indigo-500'
+                    className={`w-full bg-slate-50 dark:bg-slate-900 border rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white outline-none ${
+                      certErrors.credentialUrl ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700 focus:border-[#0EA5E9]'
                     }`}
                   />
                   {certErrors.credentialUrl && (
@@ -1188,7 +2148,7 @@ const Account = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                   Related Skills (comma-separated)
                 </label>
                 <input
@@ -1196,22 +2156,22 @@ const Account = () => {
                   placeholder="e.g. AWS, Cloud Computing, Docker"
                   value={certFormData.relatedSkills}
                   onChange={(e) => setCertFormData({ ...certFormData, relatedSkills: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-[#0EA5E9] outline-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsCertModalOpen(false)}
-                  className="px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  className="px-4 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={profileSubmitting}
-                  className="px-4 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  className="px-5 py-1.5 text-xs font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white rounded-full shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {profileSubmitting ? 'Saving…' : editingCert ? 'Save Changes' : 'Add Certification'}
                 </button>
@@ -1221,7 +2181,7 @@ const Account = () => {
         </div>
       )}
 
-      {/* ── Reusable ConfirmDialog for Certification Deletion ────────────────── */}
+      {/* ConfirmDialogs & Delete Account Modal */}
       <ConfirmDialog
         isOpen={Boolean(deleteCertConfirmId)}
         title="Delete Certification?"
@@ -1233,7 +2193,6 @@ const Account = () => {
         onCancel={() => setDeleteCertConfirmId(null)}
       />
 
-      {/* ── ConfirmDialog for Demo User Reset ─────────────────────────────────── */}
       <ConfirmDialog
         isOpen={isResetDemoConfirmOpen}
         title="Reset Demo Data"
@@ -1245,7 +2204,16 @@ const Account = () => {
         onCancel={() => setIsResetDemoConfirmOpen(false)}
       />
 
-      {/* ── Delete Account Password Confirmation Modal ────────────────────────── */}
+      <ProfilePhotoModal
+        isOpen={isPhotoModalOpen}
+        currentAvatarUrl={currentUser?.avatarUrl || ''}
+        initials={getInitials(currentUser?.name)}
+        saving={savingPhoto}
+        onSave={handleSavePhoto}
+        onRemove={handleRemovePhoto}
+        onClose={() => setIsPhotoModalOpen(false)}
+      />
+
       {isDeleteAccountOpen && (
         <div
           role="dialog"
@@ -1253,11 +2221,11 @@ const Account = () => {
           aria-labelledby="delete-account-modal-title"
           className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
         >
-          <div className="bg-white rounded-2xl border border-rose-200 w-full max-w-md shadow-xl p-6 space-y-4 ct-modal-pop">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-rose-200 dark:border-rose-500/40 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-4 ct-modal-pop">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
-                <h3 id="delete-account-modal-title" className="text-base font-bold text-slate-900">
+                <h3 id="delete-account-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
                   Delete Account Permanently
                 </h3>
               </div>
@@ -1265,19 +2233,19 @@ const Account = () => {
                 type="button"
                 onClick={() => setIsDeleteAccountOpen(false)}
                 aria-label="Close modal"
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               This action is irreversible and removes all your saved problems, projects, job applications, weekly goals, and mock test history. Enter your password to confirm.
             </p>
 
             <form onSubmit={handleDeleteAccount} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                   Current Password *
                 </label>
                 <input
@@ -1288,18 +2256,18 @@ const Account = () => {
                     if (deletePasswordError) setDeletePasswordError('');
                   }}
                   placeholder="Enter your password"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-rose-500 outline-none"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-rose-500 outline-none"
                 />
                 {deletePasswordError && (
                   <p className="text-xs text-rose-600 mt-1 font-medium">{deletePasswordError}</p>
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsDeleteAccountOpen(false)}
-                  className="px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-xl cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
                 >
                   Cancel
                 </button>

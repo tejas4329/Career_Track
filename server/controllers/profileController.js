@@ -57,7 +57,7 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    const { name, email, currentPassword, domain, bio, githubUrl, linkedinUrl, resumeUrl, targets } = req.body;
+    const { name, email, currentPassword, domain, bio, githubUrl, linkedinUrl, resumeUrl, avatarUrl, targets } = req.body;
 
     const credentialResult = await prepareCredentialUpdates({
       user,
@@ -107,6 +107,7 @@ export const updateProfile = async (req, res, next) => {
     if (githubUrl !== undefined) user.githubUrl = githubUrl;
     if (linkedinUrl !== undefined) user.linkedinUrl = linkedinUrl;
     if (resumeUrl !== undefined) user.resumeUrl = resumeUrl;
+    if (avatarUrl !== undefined) user.avatarUrl = avatarUrl;
     if (targets && typeof targets === 'object') {
       if (!user.targets) user.targets = {};
       if (targets.dsaProblems !== undefined) {
@@ -160,6 +161,7 @@ export const updateProfile = async (req, res, next) => {
         githubUrl: updatedUser.githubUrl,
         linkedinUrl: updatedUser.linkedinUrl,
         resumeUrl: updatedUser.resumeUrl,
+        avatarUrl: updatedUser.avatarUrl,
         skills: updatedUser.skills,
         targets: updatedUser.targets,
         certifications: updatedUser.certifications,

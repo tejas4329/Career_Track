@@ -212,21 +212,21 @@ const Dashboard = () => {
   };
 
   const ACTIVITY_ICON = {
-    problem:     { icon: Code2,        bg: 'bg-indigo-50 border-indigo-100',  color: 'text-indigo-600' },
-    project:     { icon: FolderGit2,   bg: 'bg-emerald-50 border-emerald-100', color: 'text-emerald-600' },
-    application: { icon: Briefcase,    bg: 'bg-purple-50 border-purple-100',  color: 'text-purple-600' },
-    goal:        { icon: Trophy,       bg: 'bg-amber-50 border-amber-100',    color: 'text-amber-600' },
-    skill:       { icon: Star,         bg: 'bg-sky-50 border-sky-100',        color: 'text-sky-600' },
-    profile:     { icon: User,         bg: 'bg-rose-50 border-rose-100',      color: 'text-rose-500' },
-    round:       { icon: CalendarClock,bg: 'bg-teal-50 border-teal-100',      color: 'text-teal-600' },
-    quiz:        { icon: GraduationCap,bg: 'bg-indigo-50 border-indigo-100',  color: 'text-indigo-600' },
+    problem: { icon: Code2, bg: 'bg-sky-50 border-sky-100', color: 'text-[#0284C7]' },
+    project: { icon: FolderGit2, bg: 'bg-emerald-50 border-emerald-100', color: 'text-emerald-600' },
+    application: { icon: Briefcase, bg: 'bg-purple-50 border-purple-100', color: 'text-purple-600' },
+    goal: { icon: Trophy, bg: 'bg-amber-50 border-amber-100', color: 'text-amber-600' },
+    skill: { icon: Star, bg: 'bg-sky-50 border-sky-100', color: 'text-sky-600' },
+    profile: { icon: User, bg: 'bg-rose-50 border-rose-100', color: 'text-rose-500' },
+    round: { icon: CalendarClock, bg: 'bg-teal-50 border-teal-100', color: 'text-teal-600' },
+    quiz: { icon: GraduationCap, bg: 'bg-sky-50 border-sky-100', color: 'text-[#0284C7]' },
   };
 
   const getActivityIcon = (type) => {
     const cfg = ACTIVITY_ICON[type] || { icon: ActivityIcon, bg: 'bg-slate-50 border-slate-100', color: 'text-slate-500' };
     const Icon = cfg.icon;
     return (
-      <div className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${cfg.bg}`}>
+      <div className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 ${cfg.bg}`}>
         <Icon className={`w-3.5 h-3.5 ${cfg.color}`} />
       </div>
     );
@@ -245,11 +245,11 @@ const Dashboard = () => {
   const breakdownEntries =
     areaRows.length > 0
       ? areaRows.map((row) => [
-          row.key === 'practice' ? activeDomain.practice?.label || row.area : row.area,
-          row.score ?? 0,
-        ])
+        row.key === 'practice' ? activeDomain.practice?.label || row.area : row.area,
+        row.score ?? 0,
+      ])
       : readiness?.breakdown
-      ? [
+        ? [
           [
             activeDomain.practice?.label || 'DSA',
             readiness.breakdown.practice ?? readiness.breakdown.DSA ?? 0,
@@ -264,10 +264,10 @@ const Dashboard = () => {
             readiness.breakdown.applications ?? readiness.breakdown.Applications ?? 0,
           ],
         ]
-      : [];
+        : [];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
       {/* 1. Header & Hero Readiness Card */}
       <div className="space-y-6">
         {/* Top Greeting */}
@@ -284,17 +284,17 @@ const Dashboard = () => {
               Here's your placement progress and what you should focus on next.
             </p>
           </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
             <Link
               to="/dsa"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 shadow-xs shadow-sky-500/20"
             >
               <Code2 className="w-3.5 h-3.5" />
               <span>+ {user?.domain === 'data_analyst' ? 'Practice SQL/Python' : 'Practice DSA'}</span>
             </Link>
             <Link
               to="/applications"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200/90 hover:bg-slate-50 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 shadow-2xs"
             >
               <Briefcase className="w-3.5 h-3.5 text-slate-500" />
               <span>Add Application</span>
@@ -305,61 +305,164 @@ const Dashboard = () => {
         {/* Hero Card: Placement Readiness */}
         <div
           style={{ animationDelay: '30ms' }}
-          className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs relative overflow-hidden ct-card-hover ct-app-card-enter"
+          className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-7 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] relative overflow-hidden ct-card-hover ct-app-card-enter"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-            <div className="space-y-4 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>Placement Readiness Engine</span>
-              </div>
-              <div className="space-y-1.5">
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                  Placement Readiness Assessment
-                </h2>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Evaluated across solved {readiness?.practiceLabel ? readiness.practiceLabel.toLowerCase() : 'problem'} exercises, verified projects, real job applications, and core skill evidence tailored for your target role.
-                </p>
+          <div className="flex flex-col lg:flex-row lg:items-stretch justify-between gap-6 xl:gap-8">
+            <div className="flex-1 min-w-0 flex flex-col justify-between space-y-5">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-100">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span>Placement Readiness Engine</span>
+                  </div>
+
+                  {readiness?.hasSufficientData ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {readiness.overallReadiness >= 75
+                        ? 'Excellent Preparedness 🎉'
+                        : readiness.overallReadiness >= 50
+                          ? 'Good Progress — On Track'
+                          : 'Building Foundation'}
+                    </span>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>Add your first DSA problem or project to compute an accurate score.</span>
+                    </div>
+                  )}
+
+                  <span className="text-xs text-slate-500 font-medium">
+                    Weighted for <strong className="text-slate-700">{roleLabel}</strong>
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                    Placement Readiness Assessment
+                  </h2>
+                  <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
+                    Evaluated across solved {readiness?.practiceLabel ? readiness.practiceLabel.toLowerCase() : 'problem'} exercises, verified projects, real job applications, and core skill evidence tailored for your target role.
+                  </p>
+                </div>
               </div>
 
-              {readiness?.hasSufficientData ? (
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {readiness.overallReadiness >= 75
-                      ? 'Excellent Preparedness 🎉'
-                      : readiness.overallReadiness >= 50
-                      ? 'Good Progress — On Track'
-                      : 'Building Foundation'}
-                  </span>
-                  <span className="text-xs text-slate-500 font-medium">
-                    Weighted for {roleLabel}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsCalculationModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-full transition-colors cursor-pointer border border-indigo-200 shadow-2xs"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>How is this calculated?</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>Add your first DSA problem or project to compute an accurate score.</span>
+              {/* 4-Pillar Contribution Mini Grid */}
+              {(() => {
+                const heroPillars =
+                  areaRows.length > 0
+                    ? areaRows.map((row) => ({
+                      key: row.key || row.area,
+                      label:
+                        row.key === 'practice'
+                          ? activeDomain.practice?.label || row.area
+                          : row.area,
+                      score: row.score ?? 0,
+                      weight: row.weightPercentage || null,
+                      contribution:
+                        row.contribution !== undefined && row.contribution !== null
+                          ? row.contribution
+                          : null,
+                    }))
+                    : breakdownEntries.map(([name, score]) => ({
+                      key: name,
+                      label: name,
+                      score: score ?? 0,
+                      weight: null,
+                      contribution: null,
+                    }));
+
+                const scoreNow = readiness?.overallReadiness || 0;
+                const ptsToReady = Math.max(0, 75 - scoreNow);
+                const topSuggestion = suggestions?.[0] || null;
+                const topGap = (readiness?.skillGaps || []).find((g) => g.gap > 0) || null;
+
+                return (
+                  <div className="space-y-3">
+                    {heroPillars.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {heroPillars.map((pillar) => {
+                          const barColor =
+                            pillar.score >= 70
+                              ? 'bg-emerald-500'
+                              : pillar.score >= 45
+                                ? 'bg-[#0EA5E9]'
+                                : 'bg-amber-500';
+                          return (
+                            <div
+                              key={pillar.key}
+                              className="rounded-xl bg-slate-50/85 dark:bg-slate-900/50 border border-slate-200/80 p-3 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span
+                                  className="text-[11px] font-semibold text-slate-600 truncate"
+                                  title={pillar.label}
+                                >
+                                  {pillar.label}
+                                </span>
+                                {pillar.weight && (
+                                  <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                                    {pillar.weight}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-baseline justify-between gap-1">
+                                <span className="text-base font-bold text-slate-900">
+                                  {pillar.score}%
+                                </span>
+                                {pillar.contribution !== null && (
+                                  <span className="text-[11px] font-semibold text-[#0284C7]">
+                                    +{pillar.contribution} pts
+                                  </span>
+                                )}
+                              </div>
+                              <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                                  style={{ width: `${Math.min(100, Math.max(0, pillar.score))}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Milestone & Fastest Score Boost Callout */}
+                    <div className="rounded-xl bg-sky-50/75 dark:bg-sky-500/10 border border-sky-200/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                        <span className="w-7 h-7 rounded-full bg-white border border-sky-200 text-[#0284C7] flex items-center justify-center shrink-0">
+                          <Sparkles className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0 text-xs leading-snug">
+                          <span className="font-bold text-slate-900">
+                            {ptsToReady > 0
+                              ? `${ptsToReady} pts to Placement Ready (75+)`
+                              : 'Placement Ready tier unlocked (75+)'}
+                          </span>
+                          <span className="text-slate-600 block sm:inline sm:ml-2 truncate">
+                            {topSuggestion?.message
+                              ? `· Next: ${topSuggestion.message}`
+                              : topGap
+                                ? `· Top gap: ${topGap.skillName} (${topGap.currentLevel}% / ${topGap.requiredLevel}% target)`
+                                : '· Keep logging practice, projects, and applications.'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {(topSuggestion?.actionUrl || topGap) && (
+                        <Link
+                          to={topSuggestion?.actionUrl || '/skills'}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white border border-sky-200 text-[#0284C7] hover:bg-[#0EA5E9] hover:text-white hover:border-[#0EA5E9] transition-colors shrink-0 self-start sm:self-center shadow-2xs"
+                        >
+                          <span>{topSuggestion?.actionLabel || 'Boost Skills'}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsCalculationModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-full transition-colors cursor-pointer border border-indigo-200 shadow-2xs"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>How is this calculated?</span>
-                  </button>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Circular Progress Ring Hero (140px) */}
@@ -386,10 +489,10 @@ const Dashboard = () => {
                       (readiness?.overallReadiness || 0) >= 75
                         ? '#10B981'
                         : (readiness?.overallReadiness || 0) >= 50
-                        ? '#4F46E5'
-                        : (readiness?.overallReadiness || 0) >= 30
-                        ? '#F59E0B'
-                        : '#EF4444'
+                          ? '#0EA5E9'
+                          : (readiness?.overallReadiness || 0) >= 30
+                            ? '#F59E0B'
+                            : '#EF4444'
                     }
                     strokeWidth="10"
                     strokeDasharray={364.4}
@@ -418,13 +521,12 @@ const Dashboard = () => {
               {readinessWeeklyChange !== null && readinessWeeklyChange !== undefined && (
                 <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs">
                   <div
-                    className={`inline-flex items-center gap-1 text-xs font-bold ${
-                      readinessWeeklyChange > 0
-                        ? 'text-emerald-600'
-                        : readinessWeeklyChange < 0
+                    className={`inline-flex items-center gap-1 text-xs font-bold ${readinessWeeklyChange > 0
+                      ? 'text-emerald-600'
+                      : readinessWeeklyChange < 0
                         ? 'text-rose-600'
                         : 'text-slate-600'
-                    }`}
+                      }`}
                   >
                     {readinessWeeklyChange > 0 ? (
                       <ArrowUp className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -468,50 +570,48 @@ const Dashboard = () => {
               {/* Status Label, One-line Message, and Formula Link */}
               <div className="flex flex-col items-center max-w-[210px] space-y-1.5">
                 <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold ${
-                    (readiness?.overallReadiness || 0) >= 75
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : (readiness?.overallReadiness || 0) >= 50
-                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                  className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold ${(readiness?.overallReadiness || 0) >= 75
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : (readiness?.overallReadiness || 0) >= 50
+                      ? 'bg-sky-50 text-sky-700 border border-sky-200'
                       : (readiness?.overallReadiness || 0) >= 30
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                      : 'bg-rose-50 text-rose-700 border border-rose-200'
-                  }`}
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                    }`}
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      (readiness?.overallReadiness || 0) >= 75
-                        ? 'bg-emerald-500'
-                        : (readiness?.overallReadiness || 0) >= 50
-                        ? 'bg-indigo-600'
+                    className={`w-1.5 h-1.5 rounded-full ${(readiness?.overallReadiness || 0) >= 75
+                      ? 'bg-emerald-500'
+                      : (readiness?.overallReadiness || 0) >= 50
+                        ? 'bg-[#0EA5E9]'
                         : (readiness?.overallReadiness || 0) >= 30
-                        ? 'bg-amber-500'
-                        : 'bg-rose-500'
-                    }`}
+                          ? 'bg-amber-500'
+                          : 'bg-rose-500'
+                      }`}
                   />
                   {(readiness?.overallReadiness || 0) >= 75
                     ? 'Placement Ready'
                     : (readiness?.overallReadiness || 0) >= 50
-                    ? 'Good Progress'
-                    : (readiness?.overallReadiness || 0) >= 30
-                    ? 'Building Foundation'
-                    : 'Early Stage'}
+                      ? 'Good Progress'
+                      : (readiness?.overallReadiness || 0) >= 30
+                        ? 'Building Foundation'
+                        : 'Early Stage'}
                 </span>
 
                 <p className="text-xs text-slate-600 leading-snug">
                   {(readiness?.overallReadiness || 0) >= 75
                     ? 'Outstanding preparedness! Keep refining hard topics to seal interview offers.'
                     : (readiness?.overallReadiness || 0) >= 50
-                    ? 'Consistent trajectory! Focus on recommended skill gaps to reach full readiness.'
-                    : (readiness?.overallReadiness || 0) >= 30
-                    ? 'Solid foundation underway! Solve more DSA topics and projects to level up.'
-                    : 'Kickstart your preparation by solving beginner DSA problems and adding projects.'}
+                      ? 'Consistent trajectory! Focus on recommended skill gaps to reach full readiness.'
+                      : (readiness?.overallReadiness || 0) >= 30
+                        ? 'Solid foundation underway! Solve more DSA topics and projects to level up.'
+                        : 'Kickstart your preparation by solving beginner DSA problems and adding projects.'}
                 </p>
 
                 <button
                   type="button"
                   onClick={() => setIsCalculationModalOpen(true)}
-                  className="mt-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline inline-flex items-center gap-1 cursor-pointer pt-0.5"
+                  className="mt-1 text-xs font-semibold text-[#0284C7] hover:text-sky-800 hover:underline inline-flex items-center gap-1 cursor-pointer pt-0.5"
                 >
                   <Calculator className="w-3.5 h-3.5" />
                   <span>How is this calculated?</span>
@@ -523,27 +623,27 @@ const Dashboard = () => {
       </div>
 
 
-      {/* 2. 4 Compact Summary Metrics Cards */}
+      {/* 2. 4 Compact Summary Metrics Cards (Horizontal CRM Metric Strip) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Practice Summary */}
         <div
           style={{ animationDelay: '50ms' }}
-          className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+          className="group bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col justify-between ct-card-hover ct-app-card-enter"
         >
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-full bg-sky-50 border border-sky-100 text-[#0284C7] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+              <Code2 className="w-[18px] h-[18px]" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-xs font-medium text-slate-500 block truncate">
                 {readiness?.practiceLabel || (user?.domain === 'data_analyst' ? 'SQL & Python Practice' : 'DSA Practice')}
               </span>
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                <Code2 className="w-4 h-4" />
+              <div className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
+                {dsaSummary?.solved ?? 0} / {user?.targets?.dsaProblems || dsaSummary?.target || (user?.domain === 'data_analyst' ? 100 : 150)}
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900 tracking-tight">
-              {dsaSummary?.solved ?? 0} / {user?.targets?.dsaProblems || dsaSummary?.target || (user?.domain === 'data_analyst' ? 100 : 150)}
-            </div>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <span className="text-emerald-600 font-medium">{dsaSummary?.easy || 0} Easy</span>
             <span className="text-amber-600 font-medium">{dsaSummary?.medium || 0} Med</span>
             <span className="text-rose-600 font-medium">{dsaSummary?.hard || 0} Hard</span>
@@ -553,49 +653,49 @@ const Dashboard = () => {
         {/* Projects Summary */}
         <div
           style={{ animationDelay: '70ms' }}
-          className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+          className="group bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col justify-between ct-card-hover ct-app-card-enter"
         >
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+              <FolderGit2 className="w-[18px] h-[18px]" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-xs font-medium text-slate-500 block">
                 Projects
               </span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                <FolderGit2 className="w-4 h-4" />
+              <div className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
+                {projectSummary?.total || 0}{' '}
+                <span className="text-xs font-normal text-slate-500">total repositories</span>
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900 tracking-tight">
-              {projectSummary?.total || 0}{' '}
-              <span className="text-xs font-normal text-slate-500">total repositories</span>
-            </div>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <span className="text-emerald-600 font-medium">{projectSummary?.completed || 0} Completed</span>
-            <span className="text-indigo-600 font-medium">{projectSummary?.inProgress || 0} In Progress</span>
+            <span className="text-[#0284C7] font-medium">{projectSummary?.inProgress || 0} In Progress</span>
           </div>
         </div>
 
         {/* Applications Summary */}
         <div
           style={{ animationDelay: '90ms' }}
-          className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+          className="group bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col justify-between ct-card-hover ct-app-card-enter"
         >
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-full bg-violet-50 border border-violet-100 text-violet-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+              <Briefcase className="w-[18px] h-[18px]" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-xs font-medium text-slate-500 block">
                 Applications
               </span>
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                <Briefcase className="w-4 h-4" />
+              <div className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
+                {applicationSummary?.total || 0}{' '}
+                <span className="text-xs font-normal text-slate-500">applied</span>
               </div>
             </div>
-            <div className="text-2xl font-bold text-slate-900 tracking-tight">
-              {applicationSummary?.total || 0}{' '}
-              <span className="text-xs font-normal text-slate-500">applied</span>
-            </div>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span className="text-indigo-600 font-medium">{applicationSummary?.onlineAssessment || 0} OA</span>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span className="text-[#0284C7] font-medium">{applicationSummary?.onlineAssessment || 0} OA</span>
             <span className="text-amber-600 font-medium">{applicationSummary?.interview || 0} Interviews</span>
             <span className="text-emerald-600 font-medium">{applicationSummary?.selected || 0} Selected</span>
           </div>
@@ -616,31 +716,31 @@ const Dashboard = () => {
           return (
             <div
               style={{ animationDelay: '110ms' }}
-              className="group bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between ct-card-hover ct-app-card-enter"
+              className="group bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col justify-between ct-card-hover ct-app-card-enter"
             >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+                  <Target className="w-[18px] h-[18px]" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-medium text-slate-500 block">
                     Weekly Goals
                   </span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                    <Target className="w-4 h-4" />
+                  <div className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
+                    {doneGoals} / {totalGoals}{' '}
+                    <span className="text-xs font-normal text-slate-500">done</span>
                   </div>
                 </div>
-                <div className="text-2xl font-bold text-slate-900 tracking-tight">
-                  {doneGoals} / {totalGoals}{' '}
-                  <span className="text-xs font-normal text-slate-500">done</span>
-                </div>
               </div>
-              <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
                 <span className="text-slate-600 truncate max-w-[165px]" title={nextUnfinished?.title || ''}>
                   {totalGoals === 0
                     ? 'No goals active'
                     : nextUnfinished
-                    ? `Next: ${nextUnfinished.title}`
-                    : 'All goals completed!'}
+                      ? `Next: ${nextUnfinished.title}`
+                      : 'All goals completed!'}
                 </span>
-                <Link to="/goals" className="text-indigo-600 font-semibold hover:underline shrink-0 transition-colors">
+                <Link to="/goals" className="text-[#0284C7] font-semibold hover:underline shrink-0 transition-colors">
                   Manage →
                 </Link>
               </div>
@@ -652,11 +752,11 @@ const Dashboard = () => {
       {/* Interview Prep Highlight Card */}
       <div
         style={{ animationDelay: '125ms' }}
-        className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ct-card-hover ct-app-card-enter"
+        className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 ct-card-hover ct-app-card-enter"
       >
         <div className="flex items-start gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
-            <GraduationCap className="w-5 h-5 text-indigo-600" />
+          <div className="w-10 h-10 rounded-full bg-sky-50 border border-sky-100 flex items-center justify-center shrink-0">
+            <GraduationCap className="w-5 h-5 text-[#0284C7]" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -704,7 +804,7 @@ const Dashboard = () => {
                 setStartingDailyFive(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5 text-amber-600" />
             {startingDailyFive ? 'Starting...' : 'Daily 5'}
@@ -716,7 +816,7 @@ const Dashboard = () => {
                 ? `/interview?tab=quizzes&topic=${encodeURIComponent(interviewSummary.weakestTopics[0].topic)}`
                 : '/interview?tab=quizzes'
             }
-            className="group inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200"
+            className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 shadow-xs shadow-sky-500/20"
           >
             Take a quick quiz
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-200" />
@@ -734,13 +834,13 @@ const Dashboard = () => {
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-indigo-600" />
+                <TrendingUp className="w-4 h-4 text-[#0284C7]" />
                 <h3 className="text-base font-bold text-slate-900">Readiness Breakdown</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCalculationModalOpen(true)}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-[#0284C7] hover:text-sky-800 hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <Calculator className="w-3.5 h-3.5" />
                 <span>Formula & weights →</span>
@@ -757,9 +857,8 @@ const Dashboard = () => {
                     </div>
                     <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          score >= 70 ? 'bg-emerald-500' : score >= 45 ? 'bg-indigo-600' : 'bg-amber-500'
-                        }`}
+                        className={`h-full rounded-full transition-all duration-500 ${score >= 70 ? 'bg-emerald-500' : score >= 45 ? 'bg-[#0EA5E9]' : 'bg-amber-500'
+                          }`}
                         style={{ width: `${Math.min(100, score)}%` }}
                       />
                     </div>
@@ -773,7 +872,7 @@ const Dashboard = () => {
 
           <div className="pt-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
             <span>Dimensions scored based on active evidence & weight</span>
-            <Link to="/skills" className="text-indigo-600 font-semibold hover:underline">
+            <Link to="/skills" className="text-[#0284C7] font-semibold hover:underline">
               View Evidence →
             </Link>
           </div>
@@ -782,15 +881,15 @@ const Dashboard = () => {
         {/* Skill Gap Analysis */}
         <div
           style={{ animationDelay: '155ms' }}
-          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-5 ct-card-hover ct-app-card-enter"
+          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col justify-between space-y-5 ct-card-hover ct-app-card-enter"
         >
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <Target className="w-4 h-4 text-indigo-600" />
+                <Target className="w-4 h-4 text-[#0284C7]" />
                 <h3 className="text-base font-bold text-slate-900">Skill Gap Analysis</h3>
               </div>
-              <Link to="/skills" className="text-xs font-semibold text-indigo-600 hover:underline">
+              <Link to="/skills" className="text-xs font-semibold text-[#0284C7] hover:underline">
                 All Skills →
               </Link>
             </div>
@@ -800,7 +899,7 @@ const Dashboard = () => {
                 readiness.skillGaps.map((item) => (
                   <div
                     key={item.skillName}
-                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-white hover:border-indigo-200/80 transition-all duration-200 space-y-2 text-xs"
+                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-white hover:border-sky-200/80 transition-all duration-200 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-800 text-sm">{item.skillName}</span>
@@ -815,9 +914,8 @@ const Dashboard = () => {
 
                     <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-700 ease-out ${
-                          item.priority === 'Strong' ? 'bg-emerald-500' : item.priority === 'High Priority' ? 'bg-rose-500' : 'bg-amber-500'
-                        }`}
+                        className={`h-full rounded-full transition-all duration-700 ease-out ${item.priority === 'Strong' ? 'bg-emerald-500' : item.priority === 'High Priority' ? 'bg-rose-500' : 'bg-amber-500'
+                          }`}
                         style={{ width: `${Math.min(100, item.currentLevel)}%` }}
                       />
                     </div>
@@ -848,14 +946,14 @@ const Dashboard = () => {
         return (
           <div
             style={{ animationDelay: '170ms' }}
-            className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover ct-app-card-enter"
+            className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 shadow-xs space-y-4 ct-card-hover ct-app-card-enter"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-emerald-600" />
-                <h3 className="text-base font-bold text-slate-900">DSA Activity Heatmap</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">DSA Activity Heatmap</h3>
               </div>
-              <div className="flex items-center gap-4 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <span>
                   Active Days:{' '}
                   <strong className="text-emerald-600 font-semibold">
@@ -870,7 +968,7 @@ const Dashboard = () => {
                 </span>
                 <span>
                   Total (90d):{' '}
-                  <strong className="text-slate-900 font-semibold">
+                  <strong className="text-slate-900 dark:text-white font-semibold">
                     {heatmapData?.totalSolved || 0}
                   </strong>
                 </span>
@@ -883,10 +981,10 @@ const Dashboard = () => {
                   <div className="grid grid-flow-col grid-rows-7 gap-1.5 min-w-[700px] py-1">
                     {days.map((day) => {
                       const c = day.count;
-                      let bgClass = 'bg-slate-100 border border-slate-200/60';
-                      if (c === 1) bgClass = 'bg-emerald-200 border border-emerald-300';
-                      else if (c === 2) bgClass = 'bg-emerald-400 border border-emerald-500';
-                      else if (c >= 3) bgClass = 'bg-emerald-600 border border-emerald-700';
+                      let bgClass = 'bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/80';
+                      if (c === 1) bgClass = 'bg-emerald-200 dark:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-700';
+                      else if (c === 2) bgClass = 'bg-emerald-400 dark:bg-emerald-600 border border-emerald-500';
+                      else if (c >= 3) bgClass = 'bg-emerald-600 dark:bg-emerald-500 border border-emerald-700 dark:border-emerald-400';
 
                       // Format date for tooltip: "Mon, Oct 13 · 2 problems solved"
                       const dateLabel = new Date(day.date).toLocaleDateString('en-US', {
@@ -910,14 +1008,14 @@ const Dashboard = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1">
                   <span>Last 90 days · hover a cell for the date &amp; count</span>
                   <div className="flex items-center gap-2">
                     <span>Less</span>
-                    <div className="w-3 h-3 bg-slate-100 border border-slate-200 rounded-xs" title="0 problems" />
-                    <div className="w-3 h-3 bg-emerald-200 border border-emerald-300 rounded-xs" title="1 problem" />
-                    <div className="w-3 h-3 bg-emerald-400 rounded-xs" title="2 problems" />
-                    <div className="w-3 h-3 bg-emerald-600 rounded-xs" title="3+ problems" />
+                    <div className="w-3 h-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xs" title="0 problems" />
+                    <div className="w-3 h-3 bg-emerald-200 dark:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-700 rounded-xs" title="1 problem" />
+                    <div className="w-3 h-3 bg-emerald-400 dark:bg-emerald-600 rounded-xs" title="2 problems" />
+                    <div className="w-3 h-3 bg-emerald-600 dark:bg-emerald-500 rounded-xs" title="3+ problems" />
                     <span>More</span>
                   </div>
                 </div>
@@ -937,7 +1035,7 @@ const Dashboard = () => {
         className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4 ct-card-hover ct-app-card-enter"
       >
         <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-          <Sparkles className="w-4 h-4 text-indigo-600" />
+          <Sparkles className="w-4 h-4 text-[#0284C7]" />
           <h3 className="text-base font-bold text-slate-900">Recommended Next Steps</h3>
         </div>
 
@@ -946,11 +1044,11 @@ const Dashboard = () => {
             suggestions.map((sug) => (
               <div
                 key={sug.id}
-                className="rounded-xl border border-slate-200/80 p-4 bg-slate-50/50 hover:bg-white hover:-translate-y-0.5 hover:border-indigo-200/80 hover:shadow-xs transition-all duration-200 flex flex-col justify-between space-y-3"
+                className="rounded-xl border border-slate-200/80 p-4 bg-slate-50/50 hover:bg-white hover:-translate-y-0.5 hover:border-sky-200/80 hover:shadow-xs transition-all duration-200 flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider bg-white px-2 py-0.5 rounded border border-slate-200">
+                    <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider bg-white px-2.5 py-0.5 rounded-full border border-slate-200">
                       {sug.type}
                     </span>
                     <StatusBadge status={sug.priority === 'High' ? 'High Priority' : sug.priority} />
@@ -964,7 +1062,7 @@ const Dashboard = () => {
                 {sug.actionUrl && (
                   <Link
                     to={sug.actionUrl}
-                    className="group inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors pt-1 cursor-pointer"
+                    className="group inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:text-sky-800 transition-colors pt-1 cursor-pointer"
                   >
                     <span>{sug.actionLabel || 'Take Action'}</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform duration-200" />
@@ -987,11 +1085,11 @@ const Dashboard = () => {
         >
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <ActivityIcon className="w-4 h-4 text-indigo-600" />
+              <ActivityIcon className="w-4 h-4 text-[#0284C7]" />
               <h3 className="text-base font-bold text-slate-900">Recent Activity Feed</h3>
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 ct-dot-pulse" />
               Live
             </span>
           </div>
@@ -1027,7 +1125,7 @@ const Dashboard = () => {
               ))
             ) : (
               <div className="py-8 text-center space-y-2">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-400 flex items-center justify-center mx-auto">
+                <div className="w-10 h-10 rounded-full bg-sky-50 border border-sky-100 text-sky-500 flex items-center justify-center mx-auto">
                   <ActivityIcon className="w-5 h-5" />
                 </div>
                 <p className="text-sm font-medium text-slate-600">No recent activity yet</p>
@@ -1047,7 +1145,7 @@ const Dashboard = () => {
               <Clock className="w-4 h-4 text-amber-600" />
               <h3 className="text-base font-bold text-slate-900">Upcoming Interview Rounds</h3>
             </div>
-            <Link to="/applications" className="text-xs font-semibold text-indigo-600 hover:underline">
+            <Link to="/applications" className="text-xs font-semibold text-[#0284C7] hover:underline">
               Applications →
             </Link>
           </div>
@@ -1057,7 +1155,7 @@ const Dashboard = () => {
               upcomingInterviews.map((item) => (
                 <div
                   key={item.roundId}
-                  className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-indigo-200/80 transition-all duration-200 space-y-1.5 text-xs"
+                  className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-sky-200/80 transition-all duration-200 space-y-1.5 text-xs"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900 text-sm">{item.company}</span>
@@ -1086,11 +1184,11 @@ const Dashboard = () => {
           />
 
           {/* Modal Card */}
-          <div className="relative bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col z-10 overflow-hidden ct-modal-pop">
+          <div className="relative bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-3xl w-full max-h-[90dvh] flex flex-col z-10 overflow-hidden ct-modal-pop">
             {/* Modal Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between bg-slate-50/60">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                <div className="w-10 h-10 rounded-full bg-[#0EA5E9] text-white flex items-center justify-center shadow-xs">
                   <Calculator className="w-5 h-5" />
                 </div>
                 <div>
@@ -1106,7 +1204,7 @@ const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setIsCalculationModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
                 aria-label="Close calculation modal"
               >
                 <X className="w-5 h-5" />
@@ -1116,18 +1214,18 @@ const Dashboard = () => {
             {/* Modal Body */}
             <div className="p-5 sm:p-6 overflow-y-auto space-y-6">
               {/* Target Role & Weight Context Callout */}
-              <div className="p-4 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-start gap-3 text-xs leading-relaxed text-indigo-950">
-                <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+              <div className="p-4 rounded-xl bg-sky-50/80 border border-sky-100 flex items-start gap-3 text-xs leading-relaxed text-sky-950">
+                <Info className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-semibold text-indigo-900 uppercase tracking-wider text-[11px]">
+                    <span className="font-semibold text-sky-900 uppercase tracking-wider text-[11px]">
                       Target Role:
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-xs shadow-2xs">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#0EA5E9] text-white font-bold text-xs shadow-2xs">
                       {roleLabel}
                     </span>
                   </div>
-                  <p className="text-indigo-900/80">
+                  <p className="text-sky-900/80">
                     <strong>Weights depend on your domain:</strong> Different career tracks prioritize different competencies. For example, {roleLabel === 'Data Analyst' ? 'Data Analyst tracks emphasize SQL/Python practice, analytics projects, and data tooling' : 'MERN Developer tracks emphasize full-stack projects, DSA fundamentals, and Node.js/React/Express.js skills'}.
                   </p>
                 </div>
@@ -1155,13 +1253,12 @@ const Dashboard = () => {
                             </td>
                             <td className="py-3 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
                               <span
-                                className={`inline-block px-2 py-0.5 rounded text-xs ${
-                                  row.score >= 70
-                                    ? 'text-emerald-700 bg-emerald-50'
-                                    : row.score >= 45
-                                    ? 'text-indigo-700 bg-indigo-50'
+                                className={`inline-block px-2 py-0.5 rounded-full text-xs ${row.score >= 70
+                                  ? 'text-emerald-700 bg-emerald-50'
+                                  : row.score >= 45
+                                    ? 'text-sky-700 bg-sky-50'
                                     : 'text-amber-700 bg-amber-50'
-                                }`}
+                                  }`}
                               >
                                 {row.score}%
                               </span>
@@ -1170,7 +1267,7 @@ const Dashboard = () => {
                               {row.weightPercentage}
                               <span className="text-[10px] text-slate-400 block font-normal">({row.weight})</span>
                             </td>
-                            <td className="py-3 px-3 text-right font-bold text-indigo-600 whitespace-nowrap">
+                            <td className="py-3 px-3 text-right font-bold text-[#0284C7] whitespace-nowrap">
                               +{row.contribution} pts
                             </td>
                             <td className="py-3 px-4 text-slate-500 text-[11px] leading-normal min-w-[220px]">
@@ -1199,7 +1296,7 @@ const Dashboard = () => {
                             ? `${Math.round(readiness.calculationDetails.totalWeight * 100)}%`
                             : '100%'}
                         </td>
-                        <td className="py-3.5 px-3 text-right text-indigo-700 text-sm font-extrabold whitespace-nowrap">
+                        <td className="py-3.5 px-3 text-right text-[#0284C7] text-sm font-extrabold whitespace-nowrap">
                           {readiness?.calculationDetails?.weightedSum ?? readiness?.overallReadiness ?? 0} pts
                         </td>
                         <td className="py-3.5 px-4 text-xs text-slate-600">
@@ -1220,13 +1317,13 @@ const Dashboard = () => {
               {/* Exact Formula Explanation */}
               <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <Calculator className="w-3.5 h-3.5 text-indigo-600" />
+                  <Calculator className="w-3.5 h-3.5 text-[#0284C7]" />
                   <span>The Exact Formula:</span>
                 </div>
-                <div className="font-mono text-xs text-indigo-900 bg-white p-2.5 rounded-lg border border-slate-200 shadow-2xs">
+                <div className="font-mono text-xs text-sky-900 bg-white p-2.5 rounded-lg border border-slate-200 shadow-2xs">
                   Overall Score = Σ (Your Area Score × Area Weight) ={' '}
                   {readiness?.calculationDetails?.weightedSum ?? readiness?.overallReadiness ?? 0} →{' '}
-                  <span className="font-bold text-indigo-600">
+                  <span className="font-bold text-[#0284C7]">
                     {readiness?.calculationDetails?.finalTotal ?? readiness?.overallReadiness ?? 0}%
                   </span>
                 </div>
@@ -1244,7 +1341,7 @@ const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setIsCalculationModalOpen(false)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-xs cursor-pointer"
+                className="px-5 py-2 rounded-full text-xs font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] transition-colors shadow-xs cursor-pointer"
               >
                 Close
               </button>

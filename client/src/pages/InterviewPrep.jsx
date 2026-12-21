@@ -42,9 +42,10 @@ import {
 } from 'lucide-react';
 
 const TABS = [
-  { id: 'bank', label: 'Question bank', icon: BookOpen },
-  { id: 'quizzes', label: 'Quizzes', icon: Play },
+  { id: 'overview', label: 'Prep Hub', icon: Sparkles },
   { id: 'mocks', label: 'Mock tests', icon: Timer },
+  { id: 'quizzes', label: 'Quizzes', icon: Play },
+  { id: 'bank', label: 'Question bank', icon: BookOpen },
   { id: 'progress', label: 'My progress', icon: BarChart2 },
 ];
 
@@ -90,7 +91,7 @@ const InterviewPrep = () => {
 
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    TABS.some((t) => t.id === initialTab) ? initialTab : 'bank'
+    TABS.some((t) => t.id === initialTab) ? initialTab : 'overview'
   );
 
   // Question Bank state
@@ -480,7 +481,7 @@ const InterviewPrep = () => {
               type="button"
               disabled={loadingMock}
               onClick={handleStartDailyFive}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 shadow-2xs transition-colors cursor-pointer"
             >
               <Zap className="w-4 h-4 text-amber-600" />
               <span>Daily 5</span>
@@ -488,7 +489,7 @@ const InterviewPrep = () => {
             <button
               type="button"
               onClick={() => switchTab('mocks')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-xs shadow-sky-500/20 transition-colors cursor-pointer"
             >
               <Timer className="w-4 h-4" />
               <span>Mock Test</span>
@@ -502,7 +503,7 @@ const InterviewPrep = () => {
         <div
           role="tablist"
           aria-label="Interview prep sections"
-          className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200/80 rounded-xl self-start"
+          className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-2xl sm:rounded-full self-start max-w-full"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -521,9 +522,9 @@ const InterviewPrep = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => switchTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-all cursor-pointer ${
                   active
-                    ? 'bg-white text-indigo-600 shadow-xs'
+                    ? 'bg-[#0EA5E9] text-white shadow-xs shadow-sky-500/20'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -531,10 +532,10 @@ const InterviewPrep = () => {
                 <span>{tab.label}</span>
                 {badgeCount !== null && (
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                       active
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'bg-slate-200/70 text-slate-600'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white text-slate-600'
                     }`}
                   >
                     {badgeCount}
@@ -548,7 +549,7 @@ const InterviewPrep = () => {
         {/* Compact Status Chips */}
         {summary && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 font-medium shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 border border-slate-200/80 text-slate-600 font-medium shadow-2xs">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
               Practiced{' '}
               <strong className="text-slate-900">
@@ -563,7 +564,7 @@ const InterviewPrep = () => {
                   setFilters((f) => ({ ...f, status: 'needs revision' }));
                   switchTab('bank');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold hover:bg-rose-100 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold hover:bg-rose-100 transition-colors cursor-pointer"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>{summary.needsRevisionCount} due for revision</span>
@@ -571,8 +572,8 @@ const InterviewPrep = () => {
             )}
 
             {summary.averageQuizScore !== null && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 font-medium shadow-xs">
-                <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 border border-slate-200/80 text-slate-600 font-medium shadow-2xs">
+                <TrendingUp className="w-3.5 h-3.5 text-[#0284C7]" />
                 Avg score <strong className="text-slate-900">{summary.averageQuizScore}%</strong>
               </span>
             )}
@@ -580,9 +581,324 @@ const InterviewPrep = () => {
         )}
       </div>
 
+      {/* TAB 0: PREP HUB OVERVIEW (Default Landing View) */}
+      {activeTab === 'overview' && (
+        <div key="tab-overview" className="space-y-6 ct-section-enter">
+          {/* Hero Focus Banner */}
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#EEF2FF]/90 via-white/95 to-[#E0F2FE]/85 dark:from-[#17203B] dark:via-[#131B2E] dark:to-[#0E2439] border border-slate-200/80 dark:border-slate-800 p-6 sm:p-7 shadow-[0_4px_24px_-10px_rgba(14,165,233,0.14)]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-14 -top-14 w-64 h-64 rounded-full bg-gradient-to-br from-indigo-400/18 to-sky-400/22 blur-2xl"
+            />
+            <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-3.5 max-w-2xl">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-[#0284C7] border border-sky-200/80">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Daily Practice Hub</span>
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                  Choose how you want to prep today
+                </h2>
+
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {summary?.needsRevisionCount > 0 ? (
+                    <>
+                      You have{' '}
+                      <strong className="text-rose-600">
+                        {summary.needsRevisionCount} question
+                        {summary.needsRevisionCount === 1 ? '' : 's'} due for revision
+                      </strong>
+                      {summary.weakestTopics?.[0]
+                        ? ` and your top focus topic is ${summary.weakestTopics[0].topic}.`
+                        : '.'}
+                    </>
+                  ) : summary?.weakestTopics?.[0] ? (
+                    <>
+                      Recommended focus:{' '}
+                      <strong className="text-slate-900">
+                        {summary.weakestTopics[0].topic}
+                      </strong>
+                      {summary.weakestTopics[0].accuracy !== null
+                        ? ` (${summary.weakestTopics[0].accuracy}% accuracy).`
+                        : ' (not practiced yet).'}
+                    </>
+                  ) : (
+                    `Start with a timed mock simulation, drill a specific ${domainCfg.name} topic quiz, or browse flashcards on demand.`
+                  )}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={loadingMock}
+                    onClick={handleStartDailyFive}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-sm shadow-sky-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>Start Daily 5 Sprint</span>
+                  </button>
+
+                  {summary?.needsRevisionCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilters((f) => ({ ...f, status: 'needs revision' }));
+                        switchTab('bank');
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer"
+                    >
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>Drill Revision Queue ({summary.needsRevisionCount})</span>
+                    </button>
+                  )}
+
+                  {summary?.weakestTopics?.[0] && (
+                    <button
+                      type="button"
+                      onClick={() => handlePracticeWeakTopic(summary.weakestTopics[0].topic)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold bg-white border border-slate-200 text-slate-700 hover:border-sky-300 hover:text-[#0284C7] transition-colors cursor-pointer shadow-2xs"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      <span>Quiz: {summary.weakestTopics[0].topic}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Compact Prep Metrics Grid */}
+              <div className="grid grid-cols-2 gap-3 shrink-0 lg:w-72">
+                <div className="bg-white/90 rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-medium text-slate-500 block">Practiced</span>
+                  <span className="text-xl font-bold text-slate-900 mt-0.5 block">
+                    {summary?.practicedCount ?? 0}
+                    <span className="text-xs font-normal text-slate-400">
+                      /{summary?.totalQuestions ?? questions.length}
+                    </span>
+                  </span>
+                </div>
+                <div className="bg-white/90 rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-medium text-slate-500 block">Avg Score</span>
+                  <span className="text-xl font-bold text-[#0284C7] mt-0.5 block">
+                    {summary?.averageQuizScore !== null && summary?.averageQuizScore !== undefined
+                      ? `${summary.averageQuizScore}%`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="bg-white/90 rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-medium text-slate-500 block">Attempts</span>
+                  <span className="text-xl font-bold text-slate-900 mt-0.5 block">
+                    {summary?.quizAttemptCount ?? 0}
+                  </span>
+                </div>
+                <div className="bg-white/90 rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-medium text-slate-500 block">Needs Revision</span>
+                  <span className="text-xl font-bold text-rose-600 mt-0.5 block">
+                    {summary?.needsRevisionCount ?? 0}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 4 Mode Launcher Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button
+              type="button"
+              onClick={() => switchTab('mocks')}
+              className="text-left bg-white/95 rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] hover:border-sky-300 ct-card-hover flex flex-col justify-between space-y-4 cursor-pointer"
+            >
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-full bg-sky-50 border border-sky-100 text-[#0284C7] flex items-center justify-center">
+                  <Timer className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Timed Mock Tests</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Full placement simulations with countdown timer, review flags, and optional negative marking.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7]">
+                <span>Open Mock Tests</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchTab('quizzes')}
+              className="text-left bg-white/95 rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] hover:border-sky-300 ct-card-hover flex flex-col justify-between space-y-4 cursor-pointer"
+            >
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+                  <Play className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Topic Quizzes</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Configure topic, difficulty, and question count without seeing answers until grading.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                <span>Configure Quiz</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchTab('progress')}
+              className="text-left bg-white/95 rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] hover:border-sky-300 ct-card-hover flex flex-col justify-between space-y-4 cursor-pointer"
+            >
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-full bg-violet-50 border border-violet-100 text-violet-600 flex items-center justify-center">
+                  <BarChart2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">My Progress</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Track attempt score trends, topic accuracy bars, and weakest topics to prioritize next.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-600">
+                <span>View Analytics</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchTab('bank')}
+              className="text-left bg-white/95 rounded-2xl border border-slate-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] hover:border-sky-300 ct-card-hover flex flex-col justify-between space-y-4 cursor-pointer"
+            >
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Question Bank</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Browse {summary?.totalQuestions ?? questions.length} domain flashcards with self-rating, bookmarks, and notes.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                <span>Browse Questions</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          </div>
+
+          {/* Topic Explorer Grid */}
+          <div className="bg-white/95 rounded-2xl border border-slate-200/80 p-6 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Practice by Topic</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Jump directly into a focused topic quiz or filtered flashcards.
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-slate-500">
+                {topics.length} {domainCfg.name} topics
+              </span>
+            </div>
+
+            {loadingSummary ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <SkeletonCard />
+                <SkeletonCard />
+                <SkeletonCard />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {(summary?.accuracyByTopic?.length
+                  ? summary.accuracyByTopic
+                  : topics.map((topicName) => ({
+                      topic: topicName,
+                      accuracy: null,
+                      practicedCount: 0,
+                      questionCount: null,
+                    }))
+                ).map((item) => {
+                  const pct = item.accuracy ?? 0;
+                  const barColor =
+                    item.accuracy === null
+                      ? 'bg-slate-200'
+                      : pct >= 75
+                      ? 'bg-emerald-500'
+                      : pct >= 50
+                      ? 'bg-[#0EA5E9]'
+                      : 'bg-amber-500';
+
+                  return (
+                    <div
+                      key={item.topic}
+                      className="rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-sky-200 p-4 transition-all flex flex-col justify-between space-y-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-slate-900 truncate">
+                            {item.topic}
+                          </span>
+                          <span className="text-xs font-semibold text-[#0284C7] shrink-0">
+                            {item.accuracy !== null ? `${item.accuracy}%` : 'New'}
+                          </span>
+                        </div>
+
+                        <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                            style={{ width: `${item.accuracy !== null ? pct : 0}%` }}
+                          />
+                        </div>
+
+                        {item.questionCount !== null && (
+                          <p className="text-[11px] text-slate-500">
+                            {item.practicedCount}/{item.questionCount} practiced
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handlePracticeWeakTopic(item.topic)}
+                          className="flex-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white transition-colors cursor-pointer"
+                        >
+                          Quiz
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilters((f) => ({
+                              ...f,
+                              topic: item.topic,
+                              status: 'all',
+                              difficulty: 'all',
+                              bookmarked: false,
+                            }));
+                            switchTab('bank');
+                          }}
+                          className="flex-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-sky-300 hover:text-[#0284C7] transition-colors cursor-pointer"
+                        >
+                          Cards
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* TAB 1: QUESTION BANK */}
       {activeTab === 'bank' && (
-        <div className="space-y-5">
+        <div key="tab-bank" className="space-y-5 ct-section-enter">
           {/* Filters */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -676,7 +992,7 @@ const InterviewPrep = () => {
                   onClick={() =>
                     setFilters({ topic: 'all', difficulty: 'all', status: 'all', bookmarked: false })
                   }
-                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
+                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-[#0284C7] bg-sky-50 hover:bg-sky-100 rounded-full transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   Clear filters
@@ -694,7 +1010,7 @@ const InterviewPrep = () => {
                 return (
                   <div
                     key={q._id}
-                    className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4"
+                    className="bg-white/95 border border-slate-200/80 rounded-2xl p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-4"
                   >
                     {/* Meta Header */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -753,13 +1069,13 @@ const InterviewPrep = () => {
                           const isWrongSelected = isRevealed && isSelected && q.correctIndex !== idx;
 
                           let btnStyle =
-                            'bg-slate-50 border-slate-200 text-slate-800 hover:border-indigo-300';
+                            'bg-slate-50 border-slate-200 text-slate-800 hover:border-sky-300';
                           if (isCorrectOption) {
                             btnStyle = 'bg-emerald-50 border-emerald-300 text-emerald-900';
                           } else if (isWrongSelected) {
                             btnStyle = 'bg-rose-50 border-rose-300 text-rose-900';
                           } else if (isSelected) {
-                            btnStyle = 'bg-indigo-50 border-indigo-400 text-indigo-900';
+                            btnStyle = 'bg-sky-50 border-[#0EA5E9] text-sky-950';
                           }
 
                           return (
@@ -796,7 +1112,7 @@ const InterviewPrep = () => {
                           type="button"
                           disabled={isUpdating}
                           onClick={() => handleRevealCard(q)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] disabled:opacity-50 transition-colors cursor-pointer"
                         >
                           <Eye className="w-4 h-4" />
                           {q.type === 'mcq' && selectedIdx !== undefined
@@ -879,7 +1195,7 @@ const InterviewPrep = () => {
 
       {/* TAB 2: QUIZZES */}
       {activeTab === 'quizzes' && (
-        <div className="space-y-5">
+        <div key="tab-quizzes" className="space-y-5 ct-section-enter">
           {/* Active Quiz Runner (one question per screen) */}
           {activeQuiz && currentQuizQuestion ? (
             <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-5">
@@ -895,7 +1211,7 @@ const InterviewPrep = () => {
                 </div>
                 <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-indigo-600 transition-all duration-300"
+                    className="h-full bg-[#0EA5E9] transition-all duration-300"
                     style={{
                       width: `${Math.round(((quizIndex + 1) / activeQuiz.questions.length) * 100)}%`,
                     }}
@@ -904,7 +1220,7 @@ const InterviewPrep = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                <span className="px-2.5 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                   {currentQuizQuestion.topic}
                 </span>
                 <StatusBadge status={currentQuizQuestion.difficulty} />
@@ -925,10 +1241,10 @@ const InterviewPrep = () => {
                         onClick={() =>
                           handleQuizAnswerChange(currentQuizQuestion._id, { selectedIndex: idx })
                         }
-                        className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition-colors ${
+                        className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition-colors cursor-pointer ${
                           chosen
-                            ? 'bg-indigo-50 border-indigo-400 text-indigo-900'
-                            : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-indigo-300'
+                            ? 'bg-sky-50 border-[#0EA5E9] text-sky-950'
+                            : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-sky-300'
                         }`}
                       >
                         <span className="font-semibold mr-2">{String.fromCharCode(65 + idx)}.</span>
@@ -972,9 +1288,9 @@ const InterviewPrep = () => {
                                 selfRatedConfidence: c.value,
                               })
                             }
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                               selected
-                                ? 'bg-indigo-50 border-indigo-400 text-indigo-800'
+                                ? 'bg-sky-50 border-[#0EA5E9] text-sky-800'
                                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                             }`}
                           >
@@ -1014,7 +1330,7 @@ const InterviewPrep = () => {
                       onClick={() =>
                         setQuizIndex((i) => Math.min(activeQuiz.questions.length - 1, i + 1))
                       }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] cursor-pointer"
                     >
                       Next
                       <ChevronRight className="w-4 h-4" />
@@ -1024,7 +1340,7 @@ const InterviewPrep = () => {
                       type="button"
                       disabled={submittingQuiz}
                       onClick={handleSubmitQuiz}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                     >
                       {submittingQuiz ? 'Grading...' : 'Submit Quiz'}
                     </button>
@@ -1035,9 +1351,9 @@ const InterviewPrep = () => {
           ) : quizResult ? (
             /* Graded Quiz Results View */
             <div className="space-y-5">
-              <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-white/95 border border-slate-200/80 rounded-2xl p-6 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <span className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[#0284C7]">
                     Quiz Completed
                   </span>
                   <h2 className="text-2xl font-bold text-slate-900 mt-1">
@@ -1053,7 +1369,7 @@ const InterviewPrep = () => {
                   <button
                     type="button"
                     onClick={() => setQuizResult(null)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
                     Take another quiz
@@ -1061,7 +1377,7 @@ const InterviewPrep = () => {
                   <button
                     type="button"
                     onClick={() => switchTab('progress')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     My progress
                     <ArrowRight className="w-4 h-4" />
@@ -1071,21 +1387,21 @@ const InterviewPrep = () => {
 
               {/* Topic breakdown */}
               {Array.isArray(quizResult.topicBreakdown) && quizResult.topicBreakdown.length > 0 && (
-                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
+                <div className="bg-white/95 border border-slate-200/80 rounded-2xl p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-3">
                   <h3 className="text-sm font-semibold text-slate-800">Topic Breakdown</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {quizResult.topicBreakdown.map((tb) => (
                       <div
                         key={tb.topic}
-                        className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
+                        className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5"
                       >
                         <div className="flex items-center justify-between text-sm font-medium">
                           <span className="text-slate-800">{tb.topic}</span>
-                          <span className="text-indigo-600">{tb.accuracy}%</span>
+                          <span className="text-[#0284C7] font-bold">{tb.accuracy}%</span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-indigo-600"
+                            className="h-full bg-[#0EA5E9]"
                             style={{ width: `${tb.accuracy}%` }}
                           />
                         </div>
@@ -1244,7 +1560,7 @@ const InterviewPrep = () => {
                 type="button"
                 disabled={startingQuiz}
                 onClick={() => handleStartQuiz()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <Play className="w-4 h-4" />
                 {startingQuiz ? 'Starting quiz...' : 'Start Quiz'}
@@ -1256,7 +1572,7 @@ const InterviewPrep = () => {
 
       {/* TAB 3: TIMED MOCK TESTS */}
       {activeTab === 'mocks' && (
-        <div className="space-y-5">
+        <div key="tab-mocks" className="space-y-5 ct-section-enter">
           {loadingMock ? (
             <div className="space-y-4">
               <SkeletonCard />
@@ -1285,21 +1601,21 @@ const InterviewPrep = () => {
                       key={card.key}
                       type="button"
                       onClick={() => setMockConfig((p) => ({ ...p, preset: card.key }))}
-                      className={`text-left p-5 rounded-xl border transition-all space-y-2 ${
+                      className={`text-left p-5 rounded-2xl border transition-all space-y-2 cursor-pointer ${
                         selected
-                          ? 'bg-indigo-50/70 border-indigo-400 ring-2 ring-indigo-500/20'
-                          : 'bg-white border-slate-200 hover:border-indigo-300'
+                          ? 'bg-sky-50/70 border-[#0EA5E9] ring-2 ring-[#0EA5E9]/20'
+                          : 'bg-white/95 border-slate-200/80 hover:border-sky-300'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-base font-bold text-slate-900">{card.title}</span>
                         <Timer
                           className={`w-4 h-4 shrink-0 ${
-                            selected ? 'text-indigo-600' : 'text-slate-400'
+                            selected ? 'text-[#0284C7]' : 'text-slate-400'
                           }`}
                         />
                       </div>
-                      <p className="text-xs font-semibold text-indigo-600">{card.meta}</p>
+                      <p className="text-xs font-semibold text-[#0284C7]">{card.meta}</p>
                       <p className="text-xs text-slate-600 leading-relaxed">{card.description}</p>
                     </button>
                   );
@@ -1307,7 +1623,7 @@ const InterviewPrep = () => {
               </div>
 
               {/* Topic selection & Marking rule */}
-              <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-5">
+              <div className="bg-white/95 border border-slate-200/80 rounded-2xl p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-5">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -1317,7 +1633,7 @@ const InterviewPrep = () => {
                       <button
                         type="button"
                         onClick={() => setMockConfig((p) => ({ ...p, topics: [] }))}
-                        className="text-xs font-medium text-indigo-600 hover:underline"
+                        className="text-xs font-medium text-[#0284C7] hover:underline cursor-pointer"
                       >
                         Reset to all
                       </button>
@@ -1331,9 +1647,9 @@ const InterviewPrep = () => {
                           key={topicName}
                           type="button"
                           onClick={() => handleToggleMockTopic(topicName)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              ? 'bg-[#0EA5E9] text-white border-[#0EA5E9]'
                               : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
@@ -1356,9 +1672,9 @@ const InterviewPrep = () => {
                         onClick={() =>
                           setMockConfig((p) => ({ ...p, negativeMarking: false }))
                         }
-                        className={`p-3 rounded-lg border text-left transition-colors ${
+                        className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                           !mockConfig.negativeMarking
-                            ? 'bg-indigo-50 border-indigo-400 text-indigo-900'
+                            ? 'bg-sky-50 border-[#0EA5E9] text-sky-950'
                             : 'bg-slate-50 border-slate-200 text-slate-700'
                         }`}
                       >
@@ -1391,7 +1707,7 @@ const InterviewPrep = () => {
                   {/* Rules Preview */}
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wide">
-                      <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                      <ShieldCheck className="w-4 h-4 text-[#0284C7]" />
                       Test Rules & Controls
                     </div>
                     <ul className="text-xs text-slate-600 space-y-1">
@@ -1418,7 +1734,7 @@ const InterviewPrep = () => {
                   <button
                     type="button"
                     onClick={handleStartMock}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] transition-colors cursor-pointer"
                   >
                     <Play className="w-4 h-4" />
                     Start Mock Test
@@ -1427,7 +1743,7 @@ const InterviewPrep = () => {
                   <button
                     type="button"
                     onClick={handleStartDailyFive}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
                   >
                     <Zap className="w-4 h-4 text-amber-600" />
                     Daily 5 (Weakest Topics)
@@ -1441,7 +1757,7 @@ const InterviewPrep = () => {
 
       {/* TAB 4: MY PROGRESS */}
       {activeTab === 'progress' && (
-        <div className="space-y-6">
+        <div key="tab-progress" className="space-y-6 ct-section-enter">
           {loadingSummary ? (
             <div className="space-y-4">
               <SkeletonCard />
@@ -1491,7 +1807,7 @@ const InterviewPrep = () => {
                 <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-indigo-600" />
+                      <TrendingUp className="w-4 h-4 text-[#0284C7]" />
                       <h3 className="text-base font-semibold text-slate-900">
                         Score Trend (Last 10 Attempts)
                       </h3>
@@ -1580,7 +1896,7 @@ const InterviewPrep = () => {
                                 <div
                                   key={`${t.topic}-${i}`}
                                   title={`${new Date(pt.date).toLocaleDateString()}: ${pt.accuracy}% (${pt.correct}/${pt.total})`}
-                                  className="flex-1 bg-indigo-500/80 rounded-t-xs transition-all"
+                                  className="flex-1 bg-[#0EA5E9]/85 rounded-t-xs transition-all"
                                   style={{
                                     height: `${Math.max(12, pt.accuracy)}%`,
                                   }}
@@ -1670,7 +1986,7 @@ const InterviewPrep = () => {
                           <button
                             type="button"
                             onClick={() => handlePracticeWeakTopic(wt.topic)}
-                            className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+                            className="shrink-0 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] cursor-pointer"
                           >
                             Practice this
                           </button>
@@ -1682,7 +1998,7 @@ const InterviewPrep = () => {
               </div>
 
               {/* Recent Quiz Attempts */}
-              <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+              <div className="bg-white/95 border border-slate-200/80 rounded-2xl p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-4">
                 <h3 className="text-base font-semibold text-slate-900">Recent Quiz Attempts</h3>
                 {summary.recentAttempts.length === 0 ? (
                   <div className="py-6 text-center">
@@ -1692,7 +2008,7 @@ const InterviewPrep = () => {
                     <button
                       type="button"
                       onClick={() => switchTab('quizzes')}
-                      className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+                      className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-[#0EA5E9] text-white hover:bg-[#0284C7] cursor-pointer"
                     >
                       <Play className="w-4 h-4" />
                       Take your first quiz

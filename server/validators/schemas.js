@@ -60,6 +60,18 @@ export const updateProfileBodySchema = z.object({
   githubUrl: optionalHttpUrl.optional(),
   linkedinUrl: optionalHttpUrl.optional(),
   resumeUrl: optionalHttpUrl.optional(),
+  avatarUrl: z
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .regex(
+          /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i,
+          'Profile photo must be a valid JPG, PNG, or WebP image'
+        )
+        .max(95000, 'Compressed profile photo is too large'),
+    ])
+    .optional(),
   targets: z
     .object({
       dsaProblems: z.coerce.number().int().min(1).max(2000).optional(),
@@ -181,6 +193,7 @@ export const createApplicationBodySchema = z.object({
     ])
     .optional(),
   notes: z.string().max(3000).optional(),
+  resumeId: z.string().trim().max(40).nullable().optional(),
 });
 
 export const updateApplicationBodySchema = createApplicationBodySchema.partial();
@@ -409,5 +422,54 @@ export const submitMockBodySchema = z.object({
 // ── Admin Cron ────────────────────────────────────────────────────────────────
 export const adminRefreshJobsQuerySchema = z.object({
   domain: domainEnum.optional(),
+});
+
+// ── Resumes (Resume Vault) ────────────────────────────────────────────────────
+export const resumeDomainEnum = z.enum(['mern', 'data_analyst', 'general'], {
+  errorMap: () => ({ message: 'Domain must be mern, data_analyst, or general' }),
+});
+
+export const resumeQuerySchema = z.object({
+  domain: z.enum(['mern', 'data_analyst', 'general', 'all', '']).optional(),
+  search: z.string().trim().max(100).optional(),
+});
+
+export const createResumeBodySchema = z.object({
+  title: z.string().trim().min(1, 'Resume title is required').max(120),
+  domain: resumeDomainEnum.default('mern'),
+  storageType: z.enum(['pdf', 'link'], {
+    errorMap: () => ({ message: 'Storage type must be pdf or link' }),
+  }),
+  fileUrl: optionalHttpUrl.optional(),
+  fileName: z.string().trim().max(180).optional(),
+  dataBase64: z.string().max(3_200_000).optional(),
+  versionLabel: z.string().trim().max(40).optional(),
+  targetRole: z.string().trim().max(120).optional(),
+  tags: z.union([z.array(z.string().trim().max(40)).max(15), z.string().max(400)]).optional(),
+  notes: z.string().max(1500).optional(),
+  isDefault: z.boolean().optional(),
+});
+
+export const updateResumeBodySchema = z.object({
+  title: z.string().trim().min(1, 'Resume title is required').max(120).optional(),
+  domain: resumeDomainEnum.optional(),
+  storageType: z.enum(['pdf']).or(z.literal('link')).optional(),
+  fileUrl: optionalHttpUrl.optional(),
+  fileName: z.string().trim().max(180).optional(),
+  dataBase64: z.string().max(3_200_000).optional(),
+  versionLabel: z.string().trim().max(40).optional(),
+  targetRole: z.string().trim().max(120).optional(),
+  tags: z.union([z.array(z.string().trim().max(40)).max(15), z.string().max(400)]).optional(),
+  notes: z.string().max(1500).optional(),
+  isDefault: z.boolean().optional(),
+});
+
+export const analyzeResumeBodySchema = z.object({
+  jobTitle: z.string().trim().max(120).optional(),
+  jobDescription: z.string().trim().max(8000).optional(),
+});
+
+export const resumeAnalysesQuerySchema = z.object({
+  days: z.coerce.number().int().min(7).max(365).optional(),
 });
 

@@ -5,13 +5,12 @@ export const Skeleton = ({ className = '' }) => (
 );
 
 export const SkeletonStatCard = () => (
-  <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs space-y-3">
-    <div className="flex items-center justify-between">
-      <Skeleton className="h-3 w-24" />
-      <Skeleton className="h-8 w-8 rounded-lg" />
+  <div className="bg-white/95 rounded-2xl border border-slate-200/80 px-5 py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center gap-3.5">
+    <Skeleton className="h-10 w-10 rounded-full shrink-0" />
+    <div className="space-y-2 flex-1">
+      <Skeleton className="h-3 w-20" />
+      <Skeleton className="h-6 w-16" />
     </div>
-    <Skeleton className="h-7 w-20" />
-    <Skeleton className="h-3 w-32 pt-2 border-t border-slate-100" />
   </div>
 );
 

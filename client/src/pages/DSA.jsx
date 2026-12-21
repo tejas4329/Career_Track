@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import API from '../api/axios';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import PageHeader from '../components/common/PageHeader';
 import StatusBadge from '../components/common/StatusBadge';
 import EmptyState from '../components/common/EmptyState';
@@ -90,7 +91,8 @@ const DSA = () => {
   const [catalogTopic, setCatalogTopic] = useState('');
   const [catalogDifficulty, setCatalogDifficulty] = useState('');
   const [catalogStatus, setCatalogStatus] = useState('');
-  const [collapsedTopics, setCollapsedTopics] = useState(() => new Set());
+  const [expandedTopics, setExpandedTopics] = useState(() => new Set());
+  const [filterCollapsedTopics, setFilterCollapsedTopics] = useState(() => new Set());
   const [updatingCatalogId, setUpdatingCatalogId] = useState(null);
 
   // Catalog notes modal state
@@ -107,6 +109,7 @@ const DSA = () => {
 
   // Custom Filters & Search
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 180);
   const [selectedTopic, setSelectedTopic] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
@@ -167,7 +170,8 @@ const DSA = () => {
         setCatalogLoading(true);
         setCatalogError(null);
         setCatalogTopic('');
-        setCollapsedTopics(new Set());
+        setExpandedTopics(new Set());
+        setFilterCollapsedTopics(new Set());
         const res = await API.get(`/catalog?sheet=${encodeURIComponent(activeSheet)}`);
         if (!cancelled && res.data.success) {
           setCatalogItems(res.data.data || []);
@@ -194,7 +198,7 @@ const DSA = () => {
         setError(null);
         const params = new URLSearchParams();
         params.append('customOnly', 'true');
-        if (search) params.append('search', search);
+        if (debouncedSearch) params.append('search', debouncedSearch);
         if (selectedTopic) params.append('topic', selectedTopic);
         if (selectedDifficulty) params.append('difficulty', selectedDifficulty);
         if (selectedStatus) params.append('status', selectedStatus);
@@ -216,7 +220,7 @@ const DSA = () => {
     return () => {
       cancelled = true;
     };
-  }, [search, selectedTopic, selectedDifficulty, selectedStatus, sort, domain.key]);
+  }, [debouncedSearch, selectedTopic, selectedDifficulty, selectedStatus, sort, domain.key]);
 
   const handleOpenAddModal = () => {
     setEditingProblem(null);
@@ -361,8 +365,34 @@ const DSA = () => {
     return Array.from(sectionsMap.values());
   }, [catalogItems, catalogSearch, catalogTopic, catalogDifficulty, catalogStatus, topicProgressMap]);
 
-  const toggleTopicCollapse = (topicName) => {
-    setCollapsedTopics((prev) => {
+  const hasCatalogFilters = Boolean(
+    catalogSearch || catalogTopic || catalogDifficulty || catalogStatus
+  );
+
+  const isSectionExpanded = (topicName) =>
+    hasCatalogFilters
+      ? !filterCollapsedTopics.has(topicName)
+      : expandedTopics.has(topicName);
+
+  const allVisibleExpanded =
+    groupedCatalogSections.length > 0 &&
+    groupedCatalogSections.every((section) => isSectionExpanded(section.topic));
+
+  const toggleTopicExpand = (topicName) => {
+    if (hasCatalogFilters) {
+      setFilterCollapsedTopics((prev) => {
+        const next = new Set(prev);
+        if (next.has(topicName)) {
+          next.delete(topicName);
+        } else {
+          next.add(topicName);
+        }
+        return next;
+      });
+      return;
+    }
+
+    setExpandedTopics((prev) => {
       const next = new Set(prev);
       if (next.has(topicName)) {
         next.delete(topicName);
@@ -371,6 +401,23 @@ const DSA = () => {
       }
       return next;
     });
+  };
+
+  const handleToggleAllTopics = (shouldExpand) => {
+    if (hasCatalogFilters) {
+      setFilterCollapsedTopics(
+        shouldExpand
+          ? new Set()
+          : new Set(groupedCatalogSections.map((section) => section.topic))
+      );
+      return;
+    }
+
+    setExpandedTopics(
+      shouldExpand
+        ? new Set(groupedCatalogSections.map((section) => section.topic))
+        : new Set()
+    );
   };
 
   const handleCatalogStatusChange = async (item, newStatus) => {
@@ -522,12 +569,8 @@ const DSA = () => {
   const mediumSolved = problems.filter((p) => p.difficulty === 'Medium' && p.status === 'Solved').length;
   const hardSolved = problems.filter((p) => p.difficulty === 'Hard' && p.status === 'Solved').length;
 
-  const hasCatalogFilters = Boolean(
-    catalogSearch || catalogTopic || catalogDifficulty || catalogStatus
-  );
-
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
       {/* Header */}
       <PageHeader
         title={domainPracticeLabel === 'DSA' ? 'DSA Practice' : domainPracticeLabel}
@@ -539,7 +582,7 @@ const DSA = () => {
         action={
           <button
             onClick={handleOpenAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-xs shadow-sky-500/20 transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add custom problem</span>
@@ -552,26 +595,26 @@ const DSA = () => {
         <div
           role="tablist"
           aria-label="Problem source view"
-          className="inline-flex items-center p-1 bg-slate-100 border border-slate-200/80 rounded-xl"
+          className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-2xl sm:rounded-full max-w-full"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeView === 'catalog'}
             onClick={() => setActiveView('catalog')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
               activeView === 'catalog'
-                ? 'bg-white text-indigo-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0EA5E9] text-white shadow-xs shadow-sky-500/20'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <BookOpen className="w-4 h-4" />
             <span>Catalog</span>
             <span
-              className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ${
+              className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                 activeView === 'catalog'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'bg-slate-200/70 text-slate-600'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
               }`}
             >
               {activeSheetLabel}
@@ -583,19 +626,19 @@ const DSA = () => {
             role="tab"
             aria-selected={activeView === 'custom'}
             onClick={() => setActiveView('custom')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
               activeView === 'custom'
-                ? 'bg-white text-indigo-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0EA5E9] text-white shadow-xs shadow-sky-500/20'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Layers className="w-4 h-4" />
             <span>My custom problems</span>
             <span
-              className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                 activeView === 'custom'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'bg-slate-200/70 text-slate-600'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-white text-slate-600'
               }`}
             >
               {totalProblems}
@@ -609,7 +652,7 @@ const DSA = () => {
       </div>
 
       {activeView === 'catalog' ? (
-        <div className="space-y-6">
+        <div key="view-catalog" className="space-y-6 ct-section-enter">
           {/* Catalog Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
             {catalogLoading ? (
@@ -622,17 +665,17 @@ const DSA = () => {
               </>
             ) : (
               <>
-                <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
+                <div className="col-span-2 sm:col-span-1 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)]">
+                  <span className="text-xs font-medium text-slate-500 block">
                     {activeSheetLabel} Progress
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
-                    <span className="text-2xl font-bold text-indigo-600">{catalogStats.solved}</span>
+                    <span className="text-2xl font-bold text-[#0284C7]">{catalogStats.solved}</span>
                     <span className="text-sm font-semibold text-slate-400">/ {catalogStats.total}</span>
                   </div>
                   <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-2">
                     <div
-                      className="h-full bg-indigo-600 rounded-full transition-all duration-300"
+                      className="h-full bg-[#0EA5E9] rounded-full transition-all duration-300"
                       style={{ width: `${catalogStats.pct}%` }}
                     />
                   </div>
@@ -682,13 +725,13 @@ const DSA = () => {
           {catalogLoading ? (
             <SkeletonCard />
           ) : nextUpSuggestion ? (
-            <div className="bg-gradient-to-r from-indigo-50/90 via-white to-slate-50 rounded-2xl border border-indigo-200/80 p-5 shadow-xs">
+            <div className="bg-gradient-to-r from-sky-50/90 via-white to-slate-50 rounded-2xl border border-sky-200/80 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)]">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-700">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Next up</span>
-                    <span className="text-indigo-400">•</span>
+                    <span className="text-sky-400">•</span>
                     <span>
                       Weakest topic: {nextUpSuggestion.topic} ({nextUpSuggestion.topicSolved} /{' '}
                       {nextUpSuggestion.topicTotal})
@@ -700,7 +743,7 @@ const DSA = () => {
                         href={nextUpSuggestion.problem.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-base font-bold text-slate-900 hover:text-indigo-600 transition-colors"
+                        className="inline-flex items-center gap-1.5 text-base font-bold text-slate-900 hover:text-[#0284C7] transition-colors"
                       >
                         <span>{nextUpSuggestion.problem.title}</span>
                         <ExternalLink className="w-4 h-4 text-slate-400" />
@@ -740,10 +783,10 @@ const DSA = () => {
                   <button
                     type="button"
                     onClick={() => openNotesModal(nextUpSuggestion.problem)}
-                    className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                    className={`p-2 rounded-full border transition-colors cursor-pointer ${
                       nextUpSuggestion.problem.notes
                         ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
-                        : 'bg-white border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-200'
+                        : 'bg-white border-slate-200 text-slate-500 hover:text-[#0284C7] hover:border-sky-200'
                     }`}
                     title={nextUpSuggestion.problem.notes ? 'Edit notes' : 'Add notes'}
                     aria-label={`Notes for ${nextUpSuggestion.problem.title}`}
@@ -861,37 +904,58 @@ const DSA = () => {
                 setCatalogTopic('');
                 setCatalogDifficulty('');
                 setCatalogStatus('');
+                setFilterCollapsedTopics(new Set());
               }}
             />
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3 px-1">
+                <p className="text-xs font-medium text-slate-500">
+                  {groupedCatalogSections.length}{' '}
+                  {groupedCatalogSections.length === 1 ? 'concept' : 'concepts'} · Click any concept to view problems
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleToggleAllTopics(!allVisibleExpanded)}
+                  className="text-xs font-semibold text-[#0284C7] hover:text-[#0369A1] hover:underline cursor-pointer"
+                >
+                  {allVisibleExpanded ? 'Collapse all' : 'Expand all'}
+                </button>
+              </div>
+
               {groupedCatalogSections.map((section) => {
-                const isCollapsed = collapsedTopics.has(section.topic);
+                const isExpanded = isSectionExpanded(section.topic);
                 const pct =
                   section.total > 0 ? Math.round((section.solved / section.total) * 100) : 0;
 
                 return (
                   <div
                     key={section.topic}
-                    className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden"
+                    className={`bg-white rounded-2xl border shadow-[0_2px_10px_-4px_rgba(15,23,42,0.04)] overflow-hidden transition-colors ${
+                      isExpanded ? 'border-sky-200/90' : 'border-slate-200/80 hover:border-sky-200/80'
+                    }`}
                   >
-                    {/* Collapsible Section Header */}
+                    {/* Collapsible Concept Header */}
                     <button
                       type="button"
-                      onClick={() => toggleTopicCollapse(section.topic)}
-                      aria-expanded={!isCollapsed}
-                      className="w-full px-5 py-4 flex items-center justify-between gap-4 bg-slate-50/70 hover:bg-slate-100/70 transition-colors cursor-pointer text-left"
+                      onClick={() => toggleTopicExpand(section.topic)}
+                      aria-expanded={isExpanded}
+                      className={`w-full px-3.5 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2.5 sm:gap-4 transition-colors cursor-pointer text-left ${
+                        isExpanded
+                          ? 'bg-sky-50/45 hover:bg-sky-50/75 dark:bg-sky-500/10'
+                          : 'bg-white dark:bg-[#131B2E] hover:bg-slate-50/80'
+                      }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {isCollapsed ? (
-                          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 flex-wrap">
+                        {isExpanded ? (
+                          <ChevronDown className="w-4 h-4 text-[#0284C7] shrink-0" />
                         ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                         )}
-                        <span className="font-bold text-slate-900 text-sm sm:text-base truncate">
+                        <span className="font-bold text-slate-900 dark:text-white text-sm sm:text-base truncate max-w-[175px] sm:max-w-none">
                           {section.topic}
                         </span>
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-100 dark:border-sky-500/30 whitespace-nowrap">
                           {section.topic} {section.solved} / {section.total}
                         </span>
                       </div>
@@ -899,7 +963,9 @@ const DSA = () => {
                       <div className="flex items-center gap-3 shrink-0">
                         <div className="hidden sm:block w-28 h-2 bg-slate-200 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-indigo-600 rounded-full transition-all duration-300"
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              pct === 100 ? 'bg-emerald-500' : 'bg-[#0EA5E9]'
+                            }`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -909,9 +975,9 @@ const DSA = () => {
                       </div>
                     </button>
 
-                    {/* Problem Rows */}
-                    {!isCollapsed && (
-                      <div className="divide-y divide-slate-100">
+                    {/* Problem Rows (rendered only when user clicks concept) */}
+                    {isExpanded && (
+                      <div className="border-t border-slate-100 divide-y divide-slate-100 ct-panel-reveal">
                         {section.items.map((prob) => (
                           <div
                             key={prob._id}
@@ -925,7 +991,7 @@ const DSA = () => {
                                       href={prob.url}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 font-semibold text-sm text-slate-900 hover:text-indigo-600 transition-colors"
+                                      className="inline-flex items-center gap-1.5 font-semibold text-sm text-slate-900 hover:text-[#0284C7] transition-colors"
                                     >
                                       <span>{prob.title}</span>
                                       <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -950,7 +1016,7 @@ const DSA = () => {
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
+                            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-between sm:justify-end shrink-0">
                               <StatusBadge status={prob.difficulty} />
 
                               <select
@@ -975,10 +1041,10 @@ const DSA = () => {
                               <button
                                 type="button"
                                 onClick={() => openNotesModal(prob)}
-                                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                className={`p-1.5 rounded-full border transition-colors cursor-pointer ${
                                   prob.notes
                                     ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
-                                    : 'bg-white border-slate-200 text-slate-400 hover:text-indigo-600 hover:border-indigo-200'
+                                    : 'bg-white border-slate-200 text-slate-400 hover:text-[#0284C7] hover:border-sky-200'
                                 }`}
                                 title={prob.notes ? 'View/edit notes' : 'Add notes'}
                                 aria-label={`Notes for ${prob.title}`}
@@ -997,7 +1063,7 @@ const DSA = () => {
           )}
         </div>
       ) : (
-        <div className="space-y-6">
+        <div key="view-custom" className="space-y-6 ct-section-enter">
           {/* Custom Problems Statistics Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
             {loading ? (
@@ -1017,11 +1083,11 @@ const DSA = () => {
                   <div className="text-2xl font-bold text-slate-900 mt-1">{totalProblems}</div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)]">
+                  <span className="text-xs font-medium text-slate-500 block">
                     Total Solved
                   </span>
-                  <div className="text-2xl font-bold text-indigo-600 mt-1">{solvedCount}</div>
+                  <div className="text-2xl font-bold text-[#0284C7] mt-1">{solvedCount}</div>
                 </div>
 
                 <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-xs">
@@ -1170,7 +1236,7 @@ const DSA = () => {
                                     href={prob.problemUrl}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="text-slate-400 hover:text-indigo-600 transition-colors p-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                    className="text-slate-400 hover:text-[#0284C7] transition-colors p-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                                     aria-label={`Open ${prob.problemName} link`}
                                   >
                                     <ExternalLink className="w-3.5 h-3.5" />
@@ -1191,7 +1257,7 @@ const DSA = () => {
                                     ? 'bg-sky-50 text-sky-700 border border-sky-200'
                                     : prob.type === 'python'
                                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                    : 'bg-sky-50 text-sky-700 border border-sky-200'
                                 }`}
                               >
                                 {prob.type || 'dsa'}
@@ -1218,7 +1284,7 @@ const DSA = () => {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => handleOpenEditModal(prob)}
-                                className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                className="p-1.5 text-slate-500 hover:text-[#0284C7] hover:bg-sky-50 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
                                 title="Edit problem"
                                 aria-label={`Edit ${prob.problemName}`}
                               >
@@ -1247,8 +1313,8 @@ const DSA = () => {
 
       {/* Catalog Notes Modal */}
       {notesModalItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-6 space-y-4 ct-modal-pop">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 ct-backdrop-fade">
+          <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-4 ct-modal-pop">
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900">{notesModalItem.title}</h3>
@@ -1316,14 +1382,14 @@ const DSA = () => {
                   type="button"
                   onClick={() => setNotesModalItem(null)}
                   disabled={savingNotes}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingNotes}
-                  className="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 text-sm font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white rounded-full shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {savingNotes ? 'Saving...' : 'Save Notes'}
                 </button>
@@ -1335,8 +1401,8 @@ const DSA = () => {
 
       {/* Add / Edit Custom Problem Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl p-6 space-y-5 ct-modal-pop">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 ct-backdrop-fade">
+          <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-5 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">
                 {editingProblem
@@ -1503,14 +1569,14 @@ const DSA = () => {
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  className="px-5 py-2 text-sm font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white rounded-full shadow-xs transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] focus-visible:ring-offset-2"
                 >
                   {isSubmitting ? 'Saving...' : editingProblem ? 'Save Changes' : 'Add Problem'}
                 </button>

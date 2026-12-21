@@ -49,10 +49,16 @@ export const authLimiter = createLimiter({
   keyGenerator: ipOnlyKeyGenerator,
 });
 
+export const shouldSkipApiRateLimit = (req) =>
+  shouldSkipRateLimit() ||
+  req?.path === '/health' ||
+  req?.path === '/auth/login' ||
+  req?.path === '/auth/register';
+
 export const apiLimiter = createLimiter({
   ...RATE_LIMIT_CONFIG.api,
   keyGenerator: ipOnlyKeyGenerator,
-  skip: (req) => shouldSkipRateLimit() || req.path === '/health',
+  skip: shouldSkipApiRateLimit,
 });
 
 export const settingsUpdateLimiter = createLimiter({

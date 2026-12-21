@@ -530,5 +530,76 @@ describe('Skills page', () => {
       expect(screen.queryByText('Updated self-rating for React')).not.toBeInTheDocument();
       expect(API.get).toHaveBeenCalledTimes(1);
     });
+
+    it('opens Self Rating modal via Next Step Calibrate JavaScript (MERN) and Calibrate SQL (Data Analyst) and submits updates', async () => {
+      API.get.mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            ...MERN_SKILLS_DATA,
+            CSS: { ...MERN_SKILLS_DATA.CSS, calculatedLevel: 50 },
+            JavaScript: { ...MERN_SKILLS_DATA.JavaScript, calculatedLevel: 15, selfRating: 'Not Set' },
+          },
+        },
+      });
+      API.post.mockResolvedValue({ data: { success: true } });
+
+      const mernView = renderSkillsPage();
+      const jsCalibrateBtn = await screen.findByRole('button', { name: /Calibrate JavaScript/i });
+      fireEvent.click(jsCalibrateBtn);
+
+      const jsDialog = screen.getByRole('dialog');
+      expect(within(jsDialog).getByText('Update Rating for JavaScript')).toBeInTheDocument();
+      expect(within(jsDialog).getByRole('radio', { name: 'Intermediate' })).toBeChecked();
+
+      fireEvent.click(within(jsDialog).getByRole('radio', { name: 'Advanced' }));
+      fireEvent.click(within(jsDialog).getByRole('button', { name: 'Save Rating' }));
+
+      await waitFor(() => {
+        expect(API.post).toHaveBeenCalledWith('/skills/self-rating', {
+          skillName: 'JavaScript',
+          rating: 'Advanced',
+        });
+      });
+      mernView.unmount();
+
+      // Switch to Data Analyst with SQL as lowest skill
+      useAuth.mockReturnValue({
+        user: { _id: 'user-2', name: 'Analyst', domain: 'data_analyst', targetRole: 'Data Analyst' },
+      });
+      API.get.mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            ...ANALYST_SKILLS_DATA,
+            SQL: { ...ANALYST_SKILLS_DATA.SQL, calculatedLevel: 20, selfRating: 'Beginner' },
+          },
+        },
+      });
+
+      renderSkillsPage();
+      const sqlCalibrateBtn = await screen.findByRole('button', { name: /Calibrate SQL/i });
+      fireEvent.click(sqlCalibrateBtn);
+
+      const sqlDialog = screen.getByRole('dialog');
+      expect(within(sqlDialog).getByText('Update Rating for SQL')).toBeInTheDocument();
+      expect(within(sqlDialog).getByRole('radio', { name: 'Beginner' })).toBeChecked();
+
+      // Verify Escape closes modal cleanly
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      // Re-open and save
+      fireEvent.click(screen.getByRole('button', { name: /Calibrate SQL/i }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Advanced' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save Rating' }));
+
+      await waitFor(() => {
+        expect(API.post).toHaveBeenCalledWith('/skills/self-rating', {
+          skillName: 'SQL',
+          rating: 'Advanced',
+        });
+      });
+    });
   });
 });

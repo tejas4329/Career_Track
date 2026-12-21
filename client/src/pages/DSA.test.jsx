@@ -171,7 +171,12 @@ describe('DSA page', () => {
 
       catDeferred.resolve({ data: { success: true, data: MERN_CATALOG } });
 
-      expect(await screen.findByText('Two Sum')).toBeInTheDocument();
+      expect(await screen.findByText('Core 75 Progress')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Arrays 2 \/ 2/i })).toHaveAttribute(
+        'aria-expanded',
+        'false'
+      );
+      expect(screen.queryByText('Two Sum')).not.toBeInTheDocument();
       expect(container.querySelectorAll('.animate-pulse')).toHaveLength(0);
     });
 
@@ -186,7 +191,7 @@ describe('DSA page', () => {
       });
 
       const { container } = renderDSAPage();
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
 
       fireEvent.click(screen.getByRole('tab', { name: /My custom problems/i }));
 
@@ -274,29 +279,45 @@ describe('DSA page', () => {
       expect(screen.queryByText('Next up')).not.toBeInTheDocument();
     });
 
-    it('collapses and expands topic sections using aria-expanded', async () => {
+    it('keeps concepts collapsed by default and reveals problems only on click or Expand all', async () => {
       stubDsaApis();
       renderDSAPage();
 
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
 
       const arraysToggle = screen.getByRole('button', { name: /Arrays 2 \/ 2/i });
+      const graphsToggle = screen.getByRole('button', { name: /Graphs 0 \/ 1/i });
+      expect(arraysToggle).toHaveAttribute('aria-expanded', 'false');
+      expect(graphsToggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('Two Sum')).not.toBeInTheDocument();
+      expect(screen.queryByText('Word Ladder')).not.toBeInTheDocument();
+
+      fireEvent.click(arraysToggle);
       expect(arraysToggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Two Sum')).toBeInTheDocument();
+      expect(screen.queryByText('Word Ladder')).not.toBeInTheDocument();
 
       fireEvent.click(arraysToggle);
       expect(arraysToggle).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByText('Two Sum')).not.toBeInTheDocument();
 
-      fireEvent.click(arraysToggle);
+      fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
       expect(arraysToggle).toHaveAttribute('aria-expanded', 'true');
+      expect(graphsToggle).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByText('Two Sum')).toBeInTheDocument();
+      expect(screen.getByText('Word Ladder')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+      expect(arraysToggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('Two Sum')).not.toBeInTheDocument();
     });
 
     it('filters catalog client-side and Clear filters resets without extra GET request', async () => {
       stubDsaApis();
       renderDSAPage();
 
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
+      expect(screen.queryByText('Two Sum')).not.toBeInTheDocument();
       const initialCatalogCalls = API.get.mock.calls.filter(([u]) => u.startsWith('/catalog')).length;
 
       fireEvent.change(screen.getByLabelText('Filter catalog by Topic'), {
@@ -323,8 +344,14 @@ describe('DSA page', () => {
       expect(screen.getByText('No matching catalog problems')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-      expect(screen.getByText('Two Sum')).toBeInTheDocument();
-      expect(screen.getByText('Word Ladder')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Arrays 2 \/ 2/i })).toHaveAttribute(
+        'aria-expanded',
+        'false'
+      );
+      expect(screen.getByRole('button', { name: /Graphs 0 \/ 1/i })).toHaveAttribute(
+        'aria-expanded',
+        'false'
+      );
 
       const afterCatalogCalls = API.get.mock.calls.filter(([u]) => u.startsWith('/catalog')).length;
       expect(afterCatalogCalls).toBe(initialCatalogCalls);
@@ -338,7 +365,10 @@ describe('DSA page', () => {
         .mockRejectedValueOnce({ response: { data: { message: 'Progress save failed' } } });
 
       renderDSAPage();
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
+
+      fireEvent.click(screen.getByRole('button', { name: /Strings 0 \/ 1/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Graphs 0 \/ 1/i }));
 
       // Row select for Valid Anagram
       const rowSelect = screen.getByLabelText('Status for Valid Anagram');
@@ -350,7 +380,7 @@ describe('DSA page', () => {
       expect(await screen.findByText('Marked "Valid Anagram" as Solved!')).toBeInTheDocument();
       expect(rowSelect).toHaveValue('Solved');
 
-      // Failure triggers optimistic rollback back to Solved -> Word Ladder rollback from Solved to Revisit
+      // Failure triggers optimistic rollback back to Revisit -> Word Ladder rollback
       const ladderSelect = screen.getByLabelText('Status for Word Ladder');
       expect(ladderSelect).toHaveValue('Revisit');
 
@@ -373,7 +403,10 @@ describe('DSA page', () => {
         .mockRejectedValueOnce({ response: { data: { message: 'Notes update error' } } });
 
       renderDSAPage();
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
+
+      fireEvent.click(screen.getByRole('button', { name: /Arrays 2 \/ 2/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Graphs 0 \/ 1/i }));
 
       // Two Sum is only in Arrays row (Next up is Valid Anagram)
       fireEvent.click(screen.getByRole('button', { name: 'Notes for Two Sum' }));
@@ -421,7 +454,7 @@ describe('DSA page', () => {
       stubDsaApis();
       renderDSAPage();
 
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
       fireEvent.click(screen.getByRole('tab', { name: /My custom problems/i }));
 
       expect(await screen.findByText('Trapping Rain Water')).toBeInTheDocument();
@@ -443,7 +476,7 @@ describe('DSA page', () => {
       stubDsaApis();
       renderDSAPage();
 
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
       fireEvent.click(screen.getByRole('tab', { name: /My custom problems/i }));
       await screen.findByText('Trapping Rain Water');
 
@@ -494,7 +527,7 @@ describe('DSA page', () => {
       API.post.mockResolvedValueOnce({ data: { success: true, data: createdCustom } });
 
       renderDSAPage();
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
 
       // Start on Catalog tab, open modal via header button
       const catalogTab = screen.getByRole('tab', { name: /Catalog/i });
@@ -570,7 +603,7 @@ describe('DSA page', () => {
       });
 
       renderDSAPage();
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
       fireEvent.click(screen.getByRole('tab', { name: /My custom problems/i }));
       await screen.findByText('Missing Value Imputation');
 
@@ -674,7 +707,7 @@ describe('DSA page', () => {
         </MemoryRouter>
       );
 
-      await screen.findByText('Two Sum');
+      await screen.findByText('Core 75 Progress');
       expect(API.get).toHaveBeenCalledWith('/catalog?sheet=core75');
       expect(API.get).toHaveBeenCalledWith('/dsa?customOnly=true&sort=newest');
 

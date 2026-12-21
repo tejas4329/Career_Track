@@ -155,4 +155,20 @@ describe('Jobs page (shared catalog reporting protections)', () => {
       await screen.findByText('Too many broken-link reports. Please try again later.')
     ).toBeInTheDocument();
   });
+
+  it('renders right-hand Filter Jobs sidebar and Open Applications CTA without redundant KPI strip', async () => {
+    renderJobsPage();
+
+    expect(await screen.findByText('Junior MERN Developer')).toBeInTheDocument();
+    expect(screen.queryByText('Matching Roles')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hiring Companies')).not.toBeInTheDocument();
+
+    const filterSidebar = screen.getByLabelText('Job filters');
+    expect(filterSidebar).toBeInTheDocument();
+    expect(filterSidebar).toHaveTextContent('Filter Jobs');
+    expect(filterSidebar).toHaveTextContent('Stay Prepared!');
+
+    const openAppsLink = screen.getByRole('link', { name: /Open Applications/i });
+    expect(openAppsLink).toHaveAttribute('href', '/applications');
+  });
 });

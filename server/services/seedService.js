@@ -7,7 +7,16 @@ import WeeklyGoal from '../models/WeeklyGoal.js';
 import Activity from '../models/Activity.js';
 import ScoreSnapshot from '../models/ScoreSnapshot.js';
 import CatalogProblem from '../models/CatalogProblem.js';
+import Resume from '../models/Resume.js';
+import ResumeAnalysis from '../models/ResumeAnalysis.js';
 import { findCatalogMatchForProblem } from './catalogService.js';
+import { analyzeResumeCompatibility } from './resumeAtsService.js';
+import {
+  buildMernPrimaryResumePdf,
+  buildMernBackendResumePdf,
+  buildAnalystPrimaryResumePdf,
+  buildAnalystProductResumePdf,
+} from './demoResumePdf.js';
 
 /** Return a Date that is `n` days before today (truncated to midnight UTC) */
 export const daysAgo = (n) => {
@@ -141,6 +150,8 @@ export const seedUserData = async (uid) => {
     WeeklyGoal.deleteMany({ userId: uid }),
     Activity.deleteMany({ userId: uid }),
     ScoreSnapshot.deleteMany({ userId: uid }),
+    Resume.deleteMany({ userId: uid }),
+    ResumeAnalysis.deleteMany({ userId: uid }),
   ]);
 
   // 3. DSA Problems:
@@ -519,7 +530,98 @@ export const seedUserData = async (uid) => {
     },
   ]);
 
-  // 5. Applications (6)
+  // 5. Resume Vault (4 predefined domain-tailored resumes)
+  const mernPrimaryBuffer = buildMernPrimaryResumePdf();
+  const mernBackendBuffer = buildMernBackendResumePdf();
+  const insertedResumes = await Resume.insertMany([
+    {
+      userId: uid,
+      title: 'MERN Full-Stack Master Resume',
+      domain: 'mern',
+      storageType: 'pdf',
+      fileName: 'Demo_Student_MERN_FullStack_v3.pdf',
+      mimeType: 'application/pdf',
+      fileSize: mernPrimaryBuffer.length,
+      fileData: mernPrimaryBuffer,
+      versionLabel: 'v3.2',
+      targetRole: 'Software Engineer / Full-Stack (MERN)',
+      tags: ['React', 'Node.js', 'MongoDB', 'TypeScript', 'System Design'],
+      notes:
+        'Primary 1-page single-column resume highlighting CareerTrack SaaS, FinTech webhook pipelines, and 150+ DSA solutions.',
+      isDefault: true,
+    },
+    {
+      userId: uid,
+      title: 'Backend & Distributed Systems Resume',
+      domain: 'mern',
+      storageType: 'pdf',
+      fileName: 'Demo_Student_Backend_Systems_v2.pdf',
+      mimeType: 'application/pdf',
+      fileSize: mernBackendBuffer.length,
+      fileData: mernBackendBuffer,
+      versionLabel: 'v2.1 (API Focus)',
+      targetRole: 'SDE-1 Backend Engineer',
+      tags: ['Node.js', 'Express', 'Redis', 'JWT Security', 'Docker'],
+      notes:
+        'Tailored for backend-heavy roles (Amazon SDE-1, FinTech). Emphasizes p95 latency, indexing, concurrency queues, and SIGTERM draining.',
+      isDefault: false,
+    },
+    {
+      userId: uid,
+      title: 'SQL & Product Analytics Crossover CV',
+      domain: 'data_analyst',
+      storageType: 'link',
+      fileUrl: 'https://drive.google.com/file/d/careertrack-demo-sql-crossover/view',
+      versionLabel: 'v1.4',
+      targetRole: 'Junior Data & Product Analyst',
+      tags: ['SQL', 'Python', 'MongoDB Aggregations', 'Product Metrics'],
+      notes:
+        'Alternate analytics-focused CV emphasizing SQL aggregations, schema design, and product funnel instrumentation.',
+      isDefault: true,
+    },
+    {
+      userId: uid,
+      title: 'Campus Placement Master CV (LaTeX)',
+      domain: 'general',
+      storageType: 'link',
+      fileUrl: 'https://www.overleaf.com/read/careertrack-demo-campus-master',
+      versionLabel: '2026 Master',
+      targetRole: 'Campus SDE / Product Engineering',
+      tags: ['Overleaf', 'LaTeX', 'Campus Drive', '1-Page'],
+      notes:
+        'Clean single-page Overleaf LaTeX template formatted for campus placement cell submissions and general engineering drives.',
+      isDefault: true,
+    },
+  ]);
+
+  const [mernPrimaryResume, mernBackendResume, mernSqlCrossover] = insertedResumes;
+
+  // Seed real ATS analysis runs via analyzeResumeCompatibility for demo analytics & history
+  const mernRun1 = analyzeResumeCompatibility(mernSqlCrossover, {
+    jobTitle: 'Graduate Software & Data Engineer',
+    jobDescription: 'Seeking engineer with React, Node.js, SQL, Docker, Kubernetes, AWS, and TypeScript.',
+  });
+  const mernRun2 = analyzeResumeCompatibility(mernBackendResume, {
+    jobTitle: 'SDE-1 Backend Engineer',
+    jobDescription: 'Build Node.js, Express, MongoDB, Redis, Docker, REST API, JWT security, and System Design.',
+  });
+  const mernRun3 = analyzeResumeCompatibility(mernPrimaryResume, {
+    jobTitle: 'Software Engineer – Full Stack (MERN)',
+    jobDescription: 'React, Node.js, Express, MongoDB, JavaScript, TypeScript, REST API, Tailwind CSS, Jest, Git.',
+  });
+
+  await ResumeAnalysis.insertMany([
+    { userId: uid, resumeId: mernSqlCrossover._id, resumeTitle: mernSqlCrossover.title, domain: mernSqlCrossover.domain, ...mernRun1, analyzedAt: daysAgo(45) },
+    { userId: uid, resumeId: mernBackendResume._id, resumeTitle: mernBackendResume.title, domain: mernBackendResume.domain, ...mernRun2, analyzedAt: daysAgo(20) },
+    { userId: uid, resumeId: mernPrimaryResume._id, resumeTitle: mernPrimaryResume.title, domain: mernPrimaryResume.domain, ...mernRun3, analyzedAt: daysAgo(2) },
+  ]);
+  await Promise.all([
+    Resume.updateOne({ _id: mernSqlCrossover._id }, { $set: { latestAtsScore: mernRun1.overallScore, lastAnalyzedAt: daysAgo(45) } }),
+    Resume.updateOne({ _id: mernBackendResume._id }, { $set: { latestAtsScore: mernRun2.overallScore, lastAnalyzedAt: daysAgo(20) } }),
+    Resume.updateOne({ _id: mernPrimaryResume._id }, { $set: { latestAtsScore: mernRun3.overallScore, lastAnalyzedAt: daysAgo(2) } }),
+  ]);
+
+  // 6. Applications (6)
   // - Google: Interview stage with exactly 2 rounds
   // - Microsoft: Online Assessment stage with exactly 1 round
   // - Razorpay: Saved stage with dateApplied = null
@@ -533,6 +635,8 @@ export const seedUserData = async (uid) => {
       dateApplied: daysAgo(30),
       status: 'Interview',
       notes: 'Campus drive. Passed resume screening and OA.',
+      resumeId: mernPrimaryResume._id,
+      resumeTitle: mernPrimaryResume.title,
       interviewRounds: [
         {
           roundName: 'Technical Interview 1',
@@ -557,6 +661,8 @@ export const seedUserData = async (uid) => {
       dateApplied: daysAgo(25),
       status: 'Online Assessment',
       notes: 'Applied via campus referral. OA scheduled.',
+      resumeId: mernPrimaryResume._id,
+      resumeTitle: mernPrimaryResume.title,
       interviewRounds: [
         {
           roundName: 'Coding Assessment',
@@ -575,6 +681,8 @@ export const seedUserData = async (uid) => {
       dateApplied: daysAgo(20),
       status: 'Applied',
       notes: 'Applied via career portal. Awaiting response.',
+      resumeId: mernBackendResume._id,
+      resumeTitle: mernBackendResume.title,
       interviewRounds: [],
     },
     {
@@ -586,6 +694,8 @@ export const seedUserData = async (uid) => {
       dateApplied: daysAgo(15),
       status: 'Applied',
       notes: 'Campus placement drive.',
+      resumeId: mernPrimaryResume._id,
+      resumeTitle: mernPrimaryResume.title,
       interviewRounds: [],
     },
     {
@@ -597,6 +707,8 @@ export const seedUserData = async (uid) => {
       dateApplied: daysAgo(40),
       status: 'Rejected',
       notes: 'Got rejected after OA. Review system design gaps.',
+      resumeId: mernPrimaryResume._id,
+      resumeTitle: mernPrimaryResume.title,
       interviewRounds: [
         {
           roundName: 'Online Assessment',
@@ -864,6 +976,8 @@ export const seedAnalystData = async (uid) => {
     WeeklyGoal.deleteMany({ userId: uid }),
     Activity.deleteMany({ userId: uid }),
     ScoreSnapshot.deleteMany({ userId: uid }),
+    Resume.deleteMany({ userId: uid }),
+    ResumeAnalysis.deleteMany({ userId: uid }),
   ]);
 
   // Analyst Practice Problems: SQL & Python
@@ -1214,6 +1328,97 @@ export const seedAnalystData = async (uid) => {
 
   await Project.insertMany(analystProjects.map((p) => ({ ...p, userId: uid })));
 
+  // Analyst Resume Vault (4 predefined domain-tailored resumes)
+  const analystPrimaryBuffer = buildAnalystPrimaryResumePdf();
+  const analystProductBuffer = buildAnalystProductResumePdf();
+  const insertedAnalystResumes = await Resume.insertMany([
+    {
+      userId: uid,
+      title: 'Data Analyst & BI Executive Resume',
+      domain: 'data_analyst',
+      storageType: 'pdf',
+      fileName: 'Demo_Analyst_BI_Executive_v3.pdf',
+      mimeType: 'application/pdf',
+      fileSize: analystPrimaryBuffer.length,
+      fileData: analystPrimaryBuffer,
+      versionLabel: 'v3.0',
+      targetRole: 'Data Analyst / Business Intelligence Engineer',
+      tags: ['SQL', 'Power BI', 'Python (pandas)', 'DAX', 'Star Schema'],
+      notes:
+        'Primary 1-page BI & SQL resume quantifying +4.3% checkout conversion uplift, 14m -> 95s ETL optimization, and executive Power BI delivery.',
+      isDefault: true,
+    },
+    {
+      userId: uid,
+      title: 'Product & Growth Analytics CV',
+      domain: 'data_analyst',
+      storageType: 'pdf',
+      fileName: 'Demo_Analyst_Product_Analytics_v2.pdf',
+      mimeType: 'application/pdf',
+      fileSize: analystProductBuffer.length,
+      fileData: analystProductBuffer,
+      versionLabel: 'v2.2 (Product)',
+      targetRole: 'Product Analytics Intern',
+      tags: ['A/B Testing', 'Cohorts', 'Window Functions', 'Funnels'],
+      notes:
+        'Tailored for product analytics internships (Spotify, consumer SaaS) focusing on D7/D30 retention experiments and activation funnels.',
+      isDefault: false,
+    },
+    {
+      userId: uid,
+      title: 'BI Case Study & Dashboard Portfolio Deck',
+      domain: 'general',
+      storageType: 'link',
+      fileUrl: 'https://drive.google.com/file/d/careertrack-analyst-portfolio-deck/view',
+      versionLabel: '2026 Portfolio',
+      targetRole: 'Consulting & Strategy Analytics',
+      tags: ['Power BI', 'Case Studies', 'Executive Summary'],
+      notes:
+        'Visual portfolio deck showcasing annotated screenshots of the Sales Margin Power BI and Customer Churn models.',
+      isDefault: true,
+    },
+    {
+      userId: uid,
+      title: 'Analytics Engineering & ETL Starter CV',
+      domain: 'mern',
+      storageType: 'link',
+      fileUrl: 'https://www.overleaf.com/read/careertrack-analyst-de-starter',
+      versionLabel: 'v1.0',
+      targetRole: 'Junior Analytics Engineer',
+      tags: ['SQL', 'Node.js', 'ETL', 'MongoDB'],
+      notes:
+        'Bridge resume for hybrid analytics-engineering roles combining data pipelines with backend JavaScript tooling.',
+      isDefault: true,
+    },
+  ]);
+
+  const [analystPrimaryResume, analystProductResume, analystPortfolioDeck] = insertedAnalystResumes;
+
+  // Seed real ATS analysis runs via analyzeResumeCompatibility for Analyst demo
+  const analystRun1 = analyzeResumeCompatibility(analystPortfolioDeck, {
+    jobTitle: 'Analytics Consultant',
+    jobDescription: 'Seeking candidate with SQL, Python, Power BI, Statistics, A/B Testing, ETL, BigQuery, and Excel.',
+  });
+  const analystRun2 = analyzeResumeCompatibility(analystProductResume, {
+    jobTitle: 'Product Analytics Intern',
+    jobDescription: 'SQL Window Functions, Python, pandas, A/B Testing, Cohort Analysis, Statistics, and Power BI.',
+  });
+  const analystRun3 = analyzeResumeCompatibility(analystPrimaryResume, {
+    jobTitle: 'Business Intelligence Engineer',
+    jobDescription: 'SQL, Power BI, DAX, Star Schema, ETL, Python, pandas, Excel, Data Cleaning, Statistics.',
+  });
+
+  await ResumeAnalysis.insertMany([
+    { userId: uid, resumeId: analystPortfolioDeck._id, resumeTitle: analystPortfolioDeck.title, domain: analystPortfolioDeck.domain, ...analystRun1, analyzedAt: daysAgo(42) },
+    { userId: uid, resumeId: analystProductResume._id, resumeTitle: analystProductResume.title, domain: analystProductResume.domain, ...analystRun2, analyzedAt: daysAgo(18) },
+    { userId: uid, resumeId: analystPrimaryResume._id, resumeTitle: analystPrimaryResume.title, domain: analystPrimaryResume.domain, ...analystRun3, analyzedAt: daysAgo(1) },
+  ]);
+  await Promise.all([
+    Resume.updateOne({ _id: analystPortfolioDeck._id }, { $set: { latestAtsScore: analystRun1.overallScore, lastAnalyzedAt: daysAgo(42) } }),
+    Resume.updateOne({ _id: analystProductResume._id }, { $set: { latestAtsScore: analystRun2.overallScore, lastAnalyzedAt: daysAgo(18) } }),
+    Resume.updateOne({ _id: analystPrimaryResume._id }, { $set: { latestAtsScore: analystRun3.overallScore, lastAnalyzedAt: daysAgo(1) } }),
+  ]);
+
   // Analyst Applications
   const analystApplications = [
     {
@@ -1223,6 +1428,8 @@ export const seedAnalystData = async (uid) => {
       location: 'Bangalore, India (Hybrid)',
       jobUrl: 'https://amazon.jobs/en/jobs/demo-bie',
       dateApplied: daysAgo(28),
+      resumeId: analystPrimaryResume._id,
+      resumeTitle: analystPrimaryResume.title,
       interviewRounds: [
         {
           roundName: 'SQL & Data Modeling Screen',
@@ -1245,6 +1452,8 @@ export const seedAnalystData = async (uid) => {
       location: 'Hyderabad, India',
       jobUrl: 'https://deloitte.com/careers/demo-analyst',
       dateApplied: daysAgo(22),
+      resumeId: analystPrimaryResume._id,
+      resumeTitle: analystPrimaryResume.title,
       interviewRounds: [
         {
           roundName: 'Online Aptitude & SQL Assessment',
@@ -1261,6 +1470,8 @@ export const seedAnalystData = async (uid) => {
       location: 'Remote',
       jobUrl: 'https://lifeatspotify.com/jobs/demo-product-analytics',
       dateApplied: daysAgo(14),
+      resumeId: analystProductResume._id,
+      resumeTitle: analystProductResume.title,
       interviewRounds: [],
     },
     {

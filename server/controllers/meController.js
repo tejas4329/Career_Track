@@ -7,6 +7,8 @@ import Activity from '../models/Activity.js';
 import ScoreSnapshot from '../models/ScoreSnapshot.js';
 import QuestionProgress from '../models/QuestionProgress.js';
 import TestAttempt from '../models/TestAttempt.js';
+import Resume from '../models/Resume.js';
+import ResumeAnalysis from '../models/ResumeAnalysis.js';
 import { isDemoEmail } from '../config/limits.js';
 import asyncHandler from '../utils/asyncHandler.js';
 
@@ -26,6 +28,8 @@ export const exportMyData = asyncHandler(async (req, res) => {
     scoreSnapshots,
     questionProgress,
     testAttempts,
+    resumes,
+    resumeAnalyses,
   ] = await Promise.all([
     User.findById(userId).select('-password').lean(),
     DSAProblem.find({ userId }).sort({ createdAt: -1 }).lean(),
@@ -36,6 +40,8 @@ export const exportMyData = asyncHandler(async (req, res) => {
     ScoreSnapshot.find({ userId }).sort({ date: 1 }).lean(),
     QuestionProgress.find({ userId }).lean(),
     TestAttempt.find({ userId }).sort({ startedAt: -1 }).lean(),
+    Resume.find({ userId }).select('-fileData').sort({ isDefault: -1, updatedAt: -1 }).lean(),
+    ResumeAnalysis.find({ userId }).sort({ analyzedAt: -1 }).lean(),
   ]);
 
   if (!user) {
@@ -58,6 +64,8 @@ export const exportMyData = asyncHandler(async (req, res) => {
       scoreSnapshots,
       questionProgress,
       testAttempts,
+      resumes,
+      resumeAnalyses,
     },
   });
 });
@@ -98,6 +106,8 @@ export const deleteMyAccount = asyncHandler(async (req, res) => {
     ScoreSnapshot.deleteMany({ userId }),
     QuestionProgress.deleteMany({ userId }),
     TestAttempt.deleteMany({ userId }),
+    Resume.deleteMany({ userId }),
+    ResumeAnalysis.deleteMany({ userId }),
   ]);
 
   await User.deleteOne({ _id: userId });

@@ -49,7 +49,7 @@ const LandingNavbar = () => {
           href="#top"
           className="inline-flex items-center gap-2.5 shrink-0 focus:outline-none rounded-lg"
         >
-          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4b3fd1] to-[#6c5ce7] text-white flex items-center justify-center shadow-xs">
+          <span className="w-9 h-9 rounded-full bg-[#0EA5E9] text-white flex items-center justify-center shadow-xs">
             <Compass className="w-5 h-5" aria-hidden="true" />
           </span>
           <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">
@@ -63,7 +63,7 @@ const LandingNavbar = () => {
             <a
               key={item.href}
               href={item.href}
-              className="text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-[#4b3fd1] dark:hover:text-[#a29bfe] transition-colors"
+              className="text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-[#0284C7] dark:hover:text-sky-400 transition-colors"
             >
               {item.label}
             </a>
@@ -78,7 +78,7 @@ const LandingNavbar = () => {
             aria-label={
               resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
             }
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            className="p-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
           >
             {resolvedTheme === 'dark' ? (
               <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
@@ -89,14 +89,14 @@ const LandingNavbar = () => {
 
           <Link
             to="/login"
-            className="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="px-4 py-2 rounded-full text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             Sign in
           </Link>
 
           <Link
             to="/register"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#4b3fd1] to-[#6c5ce7] hover:brightness-105 shadow-xs transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold text-white bg-[#0EA5E9] hover:bg-[#0284C7] shadow-xs transition-all"
           >
             <span>Get started</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -141,7 +141,7 @@ const LandingNavbar = () => {
       {mobileOpen && (
         <div
           id="mobile-landing-menu"
-          className="md:hidden bg-white dark:bg-[#131B2E] border-b border-slate-200 dark:border-slate-800 px-4 py-4 space-y-3 shadow-md"
+          className="md:hidden bg-white dark:bg-[#131B2E] border-b border-slate-200 dark:border-slate-800 px-4 py-4 space-y-3 shadow-md ct-panel-reveal"
         >
           <div className="flex flex-col space-y-1">
             {NAV_LINKS.map((item) => (
@@ -160,14 +160,14 @@ const LandingNavbar = () => {
             <Link
               to="/login"
               onClick={handleLinkClick}
-              className="w-full text-center px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100"
+              className="w-full text-center px-4 py-2.5 rounded-full text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100"
             >
               Sign in
             </Link>
             <Link
               to="/register"
               onClick={handleLinkClick}
-              className="w-full text-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#4b3fd1] to-[#6c5ce7]"
+              className="w-full text-center px-4 py-2.5 rounded-full text-sm font-semibold text-white bg-[#0EA5E9] hover:bg-[#0284C7]"
             >
               Get started
             </Link>

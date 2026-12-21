@@ -83,14 +83,14 @@ export const ToastProvider = ({ children }) => {
             <div
               key={item.id}
               role={isError ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border shadow-lg backdrop-blur-xs transition-all duration-200 ${
+              className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border shadow-lg backdrop-blur-xs transition-all duration-200 ${
                 item.exiting ? 'ct-toast-exit' : 'ct-toast-enter'
               } ${
                 isSuccess
                   ? 'bg-emerald-50/95 border-emerald-200 text-emerald-900 shadow-emerald-500/10'
                   : isError
                   ? 'bg-rose-50/95 border-rose-200 text-rose-900 shadow-rose-500/10'
-                  : 'bg-indigo-50/95 border-indigo-200 text-indigo-900 shadow-indigo-500/10'
+                  : 'bg-sky-50/95 border-sky-200 text-sky-900 shadow-sky-500/10'
               }`}
             >
               <div className="shrink-0 mt-0.5">

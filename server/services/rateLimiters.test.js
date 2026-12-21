@@ -6,6 +6,7 @@ import {
   userOrIpKeyGenerator,
   ipOnlyKeyGenerator,
   shouldSkipRateLimit,
+  shouldSkipApiRateLimit,
 } from '../middleware/rateLimiters.js';
 
 test('RATE_LIMIT_CONFIG defines positive windowMs, max, and non-empty message for all buckets', () => {
@@ -89,6 +90,28 @@ test('shouldSkipRateLimit skips only in NODE_ENV=test unless ENABLE_RATE_LIMIT_T
 
     process.env.ENABLE_RATE_LIMIT_TESTS = 'true';
     assert.equal(shouldSkipRateLimit(), false);
+  } finally {
+    if (origNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = origNodeEnv;
+    if (origFlag === undefined) delete process.env.ENABLE_RATE_LIMIT_TESTS;
+    else process.env.ENABLE_RATE_LIMIT_TESTS = origFlag;
+  }
+});
+
+test('apiLimiter headroom and auth/health skip behavior prevent auth lockouts after browsing', () => {
+  assert.ok(RATE_LIMIT_CONFIG.api.max >= 1000);
+  const origNodeEnv = process.env.NODE_ENV;
+  const origFlag = process.env.ENABLE_RATE_LIMIT_TESTS;
+
+  try {
+    process.env.NODE_ENV = 'production';
+    delete process.env.ENABLE_RATE_LIMIT_TESTS;
+
+    assert.equal(shouldSkipApiRateLimit({ path: '/health' }), true);
+    assert.equal(shouldSkipApiRateLimit({ path: '/auth/login' }), true);
+    assert.equal(shouldSkipApiRateLimit({ path: '/auth/register' }), true);
+    assert.equal(shouldSkipApiRateLimit({ path: '/dashboard' }), false);
+    assert.equal(shouldSkipApiRateLimit({ path: '/skills' }), false);
   } finally {
     if (origNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = origNodeEnv;

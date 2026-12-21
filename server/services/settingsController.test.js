@@ -9,6 +9,8 @@ import WeeklyGoal from '../models/WeeklyGoal.js';
 import Activity from '../models/Activity.js';
 import ScoreSnapshot from '../models/ScoreSnapshot.js';
 import CatalogProblem from '../models/CatalogProblem.js';
+import Resume from '../models/Resume.js';
+import ResumeAnalysis from '../models/ResumeAnalysis.js';
 import { resetDemoData, updateSettings } from '../controllers/settingsController.js';
 import { DEMO_EMAIL, ANALYST_DEMO_EMAIL } from '../services/seedService.js';
 import jwt from 'jsonwebtoken';
@@ -32,26 +34,40 @@ function createMockRes() {
 test('resetDemoData rejects normal user with 403 and routes MERN/Analyst demo users to their respective seeders', async () => {
   const origUserFindById = User.findById;
   const origCatalogFind = CatalogProblem.find;
-  const models = [DSAProblem, Project, Application, WeeklyGoal, Activity, ScoreSnapshot];
+  const origResumeUpdateOne = Resume.updateOne;
+  const models = [DSAProblem, Project, Application, WeeklyGoal, Activity, ScoreSnapshot, Resume, ResumeAnalysis];
   const origDelete = models.map((m) => m.deleteMany);
   const origInsert = models.map((m) => m.insertMany);
 
   const insertedProblems = {};
+  const insertedResumes = {};
   const savedUsers = {};
 
   try {
     CatalogProblem.find = () => ({ lean: async () => [] });
+    Resume.updateOne = async () => ({ modifiedCount: 1 });
     models.forEach((m) => {
       m.deleteMany = async () => ({ deletedCount: 0 });
       m.insertMany = async (docs) => {
+        const docsWithIds = docs.map((d) => ({
+          _id: d._id || new mongoose.Types.ObjectId(),
+          ...d,
+        }));
         if (m === DSAProblem) {
-          for (const d of docs) {
+          for (const d of docsWithIds) {
             const key = String(d.userId);
             if (!insertedProblems[key]) insertedProblems[key] = [];
             insertedProblems[key].push(d);
           }
         }
-        return docs;
+        if (m === Resume) {
+          for (const d of docsWithIds) {
+            const key = String(d.userId);
+            if (!insertedResumes[key]) insertedResumes[key] = [];
+            insertedResumes[key].push(d);
+          }
+        }
+        return docsWithIds;
       };
     });
 
@@ -96,6 +112,7 @@ test('resetDemoData rejects normal user with 403 and routes MERN/Analyst demo us
       insertedProblems[String(demoId)].some((p) => p.problemName === 'Two Sum'),
       'Expected MERN demo problems from seedUserData'
     );
+    assert.equal(insertedResumes[String(demoId)].length, 4);
 
     // 3. Analyst demo account -> seedAnalystData()
     const analystId = new mongoose.Types.ObjectId();
@@ -122,6 +139,7 @@ test('resetDemoData rejects normal user with 403 and routes MERN/Analyst demo us
   } finally {
     User.findById = origUserFindById;
     CatalogProblem.find = origCatalogFind;
+    Resume.updateOne = origResumeUpdateOne;
     models.forEach((m, idx) => {
       m.deleteMany = origDelete[idx];
       m.insertMany = origInsert[idx];

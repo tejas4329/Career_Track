@@ -19,6 +19,8 @@ import DSAProblem from '../../models/DSAProblem.js';
 import Application from '../../models/Application.js';
 import WeeklyGoal from '../../models/WeeklyGoal.js';
 import ScoreSnapshot from '../../models/ScoreSnapshot.js';
+import Resume from '../../models/Resume.js';
+import ResumeAnalysis from '../../models/ResumeAnalysis.js';
 import { takeSnapshotForUser } from '../../services/snapshotService.js';
 import { tokensMatch } from '../../routes/adminRoutes.js';
 
@@ -739,6 +741,28 @@ describe('Domain Update (PATCH /api/me)', () => {
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${userBToken}`);
     expect(afterFailMe.body.data.domain).toBe('data_analyst');
+
+    // Profile picture: reject unsafe SVG, store valid compressed PNG, replace, and clear to ''
+    const badAvatar = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ avatarUrl: 'data:image/svg+xml;base64,PHN2Zz4=' });
+    expect(badAvatar.status).toBe(400);
+
+    const png1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const saveAvatar = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ avatarUrl: png1 });
+    expect(saveAvatar.status).toBe(200);
+    expect(saveAvatar.body.data.avatarUrl).toBe(png1);
+
+    const removeAvatar = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ avatarUrl: '' });
+    expect(removeAvatar.status).toBe(200);
+    expect(removeAvatar.body.data.avatarUrl).toBe('');
   });
 });
 
@@ -804,6 +828,33 @@ describe('Demo Account Reset (POST /api/settings/reset-demo)', () => {
     expect(mernProblems.status).toBe(200);
     expect((mernProblems.body.data || []).some((p) => p.problemName === 'Two Sum')).toBe(true);
 
+    // Predefined MERN demo Resume Vault & linked applications
+    const mernResumes = await request(app)
+      .get('/api/resumes')
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(mernResumes.status).toBe(200);
+    expect(mernResumes.body.data).toHaveLength(4);
+    const mernPrimary = mernResumes.body.data.find(
+      (r) => r.domain === 'mern' && r.isDefault === true
+    );
+    expect(mernPrimary).toBeTruthy();
+    expect(mernPrimary.storageType).toBe('pdf');
+
+    const mernPdfPreview = await request(app)
+      .get(`/api/resumes/${mernPrimary._id}/file`)
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(mernPdfPreview.status).toBe(200);
+    expect(mernPdfPreview.headers['content-type']).toContain('application/pdf');
+    expect(mernPdfPreview.body.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+
+    const mernApps = await request(app)
+      .get('/api/applications')
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(mernApps.status).toBe(200);
+    const googleApp = (mernApps.body.data || []).find((a) => a.company === 'Google');
+    expect(googleApp.resumeTitle).toBe(mernPrimary.title);
+    expect(String(googleApp.resumeId)).toBe(String(mernPrimary._id));
+
     // Analyst demo account resets using seedAnalystData
     await User.create({
       name: 'Demo Analyst',
@@ -841,6 +892,26 @@ describe('Demo Account Reset (POST /api/settings/reset-demo)', () => {
       )
     ).toBe(true);
     expect((analystProblems.body.data || []).some((p) => p.problemName === 'Two Sum')).toBe(false);
+
+    // Predefined Analyst demo Resume Vault & linked applications
+    const analystResumes = await request(app)
+      .get('/api/resumes')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(analystResumes.status).toBe(200);
+    expect(analystResumes.body.data).toHaveLength(4);
+    const analystPrimary = analystResumes.body.data.find(
+      (r) => r.domain === 'data_analyst' && r.isDefault === true
+    );
+    expect(analystPrimary).toBeTruthy();
+    expect(analystPrimary.storageType).toBe('pdf');
+
+    const analystApps = await request(app)
+      .get('/api/applications')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(analystApps.status).toBe(200);
+    const amazonBie = (analystApps.body.data || []).find((a) => a.company === 'Amazon');
+    expect(amazonBie.resumeTitle).toBe(analystPrimary.title);
+    expect(String(amazonBie.resumeId)).toBe(String(analystPrimary._id));
   });
 });
 
@@ -2789,6 +2860,235 @@ describe('Shared Catalog Job Reporting Abuse Protections', () => {
       );
       await CatalogJob.deleteOne({ _id: inactiveJob._id });
       await User.deleteMany({ _id: { $in: [u1.id, u2.id, u3.id, u4.id] } });
+    }
+  });
+});
+
+describe('Resume Vault CRUD, Domain Defaults, PDF Serving, Application Linking & Isolation', () => {
+  it('stores PDF and link resumes per domain, enforces single default per domain, serves PDFs safely, links to applications, and isolates users', async () => {
+    const regUser = async (name, email, domain) => {
+      const r = await request(app).post('/api/auth/register').send({
+        name,
+        email,
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+        domain,
+      });
+      expect(r.status).toBe(201);
+      return { id: r.body.data._id, token: r.body.data.token };
+    };
+
+    const u1 = await regUser('Vault User 1', 'vault-user-1@example.com', 'mern');
+    const u2 = await regUser('Vault User 2', 'vault-user-2@example.com', 'data_analyst');
+
+    const samplePdfBytes = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF', 'ascii');
+    const samplePdfDataUrl = `data:application/pdf;base64,${samplePdfBytes.toString('base64')}`;
+    const spoofedB64 = Buffer.from('<html><script>alert(1)</script></html>').toString('base64');
+
+    try {
+      // 1. Spoofed non-PDF binary content is rejected with 400
+      const spoofedRes = await request(app)
+        .post('/api/resumes')
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({
+          title: 'Malicious Fake PDF',
+          domain: 'mern',
+          storageType: 'pdf',
+          fileName: 'evil.pdf',
+          dataBase64: spoofedB64,
+        });
+      expect(spoofedRes.status).toBe(400);
+
+      // 2. First MERN link resume auto-defaults
+      const createLinkRes = await request(app)
+        .post('/api/resumes')
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({
+          title: 'MERN Drive Resume v1',
+          domain: 'mern',
+          storageType: 'link',
+          fileUrl: 'https://drive.google.com/file/d/mern-v1',
+          versionLabel: 'v1',
+          tags: 'React, Node.js',
+        });
+      expect(createLinkRes.status).toBe(201);
+      expect(createLinkRes.body.data.isDefault).toBe(true);
+      const linkId = createLinkRes.body.data._id;
+
+      // 3. Second MERN PDF upload with isDefault: true demotes first in same domain
+      const createMernPdfRes = await request(app)
+        .post('/api/resumes')
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({
+          title: 'MERN SDE Resume v2',
+          domain: 'mern',
+          storageType: 'pdf',
+          fileName: 'mern_sde_v2.pdf',
+          dataBase64: samplePdfDataUrl,
+          versionLabel: 'v2',
+          isDefault: true,
+        });
+      expect(createMernPdfRes.status).toBe(201);
+      expect(createMernPdfRes.body.data.isDefault).toBe(true);
+      expect(createMernPdfRes.body.data.fileData).toBeUndefined();
+      const mernPdfId = createMernPdfRes.body.data._id;
+
+      // 4. Data Analyst resume gets its own independent default
+      const createAnalystPdfRes = await request(app)
+        .post('/api/resumes')
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({
+          title: 'Data Analyst SQL Resume',
+          domain: 'data_analyst',
+          storageType: 'pdf',
+          fileName: 'analyst_sql.pdf',
+          dataBase64: samplePdfDataUrl,
+          versionLabel: 'v1',
+        });
+      expect(createAnalystPdfRes.status).toBe(201);
+      expect(createAnalystPdfRes.body.data.isDefault).toBe(true);
+      const analystPdfId = createAnalystPdfRes.body.data._id;
+
+      // Verify MERN v1 link was demoted while MERN v2 and Data Analyst v1 remain default
+      const listAll = await request(app)
+        .get('/api/resumes')
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(listAll.status).toBe(200);
+      expect(listAll.body.data).toHaveLength(3);
+      for (const item of listAll.body.data) {
+        expect(item.fileData).toBeUndefined();
+      }
+      expect(listAll.body.data.find((r) => r._id === linkId).isDefault).toBe(false);
+      expect(listAll.body.data.find((r) => r._id === mernPdfId).isDefault).toBe(true);
+      expect(listAll.body.data.find((r) => r._id === analystPdfId).isDefault).toBe(true);
+
+      // 5. Filter by domain works
+      const listAnalyst = await request(app)
+        .get('/api/resumes?domain=data_analyst')
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(listAnalyst.status).toBe(200);
+      expect(listAnalyst.body.data).toHaveLength(1);
+      expect(listAnalyst.body.data[0].title).toBe('Data Analyst SQL Resume');
+
+      // 6. Serve PDF inline + attachment with strict headers
+      const serveInline = await request(app)
+        .get(`/api/resumes/${mernPdfId}/file`)
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(serveInline.status).toBe(200);
+      expect(serveInline.headers['content-type']).toContain('application/pdf');
+      expect(serveInline.headers['x-content-type-options']).toBe('nosniff');
+      expect(serveInline.headers['content-disposition']).toContain('inline; filename="mern_sde_v2.pdf"');
+      expect(serveInline.headers['cache-control']).toBe('no-store');
+
+      const serveDownload = await request(app)
+        .get(`/api/resumes/${mernPdfId}/file?download=true`)
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(serveDownload.status).toBe(200);
+      expect(serveDownload.headers['content-disposition']).toContain('attachment; filename="mern_sde_v2.pdf"');
+
+      // 7. PATCH /default switches default back to linkId
+      const patchDef = await request(app)
+        .patch(`/api/resumes/${linkId}/default`)
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(patchDef.status).toBe(200);
+      expect(patchDef.body.data.isDefault).toBe(true);
+
+      // 7b. Run ATS Resume Checker on PDF and Link resumes, list analytics & verify user isolation
+      const analyzePdfRes = await request(app)
+        .post(`/api/resumes/${mernPdfId}/analyze`)
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({
+          jobTitle: 'Full Stack Developer',
+          jobDescription: 'React, Node.js, MongoDB, Express, TypeScript, Docker, and System Design.',
+        });
+      expect(analyzePdfRes.status).toBe(201);
+      expect(analyzePdfRes.body.data.overallScore).toBeGreaterThanOrEqual(0);
+      expect(analyzePdfRes.body.data.overallScore).toBeLessThanOrEqual(100);
+      expect(Array.isArray(analyzePdfRes.body.data.matchedKeywords)).toBe(true);
+      expect(Array.isArray(analyzePdfRes.body.data.missingKeywords)).toBe(true);
+      expect(analyzePdfRes.body.data.qualityChecks.length).toBe(5);
+      const analysisId = analyzePdfRes.body.data._id;
+
+      const u2AnalyzeIdor = await request(app)
+        .post(`/api/resumes/${mernPdfId}/analyze`)
+        .set('Authorization', `Bearer ${u2.token}`)
+        .send({ jobTitle: 'Blocked' });
+      expect(u2AnalyzeIdor.status).toBe(404);
+
+      const analysesList = await request(app)
+        .get('/api/resumes/analyses?days=90')
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(analysesList.status).toBe(200);
+      expect(analysesList.body.data).toHaveLength(1);
+      expect(analysesList.body.summary.analyzedCount).toBe(1);
+      expect(analysesList.body.summary.avgCompatibility).toBe(analyzePdfRes.body.data.overallScore);
+
+      // u2 cannot delete u1's analysis
+      const u2DeleteAnalysis = await request(app)
+        .delete(`/api/resumes/analyses/${analysisId}`)
+        .set('Authorization', `Bearer ${u2.token}`);
+      expect(u2DeleteAnalysis.status).toBe(404);
+
+      // 8. Link resume to Application & verify user isolation (u2 cannot link or access u1's resume)
+      const linkedApp = await request(app)
+        .post('/api/applications')
+        .set('Authorization', `Bearer ${u1.token}`)
+        .send({
+          company: 'Razorpay',
+          role: 'Full Stack Developer',
+          status: 'Applied',
+          resumeId: mernPdfId,
+        });
+      expect(linkedApp.status).toBe(201);
+      expect(String(linkedApp.body.data.resumeId)).toBe(mernPdfId);
+      expect(linkedApp.body.data.resumeTitle).toBe('MERN SDE Resume v2');
+
+      const idorLinkApp = await request(app)
+        .post('/api/applications')
+        .set('Authorization', `Bearer ${u2.token}`)
+        .send({
+          company: 'Stripe',
+          role: 'Analyst',
+          status: 'Applied',
+          resumeId: mernPdfId,
+        });
+      expect(idorLinkApp.status).toBe(404);
+
+      const u2FileAccess = await request(app)
+        .get(`/api/resumes/${mernPdfId}/file`)
+        .set('Authorization', `Bearer ${u2.token}`);
+      expect(u2FileAccess.status).toBe(404);
+
+      // 9. Deleting mernPdfId clears resumeId/resumeTitle on linked application
+      const delRes = await request(app)
+        .delete(`/api/resumes/${mernPdfId}`)
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(delRes.status).toBe(200);
+
+      const appAfterDelete = await Application.findById(linkedApp.body.data._id).lean();
+      expect(appAfterDelete.resumeId).toBeNull();
+      expect(appAfterDelete.resumeTitle).toBe('');
+
+      // 10. Export includes remaining resumes without exposing fileData, and deleting mernPdfId cleared its analyses
+      const remainingAnalyses = await request(app)
+        .get('/api/resumes/analyses?days=90')
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(remainingAnalyses.status).toBe(200);
+      expect(remainingAnalyses.body.data).toHaveLength(0);
+
+      const exportRes = await request(app)
+        .get('/api/me/export')
+        .set('Authorization', `Bearer ${u1.token}`);
+      expect(exportRes.status).toBe(200);
+      expect(exportRes.body.data.resumes).toHaveLength(2);
+      for (const r of exportRes.body.data.resumes) {
+        expect(r.fileData).toBeUndefined();
+      }
+    } finally {
+      await Application.deleteMany({ userId: { $in: [u1.id, u2.id] } });
+      await ResumeAnalysis.deleteMany({ userId: { $in: [u1.id, u2.id] } });
+      await Resume.deleteMany({ userId: { $in: [u1.id, u2.id] } });
+      await User.deleteMany({ _id: { $in: [u1.id, u2.id] } });
     }
   });
 });

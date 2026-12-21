@@ -740,5 +740,23 @@ describe('Applications page', () => {
         expect(within(techCard).getByRole('button', { name: 'Prep for this round' })).toBeEnabled();
       });
     });
+
+    it('renders KPI summary cards, Quick Filters sidebar, and Explore Jobs link', async () => {
+      API.get.mockResolvedValue({ data: { success: true, data: SAMPLE_APPS } });
+
+      renderApplicationsPage();
+      await screen.findByText('Google');
+
+      expect(screen.getByText('Total Applications')).toBeInTheDocument();
+      expect(screen.getByText('Active Interviews')).toBeInTheDocument();
+      expect(screen.getByText('Selected Offers')).toBeInTheDocument();
+      expect(screen.getByText('Upcoming Rounds')).toBeInTheDocument();
+
+      const sidebar = screen.getByLabelText('Application filters');
+      expect(within(sidebar).getByText('Quick Filters')).toBeInTheDocument();
+      expect(within(sidebar).getByText('Keep Going!')).toBeInTheDocument();
+      const exploreLink = within(sidebar).getByRole('link', { name: /Explore Jobs/i });
+      expect(exploreLink).toHaveAttribute('href', '/jobs');
+    });
   });
 });

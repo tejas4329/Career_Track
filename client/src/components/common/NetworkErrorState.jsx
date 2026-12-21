@@ -19,7 +19,7 @@ const NetworkErrorState = ({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white transition-colors cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
           Retry

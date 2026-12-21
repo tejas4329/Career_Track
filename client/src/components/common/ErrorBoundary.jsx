@@ -54,7 +54,7 @@ class ErrorBoundary extends React.Component {
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white cursor-pointer transition-colors shadow-xs"
               >
                 <RotateCcw className="w-4 h-4" />
                 Try again
@@ -63,7 +63,7 @@ class ErrorBoundary extends React.Component {
                 <button
                   type="button"
                   onClick={() => window.location.assign('/dashboard')}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   Go to Dashboard
@@ -72,7 +72,7 @@ class ErrorBoundary extends React.Component {
                 <Link
                   to="/dashboard"
                   onClick={this.handleReset}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   <Home className="w-4 h-4" />
                   Dashboard

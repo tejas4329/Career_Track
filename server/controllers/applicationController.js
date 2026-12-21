@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Application from '../models/Application.js';
+import Resume from '../models/Resume.js';
 import { logActivity } from '../utils/createActivity.js';
 import { USER_RESOURCE_LIMITS, checkUserResourceLimit } from '../config/limits.js';
 
@@ -52,7 +53,7 @@ export const getApplications = async (req, res, next) => {
 // @access  Private
 export const createApplication = async (req, res, next) => {
   try {
-    const { company, role, jobUrl, location, dateApplied, status, notes } = req.body;
+    const { company, role, jobUrl, location, dateApplied, status, notes, resumeId } = req.body;
 
     if (!company || !role) {
       return res.status(400).json({
@@ -71,6 +72,22 @@ export const createApplication = async (req, res, next) => {
       return res.status(limitErr.status).json({ success: false, message: limitErr.message });
     }
 
+    let linkedResumeId = null;
+    let linkedResumeTitle = '';
+    if (resumeId) {
+      if (!mongoose.Types.ObjectId.isValid(resumeId)) {
+        return res.status(400).json({ success: false, message: 'Invalid resume ID format' });
+      }
+      const resumeDoc = await Resume.findOne({ _id: resumeId, userId: req.user._id })
+        .select('title')
+        .lean();
+      if (!resumeDoc) {
+        return res.status(404).json({ success: false, message: 'Linked resume not found' });
+      }
+      linkedResumeId = resumeDoc._id;
+      linkedResumeTitle = resumeDoc.title;
+    }
+
     const initialStatus = status || 'Applied';
     let initialDateApplied = null;
     if (initialStatus !== 'Saved') {
@@ -86,6 +103,8 @@ export const createApplication = async (req, res, next) => {
       dateApplied: initialDateApplied,
       status: initialStatus,
       notes: notes || '',
+      resumeId: linkedResumeId,
+      resumeTitle: linkedResumeTitle,
       interviewRounds: [],
     });
 
@@ -163,7 +182,7 @@ export const updateApplication = async (req, res, next) => {
       });
     }
 
-    const { company, role, jobUrl, location, dateApplied, status, notes } = req.body;
+    const { company, role, jobUrl, location, dateApplied, status, notes, resumeId } = req.body;
 
     const prevStatus = application.status;
     if (company) application.company = company;
@@ -171,6 +190,24 @@ export const updateApplication = async (req, res, next) => {
     if (jobUrl !== undefined) application.jobUrl = jobUrl;
     if (location !== undefined) application.location = location;
     if (notes !== undefined) application.notes = notes;
+    if (resumeId !== undefined) {
+      if (!resumeId) {
+        application.resumeId = null;
+        application.resumeTitle = '';
+      } else {
+        if (!mongoose.Types.ObjectId.isValid(resumeId)) {
+          return res.status(400).json({ success: false, message: 'Invalid resume ID format' });
+        }
+        const resumeDoc = await Resume.findOne({ _id: resumeId, userId: req.user._id })
+          .select('title')
+          .lean();
+        if (!resumeDoc) {
+          return res.status(404).json({ success: false, message: 'Linked resume not found' });
+        }
+        application.resumeId = resumeDoc._id;
+        application.resumeTitle = resumeDoc.title;
+      }
+    }
 
     if (status) {
       application.status = status;

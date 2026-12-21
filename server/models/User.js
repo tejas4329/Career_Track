@@ -74,6 +74,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    avatarUrl: {
+      type: String,
+      default: '',
+    },
     skills: {
       type: Array,
       default: [],
