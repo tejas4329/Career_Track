@@ -4,6 +4,9 @@
   "description": "CareerTrack Backend API",
   "main": "server.js",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",

@@ -114,8 +114,9 @@ export function createApp({ isShuttingDown = () => false } = {}) {
     })
   );
 
-  // Allow up to 3mb JSON payloads strictly for base64 PDF uploads on /api/resumes; enforce 100kb everywhere else
+  // Allow up to 3mb for /api/resumes PDF uploads and 200kb for /api/profile avatar uploads; enforce 100kb everywhere else
   app.use('/api/resumes', express.json({ limit: '3mb' }));
+  app.use('/api/profile', express.json({ limit: '200kb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: true, limit: '100kb' }));
   app.use(cookieParser());

@@ -26,7 +26,7 @@ let requestSeq = 0;
 const API = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
-  timeout: 25000,
+  timeout: 65000,
   headers: {
     'Content-Type': 'application/json',
   },
