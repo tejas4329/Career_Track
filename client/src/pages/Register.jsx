@@ -107,8 +107,8 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen bg-transparent flex flex-col justify-center py-6">
-      <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-4">
+    <div className="min-h-screen bg-transparent flex flex-col justify-center py-4 sm:py-6">
+      <div className="w-full max-w-md lg:max-w-5xl mx-auto px-4 py-3 sm:p-6 lg:p-8 space-y-4">
         {/* Top Utility Strip */}
         <div className="flex items-center justify-between px-1 ct-app-card-enter">
           <Link
@@ -135,9 +135,22 @@ const Register = () => {
           </button>
         </div>
 
-        <div className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_12px_36px_-12px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px] ct-app-card-enter">
-          {/* Left Side: Brand Identity & Value Props */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-[#0369A1] via-[#0284C7] to-[#0EA5E9] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+        {/* Centered Minimal Brand Header (Mobile only — desktop uses left split panel) */}
+        <div className="flex lg:hidden flex-col items-center text-center gap-1.5 pb-1 ct-app-card-enter">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0369A1] to-[#0EA5E9] flex items-center justify-center text-white shadow-sm shadow-sky-500/25">
+            <Compass className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white leading-none mt-1">
+            CareerTrack
+          </div>
+          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tracking-wide">
+            Plan • Practice • Get Placed
+          </p>
+        </div>
+
+        <div className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-[0_12px_36px_-12px_rgba(15,23,42,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[620px] ct-app-card-enter">
+          {/* Left Side on Desktop (Hidden on Mobile for focused sign-up): Brand Identity & Value Props */}
+          <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-[#0369A1] via-[#0284C7] to-[#0EA5E9] text-white p-10 flex-col justify-between relative overflow-hidden">
             <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-white/15 rounded-full blur-3xl pointer-events-none ct-blob-drift" />
             <div className="absolute top-10 right-10 w-32 h-32 bg-sky-200/20 rounded-full blur-2xl pointer-events-none" />
 
@@ -185,10 +198,10 @@ const Register = () => {
             </div>
           </div>
 
-          {/* Right Side: Registration Form */}
-          <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center space-y-5">
-            <div className="space-y-1">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          {/* Right Side on Desktop (Full Clean Card on Mobile): Registration Form */}
+          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-12 flex flex-col justify-center space-y-4 sm:space-y-5">
+            <div className="space-y-1 text-center lg:text-left">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Create Account
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-300">

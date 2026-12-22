@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import API from '../api/axios';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -574,106 +575,114 @@ const Applications = () => {
         </div>
       </div>
 
-      {/* Horizontal 4-Card KPI Summary Strip with Mini Sparklines */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 ct-panel-reveal">
-        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-5 py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-3 ct-card-hover">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-100 dark:border-sky-500/30 flex items-center justify-center text-[#0284C7] dark:text-sky-400 shrink-0">
-              <Briefcase className="w-5 h-5" />
+      {/* Horizontal 4-Card KPI Summary Strip (2x2 compact grid on mobile) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 ct-panel-reveal">
+        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 sm:px-5 sm:py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-2 sm:gap-3 ct-card-hover">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-100 dark:border-sky-500/30 flex items-center justify-center text-[#0284C7] dark:text-sky-400 shrink-0">
+              <Briefcase className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
+              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
                 {applications.length}
               </div>
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
                 Total Applications
               </div>
-              <div className="text-[11px] font-semibold mt-1 text-emerald-600 dark:text-emerald-400">
+              <div className="text-[10px] sm:text-[11px] font-semibold mt-0.5 sm:mt-1 text-emerald-600 dark:text-emerald-400 truncate">
                 {recentAppsThisWeek > 0 ? `+${recentAppsThisWeek} this week` : 'Pipeline active'}
               </div>
             </div>
           </div>
-          <KpiSparkline
-            id="kpi-spark-total"
-            strokeColor="#0EA5E9"
-            fillColor="#0EA5E9"
-            points="M2 23 C14 21, 24 14, 36 16 C48 18, 58 9, 70 5"
-          />
+          <div className="hidden sm:block shrink-0">
+            <KpiSparkline
+              id="kpi-spark-total"
+              strokeColor="#0EA5E9"
+              fillColor="#0EA5E9"
+              points="M2 23 C14 21, 24 14, 36 16 C48 18, 58 9, 70 5"
+            />
+          </div>
         </div>
 
-        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-5 py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-3 ct-card-hover">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-violet-50 dark:bg-violet-500/15 border border-violet-100 dark:border-violet-500/30 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
-              <Send className="w-5 h-5" />
+        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 sm:px-5 sm:py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-2 sm:gap-3 ct-card-hover">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-violet-50 dark:bg-violet-500/15 border border-violet-100 dark:border-violet-500/30 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
+              <Send className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
+              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
                 {activeInterviewCount}
               </div>
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
                 Active Interviews
               </div>
-              <div className="text-[11px] font-semibold mt-1 text-violet-600 dark:text-violet-400">
+              <div className="text-[10px] sm:text-[11px] font-semibold mt-0.5 sm:mt-1 text-violet-600 dark:text-violet-400 truncate">
                 {activeInterviewCount > 0 ? 'OA & interviews' : '— No active rounds'}
               </div>
             </div>
           </div>
-          <KpiSparkline
-            id="kpi-spark-active"
-            strokeColor="#7C3AED"
-            fillColor="#7C3AED"
-            points="M2 22 C16 20, 26 24, 38 15 C50 7, 60 12, 70 7"
-          />
+          <div className="hidden sm:block shrink-0">
+            <KpiSparkline
+              id="kpi-spark-active"
+              strokeColor="#7C3AED"
+              fillColor="#7C3AED"
+              points="M2 22 C16 20, 26 24, 38 15 C50 7, 60 12, 70 7"
+            />
+          </div>
         </div>
 
-        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-5 py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-3 ct-card-hover">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <Award className="w-5 h-5" />
+        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 sm:px-5 sm:py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-2 sm:gap-3 ct-card-hover">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <Award className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
+              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
                 {stageCounts.Selected || 0}
               </div>
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
                 Selected Offers
               </div>
-              <div className="text-[11px] font-medium mt-1 text-slate-500 dark:text-slate-400">
+              <div className="text-[10px] sm:text-[11px] font-medium mt-0.5 sm:mt-1 text-slate-500 dark:text-slate-400 truncate">
                 {(stageCounts.Selected || 0) > 0 ? 'Offer stage reached' : '— No change'}
               </div>
             </div>
           </div>
-          <KpiSparkline
-            id="kpi-spark-offers"
-            strokeColor="#10B981"
-            fillColor="#10B981"
-            points="M2 24 C15 24, 28 19, 40 16 C52 13, 60 10, 70 8"
-          />
+          <div className="hidden sm:block shrink-0">
+            <KpiSparkline
+              id="kpi-spark-offers"
+              strokeColor="#10B981"
+              fillColor="#10B981"
+              points="M2 24 C15 24, 28 19, 40 16 C52 13, 60 10, 70 8"
+            />
+          </div>
         </div>
 
-        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-5 py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-3 ct-card-hover">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-100 dark:border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-              <Calendar className="w-5 h-5" />
+        <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 sm:px-5 sm:py-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex items-center justify-between gap-2 sm:gap-3 ct-card-hover">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-100 dark:border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
+              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-none">
                 {totalUpcomingRounds}
               </div>
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
                 Upcoming Rounds
               </div>
-              <div className="text-[11px] font-semibold mt-1 text-amber-600 dark:text-amber-400">
+              <div className="text-[10px] sm:text-[11px] font-semibold mt-0.5 sm:mt-1 text-amber-600 dark:text-amber-400 truncate">
                 {totalUpcomingRounds > 0 ? 'Scheduled ahead' : '— All caught up'}
               </div>
             </div>
           </div>
-          <KpiSparkline
-            id="kpi-spark-rounds"
-            strokeColor="#F59E0B"
-            fillColor="#F59E0B"
-            points="M2 22 C15 23, 25 14, 38 17 C50 20, 59 11, 70 7"
-          />
+          <div className="hidden sm:block shrink-0">
+            <KpiSparkline
+              id="kpi-spark-rounds"
+              strokeColor="#F59E0B"
+              fillColor="#F59E0B"
+              points="M2 22 C15 23, 25 14, 38 17 C50 20, 59 11, 70 7"
+            />
+          </div>
         </div>
       </div>
 
@@ -681,14 +690,14 @@ const Applications = () => {
       <div className="flex flex-col lg:flex-row items-start gap-6">
         <div className="flex-1 w-full min-w-0 space-y-4">
           {/* Unified Filter Pills + Sort + Search Bar */}
-          <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-3 ct-panel-reveal">
-            {/* Stage Filter Pills + Sort Row */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
+          <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-2.5 sm:space-y-3 ct-panel-reveal">
+            {/* Stage Filter Pills (single swipeable row on mobile) + Sort Row (desktop) */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <div className="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto ct-no-scrollbar pb-0.5 sm:pb-0">
                 <button
                   type="button"
                   onClick={() => setSelectedStatus('')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     !selectedStatus
                       ? 'bg-[#0369A1] border-[#0369A1] text-white shadow-xs shadow-sky-600/20'
                       : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-200 hover:text-slate-900'
@@ -716,7 +725,7 @@ const Applications = () => {
                       key={stage.key}
                       onClick={() => setSelectedStatus(isFilterActive ? '' : stage.key)}
                       aria-label={`Filter by stage ${stage.label}, ${count} applications`}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ct-stage-pill focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ct-stage-pill focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
                         isFilterActive
                           ? 'ct-stage-pill-active'
                           : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-300 hover:bg-sky-50/40'
@@ -739,7 +748,7 @@ const Applications = () => {
                 })}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden sm:flex items-center gap-2 shrink-0">
                 <select
                   value={sort}
                   onChange={(e) => setSort(e.target.value)}
@@ -753,7 +762,7 @@ const Applications = () => {
               </div>
             </div>
 
-            {/* Search & Secondary Controls Row */}
+            {/* Search & Paired Controls Row (balanced 2-col controls on mobile) */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -779,12 +788,23 @@ const Applications = () => {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                  aria-label="Sort applications mobile"
+                  className="sm:hidden w-full bg-slate-50/80 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-full px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:border-[#0EA5E9] focus-visible:ring-2 focus-visible:ring-[#0EA5E9] outline-none cursor-pointer"
+                >
+                  <option value="newest">Sort by: Latest</option>
+                  <option value="oldest">Sort by: Oldest</option>
+                  <option value="company">Company (A-Z)</option>
+                </select>
+
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
                   aria-label="Filter applications by status"
-                  className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-full px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-[#0EA5E9] focus-visible:ring-2 focus-visible:ring-[#0EA5E9] outline-none cursor-pointer"
+                  className="w-full sm:w-auto bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-full px-3 sm:px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-[#0EA5E9] focus-visible:ring-2 focus-visible:ring-[#0EA5E9] outline-none cursor-pointer"
                 >
                   <option value="">All Statuses</option>
                   {APPLICATION_STATUSES.map((status) => (
@@ -799,7 +819,7 @@ const Applications = () => {
                       setSearch('');
                       setSelectedStatus('');
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 transition-colors cursor-pointer"
+                    className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Reset</span>
@@ -1339,14 +1359,15 @@ const Applications = () => {
         )}
       </div>
 
-      {/* Add / Edit Application Modal */}
-      {isAppModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="app-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
-        >
+      {/* Add / Edit Application Modal (Portaled to body so viewport centering is never trapped by ancestor transforms) */}
+      {isAppModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="app-modal-title"
+            className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
+          >
           <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-5 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 id="app-modal-title" className="text-lg font-bold text-slate-900">
@@ -1609,8 +1630,9 @@ const Applications = () => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Delete Application ConfirmDialog */}
       <ConfirmDialog
@@ -1624,14 +1646,15 @@ const Applications = () => {
         onCancel={() => setDeleteAppConfirmId(null)}
       />
 
-      {/* Add / Edit Interview Round Modal */}
-      {isRoundModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="round-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
-        >
+      {/* Add / Edit Interview Round Modal (Portaled to body so viewport centering is never trapped by ancestor transforms) */}
+      {isRoundModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="round-modal-title"
+            className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 ct-backdrop-fade"
+          >
           <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-4 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 id="round-modal-title" className="text-base font-bold text-slate-900">
@@ -1746,8 +1769,9 @@ const Applications = () => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Delete Round ConfirmDialog */}
       <ConfirmDialog

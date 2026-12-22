@@ -758,8 +758,8 @@ const Account = () => {
         </div>
       </section>
 
-      {/* ── Navigation Pills (Profile | Security | Preferences | Activity) ── */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      {/* ── Navigation Pills (Profile | Security | Preferences | Activity — balanced single row on mobile) ── */}
+      <div className="flex sm:inline-flex items-center gap-1 sm:gap-1.5 p-1 bg-white/90 dark:bg-[#131B2E] border border-slate-200/80 dark:border-slate-800 rounded-full overflow-x-auto ct-no-scrollbar w-full sm:w-auto shadow-2xs">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (
@@ -768,13 +768,13 @@ const Account = () => {
               type="button"
               onClick={() => switchTab(id)}
               aria-selected={active}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
                 active
-                  ? 'bg-[#0369A1] border-[#0369A1] text-white shadow-xs shadow-sky-600/20'
-                  : 'bg-white dark:bg-[#131B2E] border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-sky-200 hover:bg-sky-50/40'
+                  ? 'bg-[#0369A1] text-white shadow-xs shadow-sky-600/20'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-sky-50/60 dark:hover:bg-slate-800/70'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>{label}</span>
             </button>
           );
@@ -806,7 +806,7 @@ const Account = () => {
                 <button
                   type="button"
                   onClick={() => setIsEditingPersonal((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-slate-900 hover:bg-sky-50 text-slate-700 dark:text-slate-200 hover:text-[#0284C7] border border-slate-200/90 dark:border-slate-700 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-50 dark:bg-slate-900 hover:bg-sky-50 text-slate-700 dark:text-slate-200 hover:text-[#0284C7] border border-slate-200/90 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   <span>{isEditingPersonal ? 'Close Edit' : 'Edit Profile'}</span>

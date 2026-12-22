@@ -758,5 +758,28 @@ describe('Applications page', () => {
       const exploreLink = within(sidebar).getByRole('link', { name: /Explore Jobs/i });
       expect(exploreLink).toHaveAttribute('href', '/jobs');
     });
+
+    it('portals application and interview round modals to document.body for viewport centering', async () => {
+      API.get.mockResolvedValue({ data: { success: true, data: [SAMPLE_APPS[0]] } });
+
+      const { container } = renderApplicationsPage();
+      await screen.findByText('Google');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add job application' }));
+      const appDialog = screen.getByRole('dialog');
+      expect(appDialog.parentElement).toBe(document.body);
+      expect(container.contains(appDialog)).toBe(false);
+      fireEvent.click(within(appDialog).getByRole('button', { name: 'Close modal' }));
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Expand interview rounds (3) for Google' })
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Schedule new interview round for Google' })
+      );
+      const roundDialog = screen.getByRole('dialog');
+      expect(roundDialog.parentElement).toBe(document.body);
+      expect(container.contains(roundDialog)).toBe(false);
+    });
   });
 });

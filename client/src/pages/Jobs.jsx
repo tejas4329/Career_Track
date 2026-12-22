@@ -32,6 +32,7 @@ import {
   BarChart2,
   ArrowRight,
   Target,
+  ChevronDown,
 } from 'lucide-react';
 
 const LEVEL_OPTIONS = ['Intern', 'New Grad', 'Junior', 'Associate', 'Entry Level'];
@@ -104,6 +105,7 @@ const Jobs = () => {
   const [savingId, setSavingId] = useState(null);
   const [reportingId, setReportingId] = useState(null);
   const [viewMode, setViewMode] = useState('grid');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -657,10 +659,10 @@ const Jobs = () => {
         </div>
       )}
 
-      {/* Two-Column Discover Layout: Left Job Cards | Right Filter Jobs Sidebar (matching Applications page) */}
-      <div className="flex flex-col lg:flex-row items-start gap-6">
-        {/* Main Job Feed (Left Column on desktop, First on mobile) */}
-        <div className="flex-1 w-full min-w-0 order-1 space-y-4">
+      {/* Two-Column Discover Layout: Filter Jobs first & collapsible on mobile, Right Sidebar on desktop */}
+      <div className="flex flex-col lg:flex-row items-start gap-4 lg:gap-6">
+        {/* Main Job Feed (Left Column on desktop, Below mobile Filter bar on mobile) */}
+        <div className="flex-1 w-full min-w-0 order-2 lg:order-1 space-y-4">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2.5">
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
@@ -1154,128 +1156,155 @@ const Jobs = () => {
           )}
         </div>
 
-        {/* Right Sidebar: Filter Jobs + Track Pipeline Promo Card */}
+        {/* Right Sidebar: Filter Jobs (collapsible top drawer on mobile, sticky sidebar on desktop) + Promo Card */}
         <aside
           aria-label="Job filters"
-          className="w-full lg:w-72 xl:w-80 shrink-0 order-2 flex flex-col gap-5 lg:sticky lg:top-6 ct-panel-reveal"
+          className="w-full lg:w-72 xl:w-80 shrink-0 order-1 lg:order-2 flex flex-col gap-5 lg:sticky lg:top-6 ct-panel-reveal"
         >
-          <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-[#0284C7] dark:text-sky-400" />
+          <div className="bg-white/95 dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)]">
+            <div
+              className={`flex items-center justify-between gap-2 ${
+                mobileFiltersOpen ? 'pb-3 border-b border-slate-100 dark:border-slate-800 mb-4' : 'lg:pb-3 lg:border-b lg:border-slate-100 dark:lg:border-slate-800 lg:mb-5'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                aria-expanded={mobileFiltersOpen}
+                className="flex-1 flex items-center gap-2 text-left cursor-pointer lg:pointer-events-none"
+              >
+                <Filter className="w-4 h-4 text-[#0284C7] dark:text-sky-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">Filter Jobs</h3>
-              </div>
+                {(() => {
+                  const activeFilterCount =
+                    activeTab === 'curated'
+                      ? [levelFilter, locationFilter, hideBroken ? '1' : ''].filter(Boolean).length
+                      : [liveLocationFilter].filter(Boolean).length;
+                  return activeFilterCount > 0 ? (
+                    <span className="lg:hidden inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#0284C7]">
+                      {activeFilterCount} active
+                    </span>
+                  ) : null;
+                })()}
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-400 lg:hidden ml-auto transition-transform duration-200 ${
+                    mobileFiltersOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
               <button
                 type="button"
                 onClick={resetCurrentFilters}
                 disabled={!(activeTab === 'curated' ? hasFilters : hasLiveFilters)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-default"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-default shrink-0"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset</span>
               </button>
             </div>
 
-            {activeTab === 'curated' && (
-              <div className="space-y-2.5">
+            <div className={`${mobileFiltersOpen ? 'block' : 'hidden lg:block'} space-y-5`}>
+              {activeTab === 'curated' && (
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Experience Level</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2">
+                    {LEVEL_OPTIONS.map((lvl) => {
+                      const checked = levelFilter === lvl;
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => setLevelFilter(checked ? '' : lvl)}
+                          className="w-full flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer text-left"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`w-4 h-4 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                              checked
+                                ? 'bg-[#0EA5E9] border-[#0EA5E9] text-white'
+                                : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-transparent'
+                            }`}
+                          >
+                            <Check className="w-3 h-3" strokeWidth={3} />
+                          </span>
+                          <span className="truncate">{lvl}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Experience Level</span>
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Location</span>
                 </div>
-                <div className="space-y-2">
-                  {LEVEL_OPTIONS.map((lvl) => {
-                    const checked = levelFilter === lvl;
-                    return (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => setLevelFilter(checked ? '' : lvl)}
-                        className="w-full flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer text-left"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`w-4 h-4 rounded-md flex items-center justify-center border transition-colors ${
-                            checked
-                              ? 'bg-[#0EA5E9] border-[#0EA5E9] text-white'
-                              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-transparent'
-                          }`}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2">
+                  {(activeTab === 'curated' ? LOCATION_OPTIONS : LIVE_LOCATION_OPTIONS)
+                    .slice(0, 5)
+                    .map((loc) => {
+                      const currentLoc =
+                        activeTab === 'curated' ? locationFilter : liveLocationFilter;
+                      const setLoc =
+                        activeTab === 'curated' ? setLocationFilter : setLiveLocationFilter;
+                      const checked = currentLoc === loc;
+                      return (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => setLoc(checked ? '' : loc)}
+                          className="w-full flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer text-left"
                         >
-                          <Check className="w-3 h-3" strokeWidth={3} />
-                        </span>
-                        <span>{lvl}</span>
-                      </button>
-                    );
-                  })}
+                          <span
+                            aria-hidden="true"
+                            className={`w-4 h-4 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                              checked
+                                ? 'bg-[#0EA5E9] border-[#0EA5E9] text-white'
+                                : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-transparent'
+                            }`}
+                          >
+                            <Check className="w-3 h-3" strokeWidth={3} />
+                          </span>
+                          <span className="truncate">{loc}</span>
+                        </button>
+                      );
+                    })}
                 </div>
               </div>
-            )}
 
-            <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                <span>Location</span>
-              </div>
-              <div className="space-y-2">
-                {(activeTab === 'curated' ? LOCATION_OPTIONS : LIVE_LOCATION_OPTIONS)
-                  .slice(0, 5)
-                  .map((loc) => {
-                    const currentLoc =
-                      activeTab === 'curated' ? locationFilter : liveLocationFilter;
-                    const setLoc =
-                      activeTab === 'curated' ? setLocationFilter : setLiveLocationFilter;
-                    const checked = currentLoc === loc;
-                    return (
-                      <button
-                        key={loc}
-                        type="button"
-                        onClick={() => setLoc(checked ? '' : loc)}
-                        className="w-full flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer text-left"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`w-4 h-4 rounded-md flex items-center justify-center border transition-colors ${
-                            checked
-                              ? 'bg-[#0EA5E9] border-[#0EA5E9] text-white'
-                              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-transparent'
-                          }`}
-                        >
-                          <Check className="w-3 h-3" strokeWidth={3} />
-                        </span>
-                        <span>{loc}</span>
-                      </button>
-                    );
-                  })}
-              </div>
+              {activeTab === 'curated' && (
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">Link Quality</div>
+                  <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={hideBroken}
+                      onChange={(e) => setHideBroken(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 accent-[#0EA5E9] cursor-pointer"
+                    />
+                    <span>Hide reported</span>
+                  </label>
+                </div>
+              )}
+
+              {(activeTab === 'curated' ? hasFilters : hasLiveFilters) && (
+                <button
+                  type="button"
+                  onClick={resetCurrentFilters}
+                  className="w-full py-2 px-4 rounded-full text-xs font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-xs transition-colors cursor-pointer"
+                >
+                  Clear Active Filters
+                </button>
+              )}
             </div>
-
-            {activeTab === 'curated' && (
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">Link Quality</div>
-                <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={hideBroken}
-                    onChange={(e) => setHideBroken(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 accent-[#0EA5E9] cursor-pointer"
-                  />
-                  <span>Hide reported</span>
-                </label>
-              </div>
-            )}
-
-            {(activeTab === 'curated' ? hasFilters : hasLiveFilters) && (
-              <button
-                type="button"
-                onClick={resetCurrentFilters}
-                className="w-full py-2 px-4 rounded-full text-xs font-semibold bg-[#0EA5E9] hover:bg-[#0284C7] text-white shadow-xs transition-colors cursor-pointer"
-              >
-                Clear Active Filters
-              </button>
-            )}
           </div>
 
-          {/* Pipeline Promo Card */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-sky-50/95 via-white to-indigo-50/90 dark:from-[#0F1B33] dark:via-[#131B2E] dark:to-[#111C38] border border-sky-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
+          {/* Pipeline Promo Card (desktop sidebar) */}
+          <div className="hidden lg:block relative overflow-hidden rounded-2xl bg-gradient-to-br from-sky-50/95 via-white to-indigo-50/90 dark:from-[#0F1B33] dark:via-[#131B2E] dark:to-[#111C38] border border-sky-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-2 -bottom-2 flex items-end gap-1.5 opacity-25 dark:opacity-20"

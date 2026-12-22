@@ -75,6 +75,15 @@ body {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+.ct-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.ct-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .dark body {
   background-color: #0B1120;
   background-image:
@@ -605,12 +614,11 @@ body {
 }
 
 .ct-page-enter {
-  animation: ct-page-enter var(--ct-dur-page) var(--ct-ease-enter) both;
-  will-change: opacity, transform;
+  animation: ct-page-enter var(--ct-dur-page) var(--ct-ease-enter) backwards;
 }
 
 .ct-section-enter {
-  animation: ct-section-enter var(--ct-dur-section) var(--ct-ease-enter) both;
+  animation: ct-section-enter var(--ct-dur-section) var(--ct-ease-enter) backwards;
 }
 
 .ct-route-bar {

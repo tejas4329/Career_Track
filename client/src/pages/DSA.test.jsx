@@ -743,5 +743,36 @@ describe('DSA page', () => {
       const [typeSelect] = within(modal).getAllByRole('combobox');
       expect(typeSelect).toHaveValue('sql');
     });
+
+    it('portals custom problem and notes modals to document.body for viewport centering', async () => {
+      API.get.mockImplementation((url) => {
+        if (url.startsWith('/catalog')) {
+          return Promise.resolve({ data: { success: true, data: MERN_CATALOG } });
+        }
+        if (url.startsWith('/dsa')) {
+          return Promise.resolve({ data: { success: true, data: [] } });
+        }
+        return Promise.reject(new Error(`Unexpected GET ${url}`));
+      });
+
+      const { container } = renderDSAPage();
+      await screen.findByText('Core 75 Progress');
+
+      fireEvent.click(screen.getByRole('button', { name: /Add custom problem/i }));
+      const customOverlay = screen
+        .getByRole('heading', { name: 'Add Custom DSA Problem' })
+        .closest('.fixed');
+      expect(customOverlay.parentElement).toBe(document.body);
+      expect(container.contains(customOverlay)).toBe(false);
+      fireEvent.click(within(customOverlay).getByRole('button', { name: 'Close modal' }));
+
+      fireEvent.click(screen.getByRole('button', { name: /Arrays/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Notes for Two Sum' }));
+      const notesOverlay = screen
+        .getByRole('heading', { name: 'Two Sum' })
+        .closest('.fixed');
+      expect(notesOverlay.parentElement).toBe(document.body);
+      expect(container.contains(notesOverlay)).toBe(false);
+    });
   });
 });

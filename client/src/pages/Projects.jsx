@@ -465,12 +465,12 @@ const Projects = () => {
 
       {/* Filter Pills + Search + View Switcher Bar */}
       <div className="bg-white/95 rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        {/* Status Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Status Filter Pills (single balanced line on mobile) */}
+        <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 overflow-x-auto ct-no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedStatus('')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               !selectedStatus
                 ? 'bg-[#0369A1] border-[#0369A1] text-white shadow-xs shadow-sky-600/20'
                 : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-200 hover:text-slate-900'
@@ -485,7 +485,7 @@ const Projects = () => {
                 key={status}
                 type="button"
                 onClick={() => setSelectedStatus(active ? '' : status)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   active
                     ? 'bg-[#0EA5E9] border-[#0EA5E9] text-white shadow-xs'
                     : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-200 hover:text-slate-900'
@@ -498,8 +498,8 @@ const Projects = () => {
         </div>
 
         {/* Search + Dropdown + Grid/List Toggle */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 flex-1 lg:max-w-lg justify-end">
-          <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-1 lg:max-w-lg justify-end">
+          <div className="relative flex-1 min-w-0 sm:min-w-[200px]">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <Search className="w-4 h-4" />
             </div>
@@ -509,7 +509,7 @@ const Projects = () => {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search projects by title, stack, or description..."
               aria-label="Search projects by title, stack, or description"
-              className="w-full bg-slate-50/70 border border-slate-200 rounded-full pl-9 pr-4 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-[#0EA5E9] focus-visible:ring-2 focus-visible:ring-[#0EA5E9] outline-none transition-colors"
+              className="w-full bg-slate-50/70 border border-slate-200 rounded-full pl-9 pr-3 sm:pr-4 py-1.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-[#0EA5E9] focus-visible:ring-2 focus-visible:ring-[#0EA5E9] outline-none transition-colors"
             />
           </div>
 
@@ -517,7 +517,7 @@ const Projects = () => {
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
             aria-label="Filter projects by status"
-            className="bg-white border border-slate-200/90 rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#0EA5E9] focus-visible:ring-2 focus-visible:ring-[#0EA5E9] outline-none cursor-pointer shrink-0"
+            className="bg-white border border-slate-200/90 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#0EA5E9] focus-visible:ring-2 focus-visible:ring-[#0EA5E9] outline-none cursor-pointer shrink-0"
           >
             <option value="">All Statuses</option>
             {PROJECT_STATUSES.map((status) => (

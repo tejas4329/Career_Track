@@ -305,10 +305,10 @@ const Dashboard = () => {
         {/* Hero Card: Placement Readiness */}
         <div
           style={{ animationDelay: '30ms' }}
-          className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-7 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] relative overflow-hidden ct-card-hover ct-app-card-enter"
+          className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-7 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] relative overflow-hidden ct-card-hover ct-app-card-enter"
         >
-          <div className="flex flex-col lg:flex-row lg:items-stretch justify-between gap-6 xl:gap-8">
-            <div className="flex-1 min-w-0 flex flex-col justify-between space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-stretch justify-between gap-5 lg:gap-6 xl:gap-8">
+            <div className="order-2 lg:order-1 flex-1 min-w-0 flex flex-col justify-between space-y-4 sm:space-y-5">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-100">
@@ -391,11 +391,11 @@ const Dashboard = () => {
                           return (
                             <div
                               key={pillar.key}
-                              className="rounded-xl bg-slate-50/85 dark:bg-slate-900/50 border border-slate-200/80 p-3 space-y-1.5"
+                              className="rounded-xl bg-slate-50/85 dark:bg-slate-900/50 border border-slate-200/80 p-2.5 sm:p-3 space-y-1.5"
                             >
-                              <div className="flex items-center justify-between gap-1">
+                              <div className="flex items-start justify-between gap-1.5">
                                 <span
-                                  className="text-[11px] font-semibold text-slate-600 truncate"
+                                  className="text-[11px] font-semibold text-slate-600 leading-tight line-clamp-2 sm:truncate"
                                   title={pillar.label}
                                 >
                                   {pillar.label}
@@ -440,7 +440,7 @@ const Dashboard = () => {
                               ? `${ptsToReady} pts to Placement Ready (75+)`
                               : 'Placement Ready tier unlocked (75+)'}
                           </span>
-                          <span className="text-slate-600 block sm:inline sm:ml-2 truncate">
+                          <span className="text-slate-600 block sm:inline sm:ml-2 break-words sm:truncate">
                             {topSuggestion?.message
                               ? `· Next: ${topSuggestion.message}`
                               : topGap
@@ -465,11 +465,11 @@ const Dashboard = () => {
               })()}
             </div>
 
-            {/* Circular Progress Ring Hero (140px) */}
-            <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-4 sm:gap-6 lg:gap-4 p-5 sm:p-6 bg-slate-50/70 rounded-2xl border border-slate-200/80 shrink-0 self-start lg:self-center text-center">
-              {/* 140px Circular Progress Ring */}
-              <div className="relative w-[140px] h-[140px] flex items-center justify-center shrink-0">
-                <svg className="w-[140px] h-[140px] -rotate-90 transform" viewBox="0 0 140 140">
+            {/* Circular Progress Ring Hero (140px desktop, compact balanced card on mobile) */}
+            <div className="order-1 lg:order-2 w-full lg:w-auto flex flex-row lg:flex-col items-center justify-center sm:justify-between lg:justify-center gap-4 sm:gap-6 lg:gap-4 p-4 sm:p-6 bg-slate-50/80 dark:bg-slate-900/50 rounded-2xl border border-slate-200/80 shrink-0 lg:self-center text-left lg:text-center">
+              {/* Circular Progress Ring */}
+              <div className="relative w-[108px] h-[108px] sm:w-[140px] sm:h-[140px] flex items-center justify-center shrink-0">
+                <svg className="w-[108px] h-[108px] sm:w-[140px] sm:h-[140px] -rotate-90 transform" viewBox="0 0 140 140">
                   {/* Background Track */}
                   <circle
                     cx="70"
@@ -506,116 +506,118 @@ const Dashboard = () => {
                 {/* Score In Center */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                   <div className="flex items-baseline">
-                    <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-none">
+                    <span className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-none">
                       {readiness?.overallReadiness || 0}
                     </span>
-                    <span className="text-xs font-semibold text-slate-400 ml-0.5">/100</span>
+                    <span className="text-[11px] sm:text-xs font-semibold text-slate-400 ml-0.5">/100</span>
                   </div>
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-1">
+                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-1">
                     Score
                   </span>
                 </div>
               </div>
 
-              {/* Score Change Since Last Week & Sparkline */}
-              {readinessWeeklyChange !== null && readinessWeeklyChange !== undefined && (
-                <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs">
-                  <div
-                    className={`inline-flex items-center gap-1 text-xs font-bold ${readinessWeeklyChange > 0
-                      ? 'text-emerald-600'
-                      : readinessWeeklyChange < 0
-                        ? 'text-rose-600'
-                        : 'text-slate-600'
+              <div className="flex-1 min-w-0 lg:flex-none flex flex-col items-start lg:items-center gap-2">
+                {/* Score Change Since Last Week & Sparkline */}
+                {readinessWeeklyChange !== null && readinessWeeklyChange !== undefined && (
+                  <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs max-w-full">
+                    <div
+                      className={`inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold whitespace-nowrap ${readinessWeeklyChange > 0
+                        ? 'text-emerald-600'
+                        : readinessWeeklyChange < 0
+                          ? 'text-rose-600'
+                          : 'text-slate-600'
+                        }`}
+                    >
+                      {readinessWeeklyChange > 0 ? (
+                        <ArrowUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
+                      ) : readinessWeeklyChange < 0 ? (
+                        <ArrowDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
+                      ) : (
+                        <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
+                      )}
+                      <span>
+                        {readinessWeeklyChange > 0
+                          ? `+${readinessWeeklyChange} this week`
+                          : `${readinessWeeklyChange} this week`}
+                      </span>
+                    </div>
+
+                    {sparklineData && (
+                      <svg
+                        className="w-12 sm:w-16 h-4 sm:h-5 overflow-visible shrink-0 ml-0.5"
+                        viewBox="0 0 64 20"
+                        aria-label="Score sparkline"
+                      >
+                        <polyline
+                          fill="none"
+                          stroke={readinessWeeklyChange >= 0 ? '#10B981' : '#EF4444'}
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={sparklineData.pointsStr}
+                        />
+                        <circle
+                          cx={sparklineData.lastX}
+                          cy={sparklineData.lastY}
+                          r="2.5"
+                          fill={readinessWeeklyChange >= 0 ? '#10B981' : '#EF4444'}
+                        />
+                      </svg>
+                    )}
+                  </div>
+                )}
+
+                {/* Status Label, One-line Message, and Formula Link */}
+                <div className="flex flex-col items-start lg:items-center max-w-[230px] lg:max-w-[210px] space-y-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full text-[11px] sm:text-xs font-bold ${(readiness?.overallReadiness || 0) >= 75
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : (readiness?.overallReadiness || 0) >= 50
+                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                        : (readiness?.overallReadiness || 0) >= 30
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
                       }`}
                   >
-                    {readinessWeeklyChange > 0 ? (
-                      <ArrowUp className="w-3.5 h-3.5 stroke-[2.5]" />
-                    ) : readinessWeeklyChange < 0 ? (
-                      <ArrowDown className="w-3.5 h-3.5 stroke-[2.5]" />
-                    ) : (
-                      <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    )}
-                    <span>
-                      {readinessWeeklyChange > 0
-                        ? `+${readinessWeeklyChange} this week`
-                        : `${readinessWeeklyChange} this week`}
-                    </span>
-                  </div>
-
-                  {sparklineData && (
-                    <svg
-                      className="w-16 h-5 overflow-visible shrink-0 ml-0.5"
-                      viewBox="0 0 64 20"
-                      aria-label="Score sparkline"
-                    >
-                      <polyline
-                        fill="none"
-                        stroke={readinessWeeklyChange >= 0 ? '#10B981' : '#EF4444'}
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        points={sparklineData.pointsStr}
-                      />
-                      <circle
-                        cx={sparklineData.lastX}
-                        cy={sparklineData.lastY}
-                        r="2.5"
-                        fill={readinessWeeklyChange >= 0 ? '#10B981' : '#EF4444'}
-                      />
-                    </svg>
-                  )}
-                </div>
-              )}
-
-              {/* Status Label, One-line Message, and Formula Link */}
-              <div className="flex flex-col items-center max-w-[210px] space-y-1.5">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold ${(readiness?.overallReadiness || 0) >= 75
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : (readiness?.overallReadiness || 0) >= 50
-                      ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                      : (readiness?.overallReadiness || 0) >= 30
-                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : 'bg-rose-50 text-rose-700 border border-rose-200'
-                    }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${(readiness?.overallReadiness || 0) >= 75
-                      ? 'bg-emerald-500'
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${(readiness?.overallReadiness || 0) >= 75
+                        ? 'bg-emerald-500'
+                        : (readiness?.overallReadiness || 0) >= 50
+                          ? 'bg-[#0EA5E9]'
+                          : (readiness?.overallReadiness || 0) >= 30
+                            ? 'bg-amber-500'
+                            : 'bg-rose-500'
+                        }`}
+                    />
+                    {(readiness?.overallReadiness || 0) >= 75
+                      ? 'Placement Ready'
                       : (readiness?.overallReadiness || 0) >= 50
-                        ? 'bg-[#0EA5E9]'
+                        ? 'Good Progress'
                         : (readiness?.overallReadiness || 0) >= 30
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
-                      }`}
-                  />
-                  {(readiness?.overallReadiness || 0) >= 75
-                    ? 'Placement Ready'
-                    : (readiness?.overallReadiness || 0) >= 50
-                      ? 'Good Progress'
-                      : (readiness?.overallReadiness || 0) >= 30
-                        ? 'Building Foundation'
-                        : 'Early Stage'}
-                </span>
+                          ? 'Building Foundation'
+                          : 'Early Stage'}
+                  </span>
 
-                <p className="text-xs text-slate-600 leading-snug">
-                  {(readiness?.overallReadiness || 0) >= 75
-                    ? 'Outstanding preparedness! Keep refining hard topics to seal interview offers.'
-                    : (readiness?.overallReadiness || 0) >= 50
-                      ? 'Consistent trajectory! Focus on recommended skill gaps to reach full readiness.'
-                      : (readiness?.overallReadiness || 0) >= 30
-                        ? 'Solid foundation underway! Solve more DSA topics and projects to level up.'
-                        : 'Kickstart your preparation by solving beginner DSA problems and adding projects.'}
-                </p>
+                  <p className="text-[11px] sm:text-xs text-slate-600 leading-snug">
+                    {(readiness?.overallReadiness || 0) >= 75
+                      ? 'Outstanding preparedness! Keep refining hard topics to seal interview offers.'
+                      : (readiness?.overallReadiness || 0) >= 50
+                        ? 'Consistent trajectory! Focus on recommended skill gaps to reach full readiness.'
+                        : (readiness?.overallReadiness || 0) >= 30
+                          ? 'Solid foundation underway! Solve more DSA topics and projects to level up.'
+                          : 'Kickstart your preparation by solving beginner DSA problems and adding projects.'}
+                  </p>
 
-                <button
-                  type="button"
-                  onClick={() => setIsCalculationModalOpen(true)}
-                  className="mt-1 text-xs font-semibold text-[#0284C7] hover:text-sky-800 hover:underline inline-flex items-center gap-1 cursor-pointer pt-0.5"
-                >
-                  <Calculator className="w-3.5 h-3.5" />
-                  <span>How is this calculated?</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsCalculationModalOpen(true)}
+                    className="mt-0.5 text-[11px] sm:text-xs font-semibold text-[#0284C7] hover:text-sky-800 hover:underline inline-flex items-center gap-1 cursor-pointer pt-0.5"
+                  >
+                    <Calculator className="w-3.5 h-3.5" />
+                    <span>How is this calculated?</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

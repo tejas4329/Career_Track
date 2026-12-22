@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import API from '../api/axios';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -590,28 +591,28 @@ const DSA = () => {
         }
       />
 
-      {/* Toggle: Catalog | My custom problems */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Toggle: Catalog | My custom problems (single balanced row on mobile) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div
           role="tablist"
           aria-label="Problem source view"
-          className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-2xl sm:rounded-full max-w-full"
+          className="flex sm:inline-flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 rounded-full overflow-x-auto ct-no-scrollbar w-full sm:w-auto max-w-full"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeView === 'catalog'}
             onClick={() => setActiveView('catalog')}
-            className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               activeView === 'catalog'
                 ? 'bg-[#0EA5E9] text-white shadow-xs shadow-sky-500/20'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <BookOpen className="w-4 h-4" />
+            <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Catalog</span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+              className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-wider ${
                 activeView === 'catalog'
                   ? 'bg-white/20 text-white'
                   : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -626,16 +627,16 @@ const DSA = () => {
             role="tab"
             aria-selected={activeView === 'custom'}
             onClick={() => setActiveView('custom')}
-            className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               activeView === 'custom'
                 ? 'bg-[#0EA5E9] text-white shadow-xs shadow-sky-500/20'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <Layers className="w-4 h-4" />
+            <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>My custom problems</span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+              className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold ${
                 activeView === 'custom'
                   ? 'bg-white/20 text-white'
                   : 'bg-white text-slate-600'
@@ -1311,9 +1312,10 @@ const DSA = () => {
         </div>
       )}
 
-      {/* Catalog Notes Modal */}
-      {notesModalItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 ct-backdrop-fade">
+      {/* Catalog Notes Modal (Portaled to body so viewport centering is never trapped by ancestor transforms) */}
+      {notesModalItem &&
+        createPortal(
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 ct-backdrop-fade">
           <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-4 ct-modal-pop">
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
@@ -1396,12 +1398,14 @@ const DSA = () => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
-      {/* Add / Edit Custom Problem Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 ct-backdrop-fade">
+      {/* Add / Edit Custom Problem Modal (Portaled to body so viewport centering is never trapped by ancestor transforms) */}
+      {isModalOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 ct-backdrop-fade">
           <div className="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90dvh] overflow-y-auto shadow-xl p-5 sm:p-6 space-y-5 ct-modal-pop">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">
@@ -1583,8 +1587,9 @@ const DSA = () => {
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

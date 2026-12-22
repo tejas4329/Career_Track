@@ -613,8 +613,8 @@ const Resumes = () => {
         </div>
       </div>
 
-      {/* Section Switcher Pills (My Resumes | ATS Checker | Analysis History) */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      {/* Section Switcher Pills (single balanced row on mobile) */}
+      <div className="flex items-center sm:flex-wrap gap-2 sm:gap-2.5 overflow-x-auto ct-no-scrollbar pb-0.5 sm:pb-0">
         {[
           { key: 'vault', label: 'My Resumes', icon: FolderOpen },
           { key: 'checker', label: 'ATS Checker', icon: ShieldCheck },
@@ -630,13 +630,13 @@ const Resumes = () => {
               key={key}
               type="button"
               onClick={() => setActiveSection(key)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 active
                   ? 'bg-[#0369A1] border-[#0369A1] text-white shadow-xs shadow-sky-600/20'
                   : 'bg-white dark:bg-[#131B2E] border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-sky-200 hover:bg-sky-50/40'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>{label}</span>
             </button>
           );
@@ -664,12 +664,12 @@ const Resumes = () => {
             <section className="bg-white/95 dark:bg-[#131B2E] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-5">
               <div className="space-y-4">
                 {/* Panel Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-[#0284C7] dark:text-sky-400 flex items-center justify-center shrink-0">
                       <FolderOpen className="w-4 h-4" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-base font-bold text-slate-900 dark:text-white">
                         My Resumes
                       </h2>
@@ -682,16 +682,16 @@ const Resumes = () => {
                   <button
                     type="button"
                     onClick={handleOpenAddModal}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white shadow-xs shadow-sky-500/20 transition-colors cursor-pointer self-start sm:self-auto"
+                    className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 rounded-full text-xs font-semibold bg-[#0284C7] hover:bg-[#0369A1] text-white shadow-xs shadow-sky-500/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>Upload Resume</span>
                   </button>
                 </div>
 
-                {/* Domain Filter Tabs + Search */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                {/* Domain Filter Tabs (single swipeable row on mobile) + Search */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 pt-1">
+                  <div className="flex items-center lg:flex-wrap gap-1.5 overflow-x-auto ct-no-scrollbar pb-0.5 lg:pb-0">
                     {[
                       { key: 'all', label: `All (${resumes.length})` },
                       { key: 'mern', label: `MERN Developer (${mernResumes.length})` },
@@ -702,7 +702,7 @@ const Resumes = () => {
                         key={tab.key}
                         type="button"
                         onClick={() => setDomainFilter(tab.key)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                           domainFilter === tab.key
                             ? 'bg-[#0EA5E9] border-[#0EA5E9] text-white shadow-2xs'
                             : 'bg-slate-50/80 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-200'
